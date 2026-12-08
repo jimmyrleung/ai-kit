@@ -34,6 +34,10 @@ ACTION_PROGRESS_REPLACEMENT_AUTHORIZED = "replacement-authorized"
 ROOT_FILES = {
     "AGENTS.md": (Path(".agents", "AGENTS.md"), Path(".claude", "CLAUDE.md")),
 }
+ROOT_COPIES = {
+    "AGENTS.md": (Path(".gemini", "config", "AGENTS.md"),),
+}
+AGY_SKILLS_CONFIG = Path(".gemini", "config", "skills.json")
 
 
 class SyncError(Exception):
@@ -463,6 +467,37 @@ def replace_link_with_copy(path: Path) -> None:
         raise SyncError(f"cannot replace link {path} with a copy: {exc}") from exc
 
 
+def write_file_copy(path: Path, source: Path) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    payload = source.read_bytes()
+    fd, temporary = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
+    temp_path = Path(temporary)
+    try:
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(payload)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temp_path, path)
+    except Exception:
+        try:
+            temp_path.unlink(missing_ok=True)
+        except OSError:
+            pass
+        raise
+
+
+def resolve_config_path(raw: str, home: Path) -> str | None:
+    if raw == "~":
+        expanded = str(home)
+    elif raw.startswith("~/") or raw.startswith("~\\"):
+        expanded = str(home / raw[2:])
+    else:
+        expanded = raw
+    if not os.path.isabs(expanded):
+        return None
+    return normalized_path(expanded)
+
+
 class SyncEngine:
     def __init__(self, repo_root: Path, home: Path, preserve_specs: Iterable[str] = ()) -> None:
         self.repo_root = repo_root.resolve(strict=False)
@@ -471,6 +506,7 @@ class SyncEngine:
         self.root_source = self.repo_root / "root"
         self.roots =[self.home / ".claude" / "skills", self.home / ".agents" / "skills"]
         self.manifest_path = self.home / ".claude" / "ownership" / "ai-kit-skill-sync.json"
+        self.agy_skills_config_path = self.home / AGY_SKILLS_CONFIG
         self.preserve_specs = list(preserve_specs)
         self.preserved: dict[str, set[str]] = {}
         self.skills: dict[str, Path] = {}
@@ -619,11 +655,14 @@ class SyncEngine:
     def root_links(self) -> list[tuple[Path, Path]]:
         return [(self.root_source / name, self.home / relative) for name, paths in ROOT_FILES.items() for relative in paths]
 
+    def root_copies(self) -> list[tuple[Path, Path]]:
+        return [(self.root_source / name, self.home / relative) for name, paths in ROOT_COPIES.items() for relative in paths]
+
     def is_root_link(self, path: Path, source: Path) -> bool:
         live = entry_state(path)
         return live["state"] == "link" and paths_equal(live["resolved_target"], source)
 
-    def root_file_plan(self) -> list[dict[str, Any]]:
+    def root_file_plan(self, *, force: bool = False) -> list[dict[str, Any]]:
         """Plan root-file links; a real file is replaced only when its bytes match the source."""
         plan: list[dict[str, Any]] = []
         conflicts: list[str] = []
@@ -647,14 +686,37 @@ class SyncEngine:
             else:
                 conflicts.append(f"root-file-conflict: {path} is a real {live['state']}")
                 continue
-            plan.append({"action": action, "path": path, "source": source})
+            plan.append({"action": action, "mode": "link", "path": path, "source": source})
+        for source, path in self.root_copies():
+            if is_link(source) or not source.is_file():
+                conflicts.append(f"root-file-missing: {source} is not a regular file")
+                continue
+            live = entry_state(path)
+            if live["state"] == "absent":
+                action = "copy"
+            elif live["state"] == "file" and path.read_bytes() == source.read_bytes():
+                action = "leave"
+            elif live["state"] == "file" and force:
+                action = "update"
+            elif live["state"] == "file":
+                conflicts.append(f"root-file-conflict: {path} differs from {source}; merge it into the repository file, then rerun with --force")
+                continue
+            elif self.is_root_link(path, source):
+                action = "replace"
+            elif live["state"] == "link":
+                conflicts.append(f"root-file-conflict: {path} points to {live['resolved_target']}")
+                continue
+            else:
+                conflicts.append(f"root-file-conflict: {path} is a real {live['state']}")
+                continue
+            plan.append({"action": action, "mode": "copy", "path": path, "source": source})
         if conflicts:
             raise PlanConflict(conflicts)
         return plan
 
     def root_file_detach_plan(self) -> list[dict[str, Any]]:
         return [
-            {"action": "detach", "path": path, "source": source}
+            {"action": "detach", "mode": "link", "path": path, "source": source}
             for source, path in self.root_links()
             if self.is_root_link(path, source)
         ]
@@ -667,17 +729,142 @@ class SyncEngine:
                 continue
             if item["action"] == "detach":
                 replace_link_with_copy(item["path"])
+            elif item.get("mode") == "copy":
+                write_file_copy(item["path"], item["source"])
             else:
                 replace_with_file_link(item["path"], item["source"])
             self.state_changed = True
         count_text = ", ".join(f"{key}={counts[key]}" for key in sorted(counts)) or "none"
-        return f"OK — root-file links: {count_text}."
+        return f"OK — root files: {count_text}."
 
     def print_root_plan(self, plan: list[dict[str, Any]]) -> None:
         print("Root files:")
         for item in plan:
-            suffix = {"leave": " (current)", "replace": " (identical file)", "detach": " (becomes a copy)"}.get(item["action"], "")
-            print(f"  {item['action']:<9} {item['path']} -> {item['source']}{suffix}")
+            is_copy = item.get("mode") == "copy"
+            arrow = "<-" if is_copy else "->"
+            if is_copy:
+                suffix = {"leave": " (current copy)", "copy": " (copy)", "update": " (overwrite copy)", "replace": " (link becomes a copy)"}.get(item["action"], "")
+            else:
+                suffix = {"leave": " (current)", "replace": " (identical file)", "detach": " (becomes a copy)"}.get(item["action"], "")
+            print(f"  {item['action']:<9} {item['path']} {arrow} {item['source']}{suffix}")
+
+    def agy_skills_entry_path(self) -> str:
+        return self.skills_source.as_posix()
+
+    def read_agy_skills_config(self) -> dict[str, Any] | None:
+        path = self.agy_skills_config_path
+        if not entry_exists(path):
+            return None
+        if is_link(path) or not path.is_file():
+            raise PlanConflict([f"agy-skills-config-conflict: {path} is not a regular file"])
+        try:
+            raw = path.read_text(encoding="utf-8")
+            data = json.loads(raw, object_pairs_hook=_pairs_without_duplicates)
+        except (OSError, UnicodeError, json.JSONDecodeError, ValueError) as exc:
+            raise PlanConflict([f"agy-skills-config-conflict: cannot parse {path}: {exc}"]) from exc
+        if not isinstance(data, dict):
+            raise PlanConflict([f"agy-skills-config-conflict: {path} must contain a JSON object"])
+        if "entries" in data and not isinstance(data["entries"], list):
+            raise PlanConflict([f"agy-skills-config-conflict: {path} 'entries' must be an array"])
+        return data
+
+    def agy_entry_matches(self, item: Any, target: Path) -> bool:
+        if not isinstance(item, dict):
+            return False
+        raw = item.get("path")
+        if not isinstance(raw, str) or not raw:
+            return False
+        resolved = resolve_config_path(raw, self.home)
+        return resolved is not None and paths_equal(resolved, target)
+
+    def agy_skills_config_plan(self, *, force: bool) -> dict[str, Any]:
+        data = self.read_agy_skills_config()
+        desired_path = self.agy_skills_entry_path()
+        old_skills_source = None
+        if self.manifest is not None and not paths_equal(self.manifest["repo_root"], self.repo_root):
+            old_skills_source = Path(self.manifest["repo_root"]) / "skills"
+        if data is None:
+            return {
+                "action": "create",
+                "path": self.agy_skills_config_path,
+                "entry_path": desired_path,
+                "after": {"entries": [{"path": desired_path}]},
+            }
+        entries = data.get("entries", [])
+        has_current = any(self.agy_entry_matches(item, self.skills_source) for item in entries)
+        stale_indices = [
+            index
+            for index, item in enumerate(entries)
+            if old_skills_source is not None and self.agy_entry_matches(item, old_skills_source)
+        ]
+        if stale_indices:
+            if not force:
+                raise PlanConflict([f"stale: {self.agy_skills_config_path} references {old_skills_source}; use --force"])
+            updated = copy.deepcopy(data)
+            updated_entries = list(updated.get("entries", []))
+            if has_current:
+                updated_entries = [item for index, item in enumerate(updated_entries) if index not in stale_indices]
+            else:
+                updated_entries[stale_indices[0]]["path"] = desired_path
+                drop = set(stale_indices[1:])
+                updated_entries = [item for index, item in enumerate(updated_entries) if index not in drop]
+            updated["entries"] = updated_entries
+            return {
+                "action": "retarget",
+                "path": self.agy_skills_config_path,
+                "entry_path": desired_path,
+                "after": updated,
+            }
+        if has_current:
+            return {
+                "action": "leave",
+                "path": self.agy_skills_config_path,
+                "entry_path": desired_path,
+                "after": data,
+            }
+        updated = copy.deepcopy(data)
+        updated.setdefault("entries", []).append({"path": desired_path})
+        return {
+            "action": "update",
+            "path": self.agy_skills_config_path,
+            "entry_path": desired_path,
+            "after": updated,
+        }
+
+    def agy_skills_config_uninstall_plan(self) -> dict[str, Any]:
+        data = self.read_agy_skills_config()
+        desired_path = self.agy_skills_entry_path()
+        if data is None:
+            return {"action": "leave", "path": self.agy_skills_config_path, "entry_path": desired_path, "after": None}
+        targets = [self.skills_source]
+        if self.manifest is not None and not paths_equal(self.manifest["repo_root"], self.repo_root):
+            targets.append(Path(self.manifest["repo_root"]) / "skills")
+        entries = data.get("entries", [])
+        remaining = [item for item in entries if not any(self.agy_entry_matches(item, target) for target in targets)]
+        if len(remaining) == len(entries):
+            return {"action": "leave", "path": self.agy_skills_config_path, "entry_path": desired_path, "after": data}
+        updated = copy.deepcopy(data)
+        updated["entries"] = remaining
+        if set(updated) == {"entries"} and not remaining:
+            return {"action": "remove", "path": self.agy_skills_config_path, "entry_path": desired_path, "after": None}
+        return {"action": "update", "path": self.agy_skills_config_path, "entry_path": desired_path, "after": updated}
+
+    def apply_agy_skills_config(self, plan: dict[str, Any]) -> str:
+        action = plan["action"]
+        path = plan["path"]
+        if action == "leave":
+            return f"OK — Antigravity skills config: leave=1 ({path})."
+        if action == "remove":
+            path.unlink()
+        else:
+            atomic_write_json(path, plan["after"])
+        self.state_changed = True
+        return f"OK — Antigravity skills config: {action}=1 ({path})."
+
+    def print_agy_plan(self, plan: dict[str, Any]) -> None:
+        print("Antigravity skills config:")
+        suffix = {"leave": " (current)", "remove": " (remove empty config)"}.get(plan["action"], "")
+        print(f"  {plan['action']:<9} {plan['path']} -> {plan['entry_path']}{suffix}")
 
     def apply_plan(self, *, force: bool) -> tuple[dict[str, Any], list[dict[str, Any]], list[dict[str, Any]], list[str]]:
         root_conflicts = self.inspect_roots()
@@ -882,6 +1069,21 @@ class SyncEngine:
         for source, path in self.root_links():
             if not self.is_root_link(path, source):
                 conflicts.append(f"incomplete: {path} is not a symlink to {source}")
+        for source, path in self.root_copies():
+            live = entry_state(path)
+            if live["state"] != "file":
+                conflicts.append(f"incomplete: {path} is not a regular file copy of {source}")
+            elif path.read_bytes() != source.read_bytes():
+                conflicts.append(f"incomplete: {path} differs from {source}")
+        try:
+            agy_config = self.read_agy_skills_config()
+        except PlanConflict as exc:
+            conflicts.extend(exc.conflicts)
+        else:
+            if agy_config is None or not any(
+                self.agy_entry_matches(item, self.skills_source) for item in agy_config.get("entries", [])
+            ):
+                conflicts.append(f"incomplete: {self.agy_skills_config_path} does not register {self.skills_source}")
         if conflicts:
             raise PlanConflict(conflicts)
         preserved_count = self.preserved_count()
@@ -893,7 +1095,8 @@ class SyncEngine:
             )
         else:
             print(f"OK — {len(self.skills)} canonical skills resolve from both managed roots ({len(self.skills) * 2} links total).")
-        print(f"OK — {len(self.root_links())} root-file links resolve into {self.root_source}.")
+        print(f"OK — {len(self.root_links())} root-file links and {len(self.root_copies())} root-file copy resolve from {self.root_source}.")
+        print(f"OK — Antigravity skills config registers {self.agy_skills_entry_path()}.")
 
     def print_plan(self, transaction: dict[str, Any], *, label: str) -> None:
         print("ai-kit common skill sync")
@@ -1038,19 +1241,23 @@ class SyncEngine:
                 raise SyncError("incomplete: prepared transaction exists; dry-run cannot recover it")
             self.recover_transaction()
         transaction, _, _, _ = self.apply_plan(force=force)
-        root_plan = self.root_file_plan()
+        root_plan = self.root_file_plan(force=force)
+        agy_plan = self.agy_skills_config_plan(force=force)
         if dry_run:
             self.print_plan(transaction, label="DRY RUN (no filesystem or manifest changes)")
             self.print_root_plan(root_plan)
+            self.print_agy_plan(agy_plan)
             return EXIT_OK
         # Root files go first: a missing Windows symlink privilege then fails before any skill change.
         root_summary = self.apply_root_files(root_plan)
+        agy_summary = self.apply_agy_skills_config(agy_plan)
         current = self.manifest
         if current is not None and current["transaction"] is None:
             candidate = json_manifest(transaction["repo_root"], transaction["records_after"], None)
             if candidate == current and all(a["before"] == a["after"] for a in transaction["actions"]):
                 print(f"OK — {len(self.skills)} canonical skills already current; no skill links changed.")
                 print(root_summary)
+                print(agy_summary)
                 return EXIT_OK
         prepared = json_manifest(transaction["repo_root"], transaction["records_after"], transaction)
         atomic_write_json(self.manifest_path, prepared)
@@ -1064,6 +1271,7 @@ class SyncEngine:
         else:
             print(f"OK — applied {len(self.skills)} canonical skills to both managed roots.")
         print(root_summary)
+        print(agy_summary)
         return EXIT_OK
 
     def run_uninstall(self, *, dry_run: bool) -> int:
@@ -1073,23 +1281,28 @@ class SyncEngine:
             self.recover_transaction()
         transaction = self.uninstall_plan()
         root_plan = self.root_file_detach_plan()
+        agy_plan = self.agy_skills_config_uninstall_plan()
         if dry_run:
             self.print_plan(transaction, label="DRY RUN UNINSTALL (no filesystem or manifest changes)")
             self.print_root_plan(root_plan)
+            self.print_agy_plan(agy_plan)
             return EXIT_OK
-        if not transaction["actions"] and self.manifest is None:
+        if not transaction["actions"] and self.manifest is None and not root_plan and agy_plan["action"] == "leave":
             print("OK — no ai-kit ownership manifest exists; nothing to uninstall.")
             return EXIT_OK
-        prepared = json_manifest(transaction["repo_root"], transaction["records_after"], transaction)
-        atomic_write_json(self.manifest_path, prepared)
-        self.state_changed = True
-        self.manifest = prepared
-        self.maybe_fail("AI_KIT_SYNC_FAIL_AFTER_PREPARE")
-        self.execute_transaction(transaction)
-        self.finalize_transaction(transaction)
+        if self.manifest is not None:
+            prepared = json_manifest(transaction["repo_root"], transaction["records_after"], transaction)
+            atomic_write_json(self.manifest_path, prepared)
+            self.state_changed = True
+            self.manifest = prepared
+            self.maybe_fail("AI_KIT_SYNC_FAIL_AFTER_PREPARE")
+            self.execute_transaction(transaction)
+            self.finalize_transaction(transaction)
         root_summary = self.apply_root_files(root_plan)
+        agy_summary = self.apply_agy_skills_config(agy_plan)
         print("OK — restored each managed entry to its first-managed baseline.")
         print(root_summary)
+        print(agy_summary)
         return EXIT_OK
 
     def run_prune(self, *, dry_run: bool, force: bool) -> int:
@@ -1125,7 +1338,8 @@ def parser() -> argparse.ArgumentParser:
     result = argparse.ArgumentParser(
         description=(
             "Synchronize canonical ai-kit skills into ~/.claude/skills and ~/.agents/skills, "
-            "and symlink root/AGENTS.md to ~/.agents/AGENTS.md and ~/.claude/CLAUDE.md."
+            "register skills/ in ~/.gemini/config/skills.json for Antigravity, symlink root/AGENTS.md "
+            "to ~/.agents/AGENTS.md and ~/.claude/CLAUDE.md, and copy it to ~/.gemini/config/AGENTS.md."
         )
     )
     result.add_argument("--dry-run", action="store_true", help="print the complete plan without changing state")

@@ -1,8 +1,9 @@
 # ai-kit
 
-A skill-centric kit for AI-assisted engineering across Claude Code, OpenAI Codex CLI, and
-Cursor CLI. The live catalog covers discovery, requirements, design, implementation, review,
-QA, documentation, learning, walkthroughs, orchestration, and session improvement.
+A skill-centric kit for AI-assisted engineering across Claude Code, OpenAI Codex CLI,
+Cursor CLI, and Antigravity (`agy`). The live catalog covers discovery, requirements, design,
+implementation, review, QA, documentation, learning, walkthroughs, orchestration, and session
+improvement.
 
 This is the current **v3** skill set. Its source of truth is the 27 tracked skills under
 [`skills/`](skills/); each skill owns its process and any bundled templates or references.
@@ -14,7 +15,7 @@ The complete v1 kit and material retired during the v3 review remain under
 ```
 ai-kit/
 ├── skills/          27 live skills, each rooted at skills/<name>/SKILL.md
-├── root/            Global agent instructions (AGENTS.md) symlinked into the user home
+├── root/            Global agent instructions (AGENTS.md) synced into the user home
 ├── adapters/        Codex and Cursor compatibility guidance and sync wrappers
 ├── loops/           Small reusable goal prompts
 ├── sync-skills.py   Common skill-link synchronization engine
@@ -96,7 +97,9 @@ repository into a stable path and run commands from its root.
 The common engine manages links for repository-owned, real skill directories in
 `~/.claude/skills/` and `~/.agents/skills/`. It ignores linked directories inside the source
 tree. On Windows it creates directory junctions; on macOS and Linux it creates symbolic links.
-Preview normal-home changes before applying them:
+It also registers this checkout's `skills/` directory in `~/.gemini/config/skills.json` (preserving
+any other entries or keys) so Antigravity (`agy`) discovers all skills directly on both Windows
+(where it skips NTFS junctions) and Linux/macOS. Preview normal-home changes before applying them:
 
 ```bash
 # macOS / Linux
@@ -110,11 +113,16 @@ On Windows, use `py -3` in place of `python3`. To rehearse against an isolated h
 switches are documented by `python3 sync-skills.py --help` and require deliberate use.
 
 The same run symlinks [`root/AGENTS.md`](root/AGENTS.md), the owner's global agent
-instructions, to `~/.agents/AGENTS.md` and `~/.claude/CLAUDE.md`, so an edit or a pull in the
-checkout takes effect at once. If you fork the kit, replace that file with your own first.
-Sync replaces an existing file at either path only when its bytes match `root/AGENTS.md`;
-any other file is a conflict to merge by hand. `--uninstall` turns the links into plain copies.
-Windows needs Developer Mode (Settings > System > For developers) to create file symlinks.
+instructions, to `~/.agents/AGENTS.md` and `~/.claude/CLAUDE.md`, and copies it to
+`~/.gemini/config/AGENTS.md` for Antigravity (`agy`). Edits or pulls in the checkout take effect
+at once for the symlinked targets; rerun with `--force` to update the `~/.gemini/config/AGENTS.md`
+copy after editing `root/AGENTS.md`. If you fork the kit, replace that file with your own first.
+Sync replaces an existing file at a symlink path only when its bytes match `root/AGENTS.md`;
+any differing file at a link or copy target is a conflict until merged and either moved away or
+updated with `--force`. `--uninstall` turns the symlinks into plain copies, leaves
+`~/.gemini/config/AGENTS.md` in place, and removes this checkout's entry from
+`~/.gemini/config/skills.json`. Windows needs Developer Mode (Settings > System > For developers)
+to create file symlinks.
 
 The link-based installation needs the checkout to remain in place. For a detached install,
 copy the complete `skills/<name>/` folder, including its references, scripts, assets, and
