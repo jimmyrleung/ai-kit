@@ -60,7 +60,7 @@ file. The live directory tree is the source of truth. Historical material is pre
 
 | Skill | Invocation | Current role |
 | --- | --- | --- |
-| `render-view` | Normal | Builds an offline HTML view of specs, decision rounds and implementation tours. Explore interactive diagrams, numbered replays, scenarios and comparisons, read the source, or review pending decisions and real diffs. Answers, comments and tour progress return through Respond. |
+| `render-view` | Normal | Builds an offline HTML view of specs, decision rounds and implementation tours, optionally in English and Brazilian Portuguese. Explore interactive diagrams, numbered replays, scenarios and comparisons, read the source, or review pending decisions and real diffs. Answers, comments and tour progress return through Respond. |
 
 ### Orchestration, lifecycle, and skill ecosystem
 

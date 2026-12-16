@@ -11,6 +11,7 @@ Standard library only. Code excerpts and diffs read the repository given with
 ``--repo``; git diffs also need ``git`` on PATH.
 
     render_view.py plan  SPEC_DIR|DOC [--all]
+    render_view.py translations SPEC_DIR|DOC [--repo DIR]...
     render_view.py build SPEC_DIR|DOC [--repo DIR]... [--out FILE]
     render_view.py check SPEC_DIR|DOC [--out FILE]
 
@@ -35,6 +36,7 @@ import shutil
 import subprocess
 import sys
 from dataclasses import dataclass, field
+from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any
 
@@ -42,7 +44,7 @@ from typing import Any
 EXIT_OK = 0
 EXIT_STALE = 1
 EXIT_USAGE = 2
-MANIFEST_VERSION = 2
+MANIFEST_VERSION = 3
 SKILL_DIR = Path(__file__).resolve().parent.parent
 ASSETS_DIR = SKILL_DIR / "assets"
 VIEW_DIR = ".views"
@@ -923,6 +925,134 @@ def ensure_view_dir(spec_dir: Path) -> Path:
     if not ignore.exists():
         ignore.write_text("# Generated views are build output; never commit them.\n*\n", encoding="utf-8")
     return view_dir
+
+
+# UI translations ship with the renderer. Spec translations stay beside the exhibits.
+CATALOG = Path(VIEW_DIR) / "languages" / "pt-BR.json"
+LOCALIZED_ATTRS = ("aria-label", "title", "placeholder", "data-title", "data-question", "data-label",
+                   "data-ctitle", "data-recorded")
+
+
+def read_catalog(path: Path) -> dict[str, str]:
+    try:
+        values = json.loads(path.read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError) as exc:
+        raise ViewError(f"cannot read translations in {path}: {exc}") from exc
+    if not isinstance(values, dict) or not all(key.strip() and isinstance(val, str) for key, val in values.items()):
+        raise ViewError(f"{path}: expected a JSON object mapping English text to strings")
+    return values
+
+
+class Language(HTMLParser):
+    """Collect only the strings actually rendered, including folded content and SVG labels."""
+
+    def __init__(self, spec_dir: Path, prepare: bool = False):
+        super().__init__()
+        self.path = spec_dir / CATALOG
+        self.enabled = prepare or self.path.is_file()
+        self.scopes: list[tuple[str, bool]] = []
+        self.words: dict[str, str] = {}
+        self.missing: dict[str, str] = {}
+        self.local: dict[str, str] = {}
+        self.note = ""
+        self.fingerprint = ""
+        if self.enabled:
+            self.words = read_catalog(ASSETS_DIR / "pt-BR.json")
+            if self.path.is_file():
+                self.local = read_catalog(self.path)
+            self.note = load_config(spec_dir).get("translationNote", "")
+            if not isinstance(self.note, str):
+                raise ViewError("translationNote must be plain text")
+            self.fingerprint = short_hash(json.dumps([self.words, self.local, self.note], sort_keys=True))
+
+    def handle_starttag(self, tag, attrs):
+        # Pins are explanatory prose inside a code block. Inline code within a pin stays literal.
+        if tag in ("pre", "code", "script", "style", "textarea"):
+            self.scopes.append((tag, False))
+        elif tag == "span":
+            self.scopes.append((tag, self.readable or "pin" in dict(attrs).get("class", "").split()))
+        if self.readable:
+            for name, value in attrs:
+                if name in LOCALIZED_ATTRS and value:
+                    self.add(value)
+
+    def handle_endtag(self, tag):
+        if self.scopes and self.scopes[-1][0] == tag:
+            self.scopes.pop()
+
+    @property
+    def readable(self) -> bool:
+        return not self.scopes or self.scopes[-1][1]
+
+    def handle_data(self, data):
+        if self.readable:
+            self.add(data)
+
+    def add(self, text: str):
+        text = text.strip()
+        if not text or text in self.words or text in self.missing or not any(c.isalpha() for c in text):
+            return
+        if (ID_FULL_RE.fullmatch(text) or PATH_RE.fullmatch(text)
+                or re.match(r"^(?:https?://|file:|www\.|\.\./|[a-z]:[\\/])", text, re.I)
+                or re.fullmatch(r"(?:· [a-f0-9]{6} *)+|[a-f0-9]{7,40}|(?:[←→ ]*[A-Z]+-\d+,? *)+", text)):
+            return
+        value = self.local.get(text, "")
+        if value.strip():
+            self.words[text] = value
+            return
+        # Avoid asking for a new translation for each generated number or heading reference.
+        cross_ref = re.fullmatch(r"(.+\.md § |[A-Z]+-?\d+[a-z]? · )(.+)", text)
+        if cross_ref:
+            prefix, label = cross_ref.groups()
+            self.add(label)
+            self.words[text] = prefix + self.words.get(label, label)
+            return
+        if re.fullmatch(r"[A-Z][A-Z0-9/.-]{0,7}", text):
+            return
+        for prefix, translated in (("Comment on ", "Comentar em "), ("Collapse ", "Recolher "),
+                                   ("§ ", "§ "), ("↳ ", "↳ ")):
+            if text.startswith(prefix):
+                label = text[len(prefix):]
+                self.add(label)
+                self.words[text] = translated + self.words.get(label, label)
+                return
+        for pattern, template in (
+            (r"Figure (\d+)\.", r"Figura \1."), (r"Go to step (\d+)", r"Ir para a etapa \1"),
+            (r"Step (\d+)", r"Etapa \1"), (r"Task (\d+)", r"Tarefa \1"),
+            (r"1 illustration", "1 ilustração"), (r"(\d+) illustrations", r"\1 ilustrações"),
+            (r"Recommendation confidence (\d+)%", r"Confiança na recomendação \1%"),
+            (r"Confidence (\d+%)", r"Confiança \1"),
+            (r"Walkthrough, round (\d+)", r"Revisão, rodada \1"),
+            (r"Tour · (\d+) steps", r"Roteiro · \1 etapas"),
+            (r"of (\d+) steps reviewed", r"de \1 etapas revisadas"),
+            (r"(\d+) of (\d+) files cited", r"\1 de \2 arquivos citados"),
+            (r"(\d+) repos · (\d+) files (.+)", r"\1 repositórios · \2 arquivos \3"),
+            (r"Recommendation confidence (\d+)% · model-drawn(.*)", r"Confiança na recomendação \1% · ilustração gerada\2"),
+            (r"model-drawn( · .*)?", r"ilustração gerada\1"),
+            (r"· lines (.+)", r"· linhas \1"),
+        ):
+            match = re.fullmatch(pattern, text)
+            if match:
+                self.words[text] = match.expand(template)
+                return
+        self.missing[text] = ""
+
+    def collect(self, docs, fragments, definitions):
+        if not self.enabled:
+            return
+        for doc in docs:
+            self.add(doc.label)
+        for fragment in fragments:
+            self.feed(fragment)
+        self.close()
+        for entry in definitions.values():
+            self.add(entry["l"])
+
+    def report(self):
+        if self.enabled:
+            print(f"Languages: en-US, pt-BR ({len(self.missing)} untranslated strings)")
+            if self.missing:
+                print(f"Run translations and fill the blank values in {self.path.as_posix()}.")
 
 
 def load_exhibits(spec_dir: Path, docs: list[Doc]) -> list[Exhibit]:
@@ -3036,8 +3166,10 @@ def git_head(path: Path) -> str:
         return ""
 
 
-def build_page(spec_dir: Path, docs: list[Doc], exhibits: list[Exhibit], repo: Repo) -> tuple[str, Renderer]:
+def build_page(spec_dir: Path, docs: list[Doc], exhibits: list[Exhibit], repo: Repo,
+               *, prepare_language: bool = False) -> tuple[str, Renderer]:
     renderer = Renderer(spec_dir, docs, exhibits, repo)
+    language = renderer.language = Language(spec_dir, prepare_language)
     articles = []
     outlines = []
     for doc in docs:
@@ -3047,6 +3179,7 @@ def build_page(spec_dir: Path, docs: list[Doc], exhibits: list[Exhibit], repo: R
 
     primary = main_doc(docs)
     built_at = dt.datetime.now().astimezone().replace(microsecond=0)
+    language.collect(docs, articles + outlines, renderer.index.defs)
     nav_docs = []
     task_items = []
     for doc in docs:
@@ -3072,21 +3205,23 @@ def build_page(spec_dir: Path, docs: list[Doc], exhibits: list[Exhibit], repo: R
         if entries:
             listed = "".join(f"<li>{esc(entry)}</li>" for entry in sorted(entries)[:60])
             more = f"<li>… {len(entries) - 60} more</li>" if len(entries) > 60 else ""
-            report.append(f"<h3>{esc(kind.capitalize())} · {len(entries)}</h3><ul>{listed}{more}</ul>")
+            report.append(f"<h3><span>{esc(kind.capitalize())}</span> · {len(entries)}</h3><ul>{listed}{more}</ul>")
     exhibit_problems = [
         f"<li>{esc(exhibit.id)} ({esc(exhibit.status)}): {esc('; '.join(exhibit.problems))}</li>"
         for exhibit in exhibits if exhibit.problems
     ]
     if exhibit_problems:
-        report.append(f"<h3>Illustrations · {len(exhibit_problems)}</h3><ul>{''.join(exhibit_problems)}</ul>")
+        report.append(f"<h3><span>Illustrations</span> · {len(exhibit_problems)}</h3><ul>{''.join(exhibit_problems)}</ul>")
     notes = sum(len(v) for v in renderer.lint.values()) + len(exhibit_problems)
     report_html = (
-        f'<details><summary>Build report · {notes} notes</summary>{"".join(report)}</details>'
+        f'<details><summary><span>Build report</span> · {notes}</summary>{"".join(report)}</details>'
         if report else '<p>Build report: no unresolved links, paths or refs.</p>'
     )
 
     manifest = {
         "version": MANIFEST_VERSION,
+        "languageHash": language.fingerprint,
+        "untranslated": len(language.missing),
         "spec": spec_dir.name,
         "specDir": spec_dir.resolve().as_posix(),
         "viewKey": "render-view:" + short_hash(spec_dir.resolve().as_posix()),
@@ -3103,12 +3238,24 @@ def build_page(spec_dir: Path, docs: list[Doc], exhibits: list[Exhibit], repo: R
         "defs": renderer.index.defs,
         "tours": tour_fingerprints(docs),
     }
-    manifest_json = json.dumps(manifest, ensure_ascii=False).replace("</", "<\\/")
+    manifest_json = json.dumps(manifest, ensure_ascii=False).replace("<", r"\u003c")
+    selector = note = locale_css = catalog = ""
+    if language.enabled:
+        selector = ('<select id="view-language" aria-label="Language">'
+                    '<option lang="en-US" value="en-US">EN-US</option>'
+                    '<option lang="pt-BR" value="pt-BR">PT-BR</option></select>')
+        if language.note:
+            note = f'<p class="translation-note" lang="pt-BR">{esc(language.note)}</p>'
+        locale_css = f'<style>{read_asset("language.css")}</style>'
+        payload = json.dumps({"words": language.words, "attributes": LOCALIZED_ATTRS},
+                             ensure_ascii=False, separators=(",", ":")).replace("<", r"\u003c")
+        catalog = f'<script type="application/json" id="view-translations">{payload}</script>'
     title = f"{spec_dir.name} · {primary.label} view"
     built_text = built_at.strftime("%Y-%m-%d %H:%M")
-    git_text = f" · vault at {esc(manifest['git'])}" if manifest["git"] else ""
+    document_unit = "document" if len(docs) == 1 else "documents"
+    git_text = f" · <span>vault at</span> {esc(manifest['git'])}" if manifest["git"] else ""
     page = f"""<!doctype html>
-<html lang="en">
+<html lang="en-US">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -3119,10 +3266,11 @@ def build_page(spec_dir: Path, docs: list[Doc], exhibits: list[Exhibit], repo: R
 <style>{read_asset("fonts.css")}</style>
 <style>{read_asset("view.css")}</style>
 <style>{read_asset("explore.css")}</style>
+{locale_css}
 </head>
 <body data-mode="explore">
 <header class="topbar">
-  <div class="spec"><b>{esc(spec_dir.name)}</b><span class="muted">{len(docs)} documents</span></div>
+  <div class="spec"><b translate="no">{esc(spec_dir.name)}</b><span class="muted">{len(docs)} <span>{document_unit}</span></span></div>
   <nav class="seg modes" aria-label="View mode">
     <button type="button" data-mode="explore" aria-pressed="true">Explore</button>
     <button type="button" data-mode="read" aria-pressed="false">Read</button>
@@ -3136,6 +3284,7 @@ def build_page(spec_dir: Path, docs: list[Doc], exhibits: list[Exhibit], repo: R
       <button type="button" class="tool" data-action="collapse-all">Collapse all</button>
     </div>
   </details>
+  {selector}
   <fieldset class="theme" aria-label="Theme">
     <label><input type="radio" name="theme" value="system" checked><span>System</span></label>
     <label><input type="radio" name="theme" value="light"><span>Light</span></label>
@@ -3152,7 +3301,8 @@ def build_page(spec_dir: Path, docs: list[Doc], exhibits: list[Exhibit], repo: R
     <nav class="review-list" aria-label="Review queue" hidden></nav>
     {"".join(articles)}
     <footer class="doc-foot">
-      <p>Generated from <code>{esc(spec_dir.name)}/</code> on {esc(built_text)} · {len(docs)} documents{git_text}. This page is build output: edit the markdown, then rebuild.</p>
+      <p>Generated from <code>{esc(spec_dir.name)}/</code> <span>on</span> {esc(built_text)} · {len(docs)} <span>{document_unit}</span>{git_text}. <span>Edit the Markdown and rebuild to update this page.</span></p>
+      {note}
       {report_html}
     </footer>
   </main>
@@ -3176,6 +3326,8 @@ def build_page(spec_dir: Path, docs: list[Doc], exhibits: list[Exhibit], repo: R
 <div class="popover" id="popover" role="tooltip" hidden></div>
 <dialog class="stage" aria-label="Expanded illustration"><button class="btn" type="button" data-close>Close</button></dialog>
 <script type="application/json" id="view-manifest">{manifest_json}</script>
+{catalog}
+<script>{read_asset("language.js")}</script>
 <script>{read_asset("explore.js")}</script>
 <script>{read_asset("view.js")}</script>
 </body>
@@ -3310,6 +3462,23 @@ def command_plan(args: argparse.Namespace) -> int:
     for doc in sorted((doc for doc in docs if doc.tour), key=lambda doc: doc is not primary):
         describe_tour(doc, args.all)
     describe_exhibits(exhibits)
+    if (spec_dir / CATALOG).is_file():
+        _, renderer = build_page(spec_dir, docs, exhibits, repo)
+        renderer.language.report()
+    return EXIT_OK
+
+
+def command_translations(args: argparse.Namespace) -> int:
+    spec_dir, docs, repo, exhibits = load_view(args.spec, args.repo, persist=True)
+    ensure_view_dir(spec_dir)
+    _, renderer = build_page(spec_dir, docs, exhibits, repo, prepare_language=True)
+    language = renderer.language
+    additions = language.missing.keys() - language.local.keys()
+    if additions or not language.path.exists():
+        language.path.parent.mkdir(exist_ok=True)
+        data = language.missing | language.local
+        language.path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(f"{language.path.as_posix()}: {len(additions)} new, {len(language.missing)} to translate.")
     return EXIT_OK
 
 
@@ -3324,6 +3493,7 @@ def command_build(args: argparse.Namespace) -> int:
         statuses[exhibit.status] = statuses.get(exhibit.status, 0) + 1
     print(f"Wrote {out.as_posix()} ({len(page.encode('utf-8')) // 1024} KB, {len(docs)} docs, {len(renderer.index.defs)} linked IDs)")
     print("Exhibits: " + (", ".join(f"{count} {status}" for status, count in sorted(statuses.items())) or "none"))
+    renderer.language.report()
     for exhibit in exhibits:
         if exhibit.problems:
             print(f"  {exhibit.id}: {exhibit.status}: {'; '.join(exhibit.problems)}")
@@ -3373,13 +3543,19 @@ def command_check(args: argparse.Namespace) -> int:
     for exhibit in stale:
         print(f"Exhibit {exhibit.id}: {exhibit.status}" + (f" ({'; '.join(exhibit.problems)})" if exhibit.problems else ""))
     rebuilt = manifest.get("version") != MANIFEST_VERSION
+    changed_language = manifest.get("languageHash", "") != Language(spec_dir).fingerprint
+    if changed_language:
+        print("Translations changed since the build.")
+    incomplete = manifest.get("untranslated", 0)
+    if incomplete:
+        print(f"pt-BR: {incomplete} untranslated strings in the built view.")
     if rebuilt:
         print("View format changed since the build.")
     built_exhibits = {entry["id"]: entry.get("hash") for entry in manifest.get("exhibits", [])}
     exhibit_changes = built_exhibits != {e.id: short_hash(json.dumps(e.data, sort_keys=True)) for e in exhibits}
     if exhibit_changes:
         print("Exhibit files changed since the build.")
-    if changed or added or removed or stale or code_changed or rebuilt or exhibit_changes:
+    if changed or added or removed or stale or code_changed or rebuilt or exhibit_changes or changed_language or incomplete:
         print("Stale: rebuild (and redraw the exhibits listed above).")
         return EXIT_STALE
     print("Fresh: the view matches its sources.")
@@ -3394,6 +3570,11 @@ def parser() -> argparse.ArgumentParser:
     plan.add_argument("spec", help="spec folder (specs/<slug>), or a doc in it to open first")
     plan.add_argument("--all", action="store_true", help="list sections of every doc, not only the main doc")
     plan.set_defaults(handler=command_plan)
+
+    translations = commands.add_parser("translations", help="Prepare or extend the local pt-BR catalog.")
+    translations.add_argument("spec", help="spec folder (or a doc in it)")
+    translations.add_argument("--repo", action="append", help="code root, as for build")
+    translations.set_defaults(handler=command_translations)
 
     build = commands.add_parser("build", help="Stamp new exhibits and write .views/view.html.")
     build.add_argument("spec", help="spec folder (specs/<slug>), or a doc in it to open first")

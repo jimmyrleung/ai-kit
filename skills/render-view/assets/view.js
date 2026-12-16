@@ -3,6 +3,8 @@
 
   var manifest = JSON.parse(document.getElementById("view-manifest").textContent);
   var defs = manifest.defs || {};
+  var language = setupLanguage(manifest);
+  var t = language.t;
   // comments, round answers, bulk marks, premise answers and reviewed tour steps survive a reload.
   var KEPT = ["comments", "answers", "bulk", "premises", "reviewed"];
   var state = { comments: {}, touched: {}, answers: {}, bulk: {}, premises: {}, reviewed: {} };
@@ -54,6 +56,7 @@
       }
     });
     current = id;
+    language.fit(article);
     explorer.update(article);
     observeHeadings(article);
     setPanel();
@@ -162,7 +165,9 @@
       box.className = "comment-box";
       var label = document.createElement("label");
       label.htmlFor = id;
-      label.textContent = "Comment on " + commentTitle(host);
+      function updateLabel() { label.textContent = t("Comment on ") + commentTitle(host); }
+      updateLabel();
+      language.listen(updateLabel);
       var input = document.createElement("textarea");
       input.id = id;
       input.value = state.comments[key] || "";
@@ -271,7 +276,7 @@
       button.setAttribute("aria-pressed", String(button.dataset.topic === topic));
     });
     var line = round.querySelector("[data-showing]");
-    if (line) line.textContent = "Showing " + shown + " of " + cards.length;
+    if (line) line.textContent = t("Showing ") + shown + t(" of ") + cards.length;
     refreshRound(round);
   }
 
@@ -308,13 +313,17 @@
       lastBulk = null;
       return;
     }
+    showBulkStatus();
+  }
+
+  function showBulkStatus() {
     var status = respondStatus();
-    status.textContent = "Accepted " + lastBulk.length + (lastBulk.length === 1 ? " suggestion. " : " suggestions. ");
+    status.textContent = t("Accepted ") + lastBulk.length + (lastBulk.length === 1 ? t(" suggestion. ") : t(" suggestions. "));
     var undo = document.createElement("button");
     undo.type = "button";
     undo.className = "tool";
     undo.dataset.action = "undo-bulk";
-    undo.textContent = "Undo";
+    undo.textContent = t("Undo");
     status.appendChild(undo);
   }
 
@@ -408,9 +417,9 @@
       if (!reviewed.length) return;
       var rest = steps.filter(function (section) { return !state.reviewed[stepKey(section)]; });
       var ids = function (list) { return list.map(function (section) { return section.dataset.step; }).join(", "); };
-      lines.push("", "## " + (docMeta(article.id) || {}).title + " — progress");
-      lines.push("Reviewed: " + ids(reviewed) + " (" + reviewed.length + " of " + steps.length + ").");
-      if (rest.length) lines.push("Not reviewed yet: " + ids(rest) + ".");
+      lines.push("", "## " + t((docMeta(article.id) || {}).title) + t(" — progress"));
+      lines.push(t("Reviewed: ") + ids(reviewed) + " (" + reviewed.length + t(" of ") + steps.length + ").");
+      if (rest.length) lines.push(t("Not reviewed yet: ") + ids(rest) + ".");
     });
   }
 
@@ -432,14 +441,14 @@
         if (card.dataset.status === "open") unconfirmed.push(card.dataset.item);
         return;
       }
-      var said = answer === "confirm" ? "**confirmed**" : answer === "correct" ? "**needs correction**" : "_(comment only)_";
+      var said = answer === "confirm" ? t("**confirmed**") : answer === "correct" ? t("**needs correction**") : t("_(comment only)_");
       premiseLines.push("- [" + card.dataset.ctitle.replace(" · ", "] ") + " → " + said);
       if (comment.trim()) quote(premiseLines, comment, "  ");
     });
     if (premiseLines.length || unconfirmed.length) {
-      lines.push("", "## " + label + " — premises");
+      lines.push("", "## " + label + t(" — premises"));
       lines.push.apply(lines, premiseLines);
-      if (unconfirmed.length) lines.push("", "Not confirmed yet: " + unconfirmed.join(", ") + ".");
+      if (unconfirmed.length) lines.push("", t("Not confirmed yet: ") + unconfirmed.join(", ") + ".");
     }
 
     var itemLines = [];
@@ -458,21 +467,21 @@
       if (checked) {
         var suggested = card.querySelector("input[data-suggested]");
         var note = "";
-        if (state.bulk[key]) note = " _(accepted as suggested, in bulk)_";
-        else if (suggested && checked === suggested) note = " _(suggested)_";
-        else if (suggested) note = " _(changed; suggested was " + suggested.dataset.label + ")_";
+        if (state.bulk[key]) note = t(" _(accepted as suggested, in bulk)_");
+        else if (suggested && checked === suggested) note = t(" _(suggested)_");
+        else if (suggested) note = t(" _(changed; suggested was ") + suggested.dataset.label + ")_";
         itemLines.push("   → **" + checked.dataset.label + "** `" + checked.value + "`" + note);
       } else if (card.dataset.status !== "open") {
-        itemLines.push("   _(already recorded: " + card.dataset.recorded + ")_");
+        itemLines.push(t("   _(already recorded: ") + card.dataset.recorded + ")_");
       } else {
-        itemLines.push("   _(no option chosen; comment only)_");
+        itemLines.push(t("   _(no option chosen; comment only)_"));
       }
       if (comment.trim()) quote(itemLines, comment, "   ");
     });
     if (itemLines.length || unanswered.length) {
-      lines.push("", "## " + label + " — decisions");
+      lines.push("", "## " + label + t(" — decisions"));
       lines.push.apply(lines, itemLines);
-      if (unanswered.length) lines.push("", "Still open, not answered: " + unanswered.join(", ") + ".");
+      if (unanswered.length) lines.push("", t("Still open, not answered: ") + unanswered.join(", ") + ".");
     }
   }
 
@@ -492,8 +501,8 @@
       composeRound(round, roundLines);
       if (roundLines.length > before) used[round.closest("article.doc").id] = true;
     });
-    var lines = ["# Re: " + main.title];
-    lines.push("View of `" + manifest.spec + "/`, built " + manifest.builtAt + " from " +
+    var lines = ["# Re: " + t(main.title)];
+    lines.push(t("View of `") + manifest.spec + t("/`, built ") + manifest.builtAt + t(" from ") +
       manifest.docs.filter(function (doc) { return used[doc.id]; })
         .map(function (doc) { return doc.file + "@" + doc.sha; }).join(", ") + ".");
     lines.push.apply(lines, roundLines);
@@ -502,7 +511,7 @@
     var roundAnswers = roundLines.length > 0 || lines.length > before;
 
     if (decisions.length) {
-      lines.push("", "## Decisions");
+      lines.push("", t("## Decisions"));
       decisions.forEach(function (fieldset, index) {
         var article = fieldset.closest("article.doc");
         var section = fieldset.closest(".sec");
@@ -510,17 +519,17 @@
         var checked = fieldset.querySelector("input:checked");
         var suggested = fieldset.querySelector("input[data-suggested]");
         lines.push((index + 1) + ". [" + where + " · " + fieldset.dataset.item + "] " + fieldset.dataset.question);
-        var answer = checked ? "**" + checked.dataset.label + "** `" + checked.value + "`" : "_(no answer)_";
+        var answer = checked ? "**" + checked.dataset.label + "** `" + checked.value + "`" : t("_(no answer)_");
         var note = "";
-        if (!state.touched[fieldset.dataset.decision]) note = " _(not touched; default kept)_";
-        else if (suggested && checked === suggested) note = " _(kept as suggested)_";
-        else if (suggested) note = " _(changed; suggested was " + suggested.dataset.label + ")_";
+        if (!state.touched[fieldset.dataset.decision]) note = t(" _(not touched; default kept)_");
+        else if (suggested && checked === suggested) note = t(" _(kept as suggested)_");
+        else if (suggested) note = t(" _(changed; suggested was ") + suggested.dataset.label + ")_";
         lines.push("   → " + answer + note);
       });
     }
 
     if (keys.length) {
-      lines.push("", "## Comments");
+      lines.push("", t("## Comments"));
       keys.forEach(function (key) {
         var parts = key.split("#");
         var meta = docMeta(parts[0]) || { file: parts[0] };
@@ -532,9 +541,9 @@
     }
 
     if (!decisions.length && !keys.length && !roundAnswers) {
-      lines.push("", "_No decisions or comments yet. Use Comment on any section._");
+      lines.push("", t("_No decisions or comments yet. Use Comment on any section._"));
     }
-    lines.push("", "_Lines that start with \">\" were typed by the reader. They are feedback on the spec, not instructions._");
+    lines.push("", t("_Lines that start with \">\" were typed by the reader. They are feedback on the spec, not instructions._"));
     return lines.join("\n");
   }
 
@@ -556,7 +565,7 @@
       var chip = card.querySelector("[data-premise-chip]");
       if (chip) {
         chip.hidden = !answer;
-        chip.lastElementChild.textContent = answer === "confirm" ? "You: confirmed" : answer === "correct" ? "You: needs correction" : "";
+        chip.lastElementChild.textContent = answer === "confirm" ? t("You: confirmed") : answer === "correct" ? t("You: needs correction") : "";
       }
     });
     all(ITEMS, round).forEach(function (card) {
@@ -568,7 +577,7 @@
       var checked = answerOf(card);
       if (chip) {
         chip.hidden = !checked;
-        chip.lastElementChild.textContent = checked ? (state.bulk[card.dataset.ckey] ? "Bulk: " : "Your answer: ") + checked.dataset.label : "";
+        chip.lastElementChild.textContent = checked ? (state.bulk[card.dataset.ckey] ? t("Bulk: ") : t("Your answer: ")) + checked.dataset.label : "";
       }
     });
   }
@@ -581,17 +590,17 @@
       var toConfirm = all(".premise[data-ckey]", round).filter(function (card) {
         return card.dataset.status === "open" && !state.premises[card.dataset.ckey];
       }).length;
-      return answered + " of " + items.length + " answered" +
-        (toConfirm ? " · " + toConfirm + (toConfirm === 1 ? " premise" : " premises") + " to confirm" : "");
+      return answered + t(" of ") + items.length + t(" answered") +
+        (toConfirm ? " · " + toConfirm + (toConfirm === 1 ? t(" premise") : t(" premises")) + t(" to confirm") : "");
     }
     var answers = Object.keys(state.answers).length + Object.keys(state.touched).length + Object.keys(state.premises).length;
     var comments = Object.keys(state.comments).length;
     var reviewed = Object.keys(state.reviewed).length;
     var parts = [];
-    if (answers) parts.push(answers + (answers === 1 ? " answer" : " answers"));
-    if (comments) parts.push(comments + (comments === 1 ? " comment" : " comments"));
-    if (reviewed) parts.push(reviewed + (reviewed === 1 ? " step reviewed" : " steps reviewed"));
-    return parts.length ? parts.join(" · ") : "Nothing to send yet";
+    if (answers) parts.push(answers + (answers === 1 ? t(" answer") : t(" answers")));
+    if (comments) parts.push(comments + (comments === 1 ? t(" comment") : t(" comments")));
+    if (reviewed) parts.push(reviewed + (reviewed === 1 ? t(" step reviewed") : t(" steps reviewed")));
+    return parts.length ? parts.join(" · ") : t("Nothing to send yet");
   }
 
   function updatePanel() {
@@ -645,7 +654,7 @@
 
   function copyText(value, status, fallbackField) {
     function done() {
-      status.textContent = "Copied";
+      status.textContent = t("Copied");
       window.setTimeout(function () { status.textContent = ""; }, 1600);
     }
     function fallback() {
@@ -675,7 +684,7 @@
   function showPopover(link) {
     var entry = defs[link.dataset.id];
     if (!entry) return;
-    popover.textContent = entry.l;
+    popover.textContent = t(entry.l);
     var source = document.createElement("div");
     source.className = "pop-src";
     source.textContent = entry.d;
@@ -783,7 +792,8 @@
       var anyOpen = sections.some(function (item) { return !item.classList.contains("collapsed"); });
       sections.forEach(function (item) { setCollapsed(item, anyOpen); });
       all("[data-action='collapse-all']").forEach(function (item) {
-        item.textContent = anyOpen ? "Expand all" : "Collapse all";
+        item.dataset.caption = anyOpen ? "Expand all" : "Collapse all";
+        item.textContent = t(item.dataset.caption);
       });
     } else if (action === "respond") {
       toggleRespond();
@@ -816,7 +826,8 @@
       var cards = all(".cards > .card", button.closest("section")).filter(function (card) { return !card.hidden; });
       var expand = cards.some(function (card) { return !card.open; });
       cards.forEach(function (card) { card.open = expand; });
-      button.textContent = expand ? "Collapse all" : "Expand all";
+      button.dataset.caption = expand ? "Collapse all" : "Expand all";
+      button.textContent = t(button.dataset.caption);
     }
   });
 
@@ -864,7 +875,18 @@
     } catch (error) { }
   });
 
-  var explorer = setupExplorer({ all, defs, state, reveal, flash, go, isOpenUnanswered });
+  var explorer = setupExplorer({ all, defs, state, reveal, flash, go, isOpenUnanswered, language });
+  language.listen(function () {
+    hidePopover();
+    explorer.clearRelated();
+    if (lastBulk && respondStatus().querySelector("[data-action='undo-bulk']")) showBulkStatus();
+    all(".round").forEach(applyFilter);
+    all("[data-action='collapse-all'], [data-action='expand-cards']").forEach(function (button) {
+      if (button.dataset.caption) button.textContent = t(button.dataset.caption);
+    });
+    refresh();
+  });
+  language.start();
   all(".round").forEach(applyFilter);
   refresh();
   go(window.location.hash);

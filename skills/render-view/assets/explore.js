@@ -3,6 +3,15 @@ function setupExplorer(api) {
   "use strict";
   const { all, defs, state, reveal, flash, go, isOpenUnanswered } = api;
 
+  const { language } = api;
+  const { t } = language;
+  // Determine review signals once, from the authoritative source in either reading mode.
+  const flagged = new WeakSet();
+  all(".tbl tbody tr td .tag, .sec-head > :first-child, h4").forEach(el => {
+    const pattern = el.matches(".tag") ? /^(open|pending|blocked|fail(?:ed)?|deferred|no-go)\b/i
+      : /\b(risks?|blockers?|open questions?|unresolved)\b/i;
+    if (pattern.test(el.textContent.trim())) flagged.add(el);
+  });
   const queue = document.querySelector(".review-list");
   const stage = document.querySelector(".stage");
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
@@ -37,7 +46,7 @@ function setupExplorer(api) {
     function add(target, reason, label) {
       if (!target) return;
       const title = label || target.dataset.ctitle || target.dataset.title || target.textContent.trim();
-      entries.set(target, reason + " · " + (title.length > 105 ? title.slice(0, 102) + "…" : title));
+      entries.set(target, t(reason) + " · " + (title.length > 105 ? title.slice(0, 102) + "…" : title));
     }
     all(".card[data-ckey]", doc).forEach(card => {
       const premise = card.classList.contains("premise");
@@ -51,54 +60,59 @@ function setupExplorer(api) {
     all(".sec[data-step]:not(.is-reviewed)", doc).forEach(step => add(step, "Tour"));
     all(".tbl tbody tr", doc).forEach(row => {
       const status = row.querySelector("td .tag");
-      if (status && /^(open|pending|blocked|fail(?:ed)?|deferred|no-go)\b/i.test(status.textContent.trim())) {
+      if (status && flagged.has(status)) {
         add(row, status.textContent, Array.from(row.cells).filter(cell => !cell.contains(status)).map(cell => cell.textContent).join(" · "));
       }
     });
     all(".sec-head > :first-child, h4", doc).forEach(h => {
       if (h.nextElementSibling?.matches(".ex-decisions")) return;
-      if (/\b(risks?|blockers?|open questions?|unresolved)\b/i.test(h.textContent)) add(h, "Check");
+      if (flagged.has(h)) add(h, "Check");
     });
     all(".is-stale, .ex-error, .pin.tone-risk, .card .c-foot .tag.warn", doc).forEach(el => add(el, "Check", el.querySelector(".ex-title")?.textContent));
     all(".has-comment", doc).forEach(host => add(host, "Comment"));
     const title = document.createElement("b");
-    title.textContent = entries.size ? "Review this document · " + entries.size : "No pending review items in this document";
+    title.textContent = entries.size ? t("Review this document · ") + entries.size : t("No pending review items in this document");
     queue.replaceChildren(title);
     entries.forEach((label, target) => queue.append(button(label, () => visit(target))));
   }
 
   // Each document has a compact map of its visuals or its implementation steps.
-  all("article.doc").forEach(doc => {
-    const tour = all(".sec[data-step]", doc);
-    const figures = tour.length ? tour : all(".exhibit:not(.ex-claims)", doc);
-    if (figures.length < 2) return;
-    if (figures.length > 5 && !tour.length) {
-      const label = document.createElement("label");
-      label.className = "map-picker";
-      const select = document.createElement("select");
-      select.setAttribute("aria-label", "Jump to a visual");
-      select.add(new Option("Explore " + figures.length + " visuals", ""));
-      figures.forEach((figure, i) => select.add(new Option(figure.querySelector(".ex-title")?.textContent || figure.dataset.exhibit, String(i))));
-      select.onchange = () => {
-        if (select.value) visit(figures[Number(select.value)]);
-        select.value = "";
-      };
-      label.append(select);
-      doc.querySelector(".doc-head").after(label);
-      return;
-    }
-    const map = document.createElement("nav");
-    map.className = "visual-map";
-    map.setAttribute("aria-label", tour.length ? "Tour roadmap" : "Visual overview");
-    figures.forEach((figure, i) => {
-      const name = figure.dataset.title || figure.querySelector(".ex-title")?.textContent || figure.dataset.exhibit;
-      const link = button(name, () => visit(figure));
-      link.dataset.index = figure.dataset.step || String(i + 1);
-      if (figure.dataset.step) link.textContent = name.replace(/^S\d+\s*[—–-]+\s*/, "");
-      map.append(link);
+  function buildMaps() {
+    all(".visual-map, .map-picker").forEach(map => map.remove());
+    all("article.doc").forEach(doc => {
+      const tour = all(".sec[data-step]", doc);
+      const figures = tour.length ? tour : all(".exhibit:not(.ex-claims)", doc);
+      if (figures.length < 2) return;
+      if (figures.length > 5 && !tour.length) {
+        const label = document.createElement("label");
+        label.className = "map-picker";
+        const select = document.createElement("select");
+        select.setAttribute("aria-label", t("Jump to a visual"));
+        select.add(new Option(t("Explore ") + figures.length + t(" visuals"), ""));
+        figures.forEach((figure, i) => select.add(new Option(figure.querySelector(".ex-title")?.textContent || figure.dataset.exhibit, String(i))));
+        select.onchange = () => {
+          if (select.value) visit(figures[Number(select.value)]);
+          select.value = "";
+        };
+        label.append(select);
+        doc.querySelector(".doc-head").after(label);
+        return;
+      }
+      const map = document.createElement("nav");
+      map.className = "visual-map";
+      map.setAttribute("aria-label", tour.length ? t("Tour roadmap") : t("Visual overview"));
+      figures.forEach((figure, i) => {
+        const name = figure.dataset.title || figure.querySelector(".ex-title")?.textContent || figure.dataset.exhibit;
+        const link = button(name, () => visit(figure));
+        link.dataset.index = figure.dataset.step || String(i + 1);
+        if (figure.dataset.step) link.textContent = name.replace(/^S\d+\s*[—–-]+\s*/, "");
+        map.append(link);
+      });
+      doc.querySelector(".doc-head").after(map);
     });
-    doc.querySelector(".doc-head").after(map);
-  });
+  }
+  buildMaps();
+  language.listen(buildMaps);
 
   all(".modes button").forEach(control => control.onclick = () => {
     if (playing) playing.pause();
@@ -146,15 +160,15 @@ function setupExplorer(api) {
     const links = all("article.doc a.idref").filter(link => link.dataset.id === id && !target.contains(link));
     if (!links.length) return;
     const picker = document.createElement("select");
-    picker.setAttribute("aria-label", "Related references");
-    picker.add(new Option(id + " · " + links.length + " references", ""));
+    picker.setAttribute("aria-label", t("Related references"));
+    picker.add(new Option(id + " · " + links.length + t(" references"), ""));
     links.forEach((link, i) => {
       const panel = link.closest("[data-inspect]");
       const node = panel && all(".dg [data-node]", panel.closest(".exhibit")).find(n => n.dataset.node === panel.dataset.inspect);
       const doc = link.closest(".doc");
       const context = node || link.closest(".step-list li, tr, .exhibit, .card") || link;
       highlighted.push(link, context);
-      const name = node?.dataset.node || context.querySelector(".ex-title")?.textContent || link.closest(".sec")?.dataset.title || "Introduction";
+      const name = node?.dataset.node || context.querySelector(".ex-title")?.textContent || link.closest(".sec")?.dataset.title || t("Introduction");
       picker.add(new Option(doc.querySelector("h1").textContent + " · " + name, String(i)));
     });
     highlighted.forEach(el => el.classList.add("linked"));
@@ -177,7 +191,7 @@ function setupExplorer(api) {
       if (comparison) comparison.querySelector("[data-side=both]").click();
       visit(link);
     };
-    tray.append(picker, button("Close", clearRelated));
+    tray.append(picker, button(t("Close"), clearRelated));
     tray.hidden = false;
   }
 
@@ -219,6 +233,12 @@ function setupExplorer(api) {
     controls.hidden = !last;
     let index = -1, frame, position;
     const instance = { pause };
+    function updateControls() {
+      range.setAttribute("aria-valuetext", t("Step ") + (index + 1) + t(" of ") + rows.length);
+      const caption = t(playing === instance ? "Pause" : position === 100 ? "Replay" : "Play");
+      if (play.textContent !== caption) play.textContent = caption;
+    }
+    language.listen(updateControls);
     function draw(value) {
       position = Math.max(0, Math.min(100, value));
       range.value = position;
@@ -233,7 +253,6 @@ function setupExplorer(api) {
           else marker.removeAttribute("aria-current");
         });
         events.forEach(event => event.classList.toggle("future", Number(event.dataset.event) > index));
-        range.setAttribute("aria-valuetext", "Step " + (index + 1) + " of " + rows.length);
         const marker = player.querySelector(".markers [aria-current], .dg [aria-current]");
         const wrap = marker?.closest(".track-wrap, .dg-wrap");
         if (wrap && wrap.scrollWidth > wrap.clientWidth) {
@@ -243,8 +262,7 @@ function setupExplorer(api) {
       }
       prev.disabled = position === 0;
       next.disabled = position === 100;
-      const action = playing === instance ? "Pause" : position === 100 ? "Replay" : "Play";
-      if (play.textContent !== action) play.textContent = action;
+      updateControls();
     }
     function pause() {
       cancelAnimationFrame(frame);
@@ -314,6 +332,7 @@ function setupExplorer(api) {
     nodes.forEach(node => {
       node.setAttribute("role", "button");
       node.setAttribute("aria-label", node.textContent);
+      language.listen(() => node.setAttribute("aria-label", node.textContent));
       node.onclick = () => selectNode(figure, node.dataset.node);
     });
     all("[data-follow]", figure).forEach(control => control.onclick = () => {
@@ -341,7 +360,9 @@ function setupExplorer(api) {
       sort.setAttribute("aria-pressed", String(sorted));
       bars.replaceChildren(...(sorted ? original.slice().sort((a, b) => b.dataset.value - a.dataset.value) : original));
     };
-    figure.querySelector("input").oninput = event => {
+    const filter = figure.querySelector("input");
+    language.listen(() => filter.dispatchEvent(new Event("input")));
+    filter.oninput = event => {
       const term = event.target.value.trim().toLowerCase();
       original.forEach(bar => { bar.hidden = !bar.firstElementChild.textContent.toLowerCase().includes(term); });
       figure.querySelector(".no-bars").hidden = original.some(bar => !bar.hidden);

@@ -115,6 +115,77 @@ class RenderTests(unittest.TestCase):
                 self.assertFalse(self.build(name, data=data).folded)
                 self.assertEqual(1, self.run_command("check"))
 
+    def test_local_catalog_round_trip_and_freshness(self):
+        self.doc.write_text("# Checkout\n\n## Risks\n\nUse `OrderId`.\n", encoding="utf-8")
+        catalog = self.root / rv.CATALOG
+        view = self.root / ".views/view.html"
+        self.assertEqual(0, self.run_command("build"))
+        self.assertNotIn('id="view-language"', view.read_text(encoding="utf-8"))
+        self.assertFalse(catalog.exists())
+        self.assertEqual(0, self.run_command("translations"))
+        self.assertEqual(1, self.run_command("check"))
+        entries = json.loads(catalog.read_text(encoding="utf-8"))
+        self.assertEqual({"Checkout", "Risks", "Use"}, entries.keys())
+        self.assertEqual(0, self.run_command("build"))
+        self.assertEqual(1, self.run_command("check"))
+        entries.update(Checkout="Finalização", Risks="Riscos", Use="Use", Obsolete="unused secret")
+        catalog.write_text(json.dumps(entries), encoding="utf-8")
+        self.assertEqual(0, self.run_command("build"))
+        self.assertEqual(0, self.run_command("check"))
+        html = view.read_text(encoding="utf-8")
+        self.assertIn('id="view-language"', html)
+        self.assertIn("Finalização", html)
+        self.assertIn("Comentar em Riscos", html)
+        self.assertNotIn("unused secret", html)
+        self.assertFalse(Page(html).resources)
+        entries["Checkout"] = "Pagamento"
+        catalog.write_text(json.dumps(entries), encoding="utf-8")
+        self.assertEqual(1, self.run_command("check"))
+        self.assertEqual(0, self.run_command("build"))
+        self.assertEqual(0, self.run_command("check"))
+        catalog.unlink()
+        self.assertEqual(1, self.run_command("check"))
+
+    def test_translation_updates_keep_existing_entries(self):
+        self.build("paid-race")
+        self.run_command("translations")
+        catalog = self.root / rv.CATALOG
+        entries = json.loads(catalog.read_text(encoding="utf-8"))
+        self.assertIn("Customer pays", entries)
+        entries["Customer pays"] = "Cliente paga"
+        catalog.write_text(json.dumps(entries), encoding="utf-8")
+        self.doc.write_text("# Test\n\n## Job\n\nNew text.\n", encoding="utf-8")
+        self.run_command("translations")
+        merged = json.loads(catalog.read_text(encoding="utf-8"))
+        self.assertEqual("Cliente paga", merged["Customer pays"])
+        self.assertEqual("", merged["New text."])
+        self.assertEqual("", merged["Batch behavior."])
+        self.assertNotIn("Cliente paga", self.doc.read_text(encoding="utf-8"))
+
+    def test_catalog_is_data_and_invalid_inputs_preserve_view(self):
+        self.run_command("translations")
+        catalog = self.root / rv.CATALOG
+        attack = '</script><script src="unexpected.js"></script>'
+        catalog.write_text(json.dumps({"Test": attack}), encoding="utf-8")
+        self.assertEqual(0, self.run_command("build"))
+        view = self.root / ".views/view.html"
+        html = view.read_text(encoding="utf-8")
+        self.assertNotIn(attack, html)
+        self.assertFalse(Page(html).resources)
+        for invalid in ["{", "[]", '{"Test": 42}', '{"Test": null}']:
+            with self.subTest(invalid=invalid), contextlib.redirect_stderr(io.StringIO()):
+                catalog.write_text(invalid, encoding="utf-8")
+                self.assertEqual(2, self.run_command("build"))
+                self.assertEqual(2, self.run_command("translations"))
+                self.assertEqual(invalid, catalog.read_text(encoding="utf-8"))
+                self.assertEqual(html, view.read_text(encoding="utf-8"))
+
+    def test_translatable_code_pins_and_literal_code(self):
+        language = rv.Language(self.root, prepare=True)
+        language.feed('<pre><code><span>literal</span><span class="pin"><b>Title</b>'
+                      'Explain <code>name</code></span><span>untouched</span></code></pre>')
+        self.assertEqual({"Title", "Explain"}, language.missing.keys())
+
     def test_controls_and_labels_remain_data(self):
         payload = '<script src="fake.js"></script>'
         page = self.build("eligibility", data={"cases": [{"label": payload, "result": "Skip"}]})
