@@ -186,5 +186,15 @@
   "File": "Arquivo",
   "Pending": "Pendente",
   "Failed": "Falhou",
-  "Blocked": "Bloqueado"
+  "Blocked": "Bloqueado",
+  "Live state": "Estado atual",
+  "Playback speed": "Velocidade de reprodução",
+  "Inputs": "Entradas",
+  "Outcome": "Resultado",
+  "Rule": "Regra",
+  "Scenario": "Cenário",
+  "Click a node to inspect": "Clique em um nó para inspecionar",
+  "Click a marked node to view its code or diff": "Clique em um nó marcado para ver o código ou diff",
+  "Synced code:": "Código sincronizado:",
+  "Enable mitigation": "Ativar mitigação"
 }

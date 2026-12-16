@@ -60,7 +60,9 @@ render-view along the way:
   Link each visual to relevant evidence so a reader can move from a consequence to its source.
 - **Motion guides attention.** A reader must understand the sequence while it is paused. Each meaningful
   event gets a stable number in the visual and a permanent matching explanation below. Use short labels
-  and explain the change or consequence in one sentence. Keep the outcome visible. No autoplay,
+  and explain the change or consequence in one sentence. Keep the outcome visible. Use real travel motion
+  on `topology` and `sequence` diagrams with speed controls (`0.5× / 1× / 2×`), full-width canvases, and
+  horizontal state panels underneath so diagrams and code snippets stay large and readable. No autoplay,
   disappearing captions, invented timing or hover-only information.
 
 ## Process
@@ -75,10 +77,14 @@ interpreter: `python3`, `py -3` or `uv run --no-project python`).
    Check the whole source for omissions. When reviewing a folder, connect related journeys with
    `data.next` in the order the reviewer needs them. Respect the requested opening document.
 2. **Draw.** Choose and write exhibits per [references/exhibits.md](references/exhibits.md), one JSON
-   file each in `<spec>/.views/exhibits/`: choose graphs for relationships, numbered sequences or walks for time,
-   comparisons for trade-offs, scenarios for rules, experiments for a choice that changes an outcome
-   over time, and charts for measured quantities. Use a wireframe
-   for documented UI interactions. Connect code claims to real `code` and `diff` exhibits. For a decision round, follow [references/rounds.md](references/rounds.md):
+   file each in `<spec>/.views/exhibits/`: choose `topology` for 2D zoned flows with animated packet travel,
+   scenario/flag switching, live state HUDs and synced code/diffs; `graph` for dependency and blast-radius
+   maps with clickable nodes opening full-width linked code or diffs; `states` (with optional `simulator`)
+   for lifecycles and multi-input state rules; `sequence` or `walk` for time-ordered exchanges;
+   `compare` for trade-offs; `scenario` for discrete rules; `experiment` for a choice that changes an outcome
+   over time; and `chart` for measured quantities. Use a `wireframe`
+   for documented UI interactions. Connect code claims to real `code` and `diff` exhibits (both support
+   inline `pins`). For a decision round, follow [references/rounds.md](references/rounds.md):
    one diagram per premise and one `decision` exhibit per open item. For a tour, follow
    [references/tours.md](references/tours.md): 1–3 diffs or excerpts per step. Preserve fresh exhibits unless the user requests a redesign.
    Redraw stale ones and fix orphans. Compose the journey JSON from the selected exhibit IDs. Existing

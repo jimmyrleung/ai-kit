@@ -44,14 +44,16 @@ from typing import Any
 EXIT_OK = 0
 EXIT_STALE = 1
 EXIT_USAGE = 2
-MANIFEST_VERSION = 5
+MANIFEST_VERSION = 6
 SKILL_DIR = Path(__file__).resolve().parent.parent
 ASSETS_DIR = SKILL_DIR / "assets"
 VIEW_DIR = ".views"
 EXHIBIT_TYPES = (
     "claims", "flow", "tree", "states", "graph", "sequence", "walk", "timeline", "code", "diff", "decisions", "decision",
-    "compare", "chart", "scenario", "wireframe", "journey", "experiment",
+    "compare", "chart", "scenario", "wireframe", "journey", "experiment", "topology",
 )
+ZONE_TONES = ("ui", "state", "api", "shared", "neutral")
+STATE_TONES = ("", "ok", "warn", "risk", "info", "neutral")
 CODE_EXHIBITS = ("code", "diff")
 DOC_ORDER = ("user_story.md", "requirements.md", "techspec.md", "tasks.md")
 DOC_LABELS = {
@@ -1202,10 +1204,185 @@ def experiment_problem(data: dict[str, Any]) -> str:
     return ""
 
 
+def topology_problem(data: dict[str, Any]) -> str:
+    def non_empty(value: Any) -> bool:
+        return isinstance(value, str) and bool(value.strip())
+
+    zones = data.get("zones")
+    if not isinstance(zones, list) or not zones or not all(isinstance(z, dict) for z in zones):
+        return "zones must be a nonempty list of objects"
+    zone_ids: set[str] = set()
+    for i, zone in enumerate(zones, 1):
+        zid = str(zone.get("id") or "").strip()
+        if not zid or zid in zone_ids or not non_empty(zone.get("label")):
+            return f"zone {i} needs a unique id and label"
+        if zone.get("tone", "") not in ("", *ZONE_TONES):
+            return f"zone {i} tone must be one of {', '.join(ZONE_TONES)}"
+        zone_ids.add(zid)
+
+    nodes = data.get("nodes")
+    if not isinstance(nodes, list) or not nodes or not all(isinstance(n, dict) for n in nodes):
+        return "nodes must be a nonempty list of objects"
+    node_ids: set[str] = set()
+    for i, node in enumerate(nodes, 1):
+        nid = str(node.get("id") or "").strip()
+        if not nid or nid in node_ids:
+            return f"node {i} needs a unique id"
+        if str(node.get("zone") or "") not in zone_ids:
+            return f"node {i} references an unknown zone"
+        if node.get("mark", "") not in ("", "new", "changed", "shared", "removed", "same"):
+            return f"node {i} has an unsupported mark"
+        node_ids.add(nid)
+
+    if "toggle" in data and data["toggle"] is not None:
+        toggle = data["toggle"]
+        if not isinstance(toggle, dict) or not non_empty(toggle.get("label")):
+            return "toggle needs a label"
+
+    def check_steps(steps: Any, label: str) -> str:
+        if not isinstance(steps, list) or not steps or not all(isinstance(s, dict) for s in steps):
+            return f"{label} must be a nonempty list of objects"
+        for i, step in enumerate(steps, 1):
+            if str(step.get("from") or "") not in node_ids or str(step.get("to") or "") not in node_ids:
+                return f"{label} step {i} references an unknown node"
+            if not non_empty(step.get("label")):
+                return f"{label} step {i} needs a label"
+            if step.get("kind", "") not in ("", "call", "reply", "lost", "fail"):
+                return f"{label} step {i} has an unsupported kind"
+            if step.get("tone", "") not in ("", "ok", "warn", "risk", "info"):
+                return f"{label} step {i} has an unsupported tone"
+            if "state" in step and step["state"] is not None:
+                st = step["state"]
+                if not isinstance(st, dict):
+                    return f"{label} step {i} state must be an object"
+                for k, v in st.items():
+                    if not non_empty(k):
+                        return f"{label} step {i} state keys must be nonempty"
+                    if isinstance(v, dict):
+                        if not isinstance(v.get("value"), (str, int, float, bool)) or v.get("tone", "") not in ("", "ok", "warn", "risk", "info", "chg"):
+                            return f"{label} step {i} state entry {k!r} needs a value and valid tone"
+                    elif not isinstance(v, (str, int, float, bool)):
+                        return f"{label} step {i} state entry {k!r} must be text or an object"
+            if step.get("lines") not in (None, ""):
+                try:
+                    parse_line_set(step["lines"])
+                except ViewError as exc:
+                    return f"{label} step {i}: {exc}"
+            if "pin" in step and step["pin"] is not None:
+                pin = step["pin"]
+                if (not isinstance(pin, dict) or not non_empty(pin.get("text"))
+                        or pin.get("tone", "") not in ("", "info", "ok", "warn", "risk")):
+                    return f"{label} step {i} pin needs text and optional info, ok, warn or risk tone"
+        return ""
+
+    if "scenarios" in data and data["scenarios"] is not None:
+        scenarios = data["scenarios"]
+        if not isinstance(scenarios, list) or not scenarios or not all(isinstance(s, dict) for s in scenarios):
+            return "scenarios must be a nonempty list of objects"
+        seen_s: set[str] = set()
+        for i, sc in enumerate(scenarios, 1):
+            sid = str(sc.get("id") or "").strip()
+            if not sid or sid in seen_s or not non_empty(sc.get("label")):
+                return f"scenario {i} needs a unique id and label"
+            seen_s.add(sid)
+            if err := check_steps(sc.get("steps"), f"scenario {sid}"):
+                return err
+            if "offSteps" in sc and sc["offSteps"] is not None:
+                if err := check_steps(sc["offSteps"], f"scenario {sid} offSteps"):
+                    return err
+        return ""
+
+    if err := check_steps(data.get("steps"), "steps"):
+        return err
+    if "offSteps" in data and data["offSteps"] is not None:
+        if err := check_steps(data["offSteps"], "offSteps"):
+            return err
+    return ""
+
+
+def simulator_problem(sim: Any, state_ids: set[str]) -> str:
+    def non_empty(value: Any) -> bool:
+        return isinstance(value, str) and bool(value.strip())
+
+    if not isinstance(sim, dict):
+        return "simulator must be an object"
+    inputs = sim.get("inputs")
+    if not isinstance(inputs, list) or not inputs or not all(isinstance(i, dict) for i in inputs):
+        return "simulator inputs must be a nonempty list of objects"
+    input_opts: dict[str, list[str]] = {}
+    for idx, inp in enumerate(inputs, 1):
+        iid = str(inp.get("id") or "").strip()
+        if not iid or iid in input_opts or not non_empty(inp.get("label")):
+            return f"simulator input {idx} needs a unique id and label"
+        opts = inp.get("options")
+        if not isinstance(opts, list) or len(opts) < 2 or not all(isinstance(o, dict) for o in opts):
+            return f"simulator input {iid!r} needs at least two options"
+        vals: list[str] = []
+        for opt in opts:
+            val = str(opt.get("value") or "").strip()
+            if not val or val in vals or not non_empty(opt.get("label")):
+                return f"simulator input {iid!r} options need unique value and label"
+            vals.append(val)
+        input_opts[iid] = vals
+
+    rules = sim.get("rules")
+    if not isinstance(rules, list) or not rules or not all(isinstance(r, dict) for r in rules):
+        return "simulator rules must be a nonempty list of objects"
+    parsed_when: list[dict[str, str]] = []
+    for idx, rule in enumerate(rules, 1):
+        when = rule.get("when")
+        if not isinstance(when, dict):
+            return f"simulator rule {idx} needs a when object"
+        cleaned: dict[str, str] = {}
+        for k, v in when.items():
+            if k not in input_opts or str(v) not in input_opts[k]:
+                return f"simulator rule {idx} references unknown input or value {k!r}={v!r}"
+            cleaned[k] = str(v)
+        if str(rule.get("state") or "") not in state_ids:
+            return f"simulator rule {idx} references an unknown state"
+        if not non_empty(rule.get("why")):
+            return f"simulator rule {idx} needs a reason (why)"
+        if rule.get("tone", "") not in STATE_TONES:
+            return f"simulator rule {idx} has an unsupported tone"
+        if "fields" in rule and rule["fields"] is not None:
+            fields_list = rule["fields"]
+            if not isinstance(fields_list, list) or not all(
+                isinstance(f, dict) and non_empty(f.get("label")) and non_empty(f.get("value"))
+                and f.get("tone", "") in STATE_TONES
+                for f in fields_list
+            ):
+                return f"simulator rule {idx} fields need label, value and optional valid tone"
+        parsed_when.append(cleaned)
+
+    total = 1
+    for vals in input_opts.values():
+        total *= len(vals)
+    if total <= 512:
+        keys = list(input_opts.keys())
+        combos: list[dict[str, str]] = [{}]
+        for k in keys:
+            combos = [c | {k: v} for c in combos for v in input_opts[k]]
+        for combo in combos:
+            if not any(all(combo[k] == v for k, v in w.items()) for w in parsed_when):
+                return "simulator rules must cover every input combination"
+    elif not any(not w for w in parsed_when):
+        return "simulator needs a fallback rule with empty when for large input spaces"
+    return ""
+
+
 def visual_problem(kind: str, data: dict[str, Any]) -> str:
     """Check visual contracts before stamping or trying to render an embedded walk."""
     if kind == "experiment":
         return experiment_problem(data)
+    if kind == "topology":
+        return topology_problem(data)
+    if kind == "diff" and data.get("pins") is not None:
+        pins = data["pins"]
+        if not isinstance(pins, list) or not all(
+            isinstance(p, dict) and isinstance(p.get("line"), int) and isinstance(p.get("text"), str) and p["text"].strip()
+            for p in pins
+        ):
+            return "diff pins must be a list of objects with integer line and text"
     if kind == "decision" and data.get("walk") is not None:
         walk = data["walk"]
         return visual_problem("walk", walk) if isinstance(walk, dict) else "walk must be an object"
@@ -1284,6 +1461,9 @@ def visual_problem(kind: str, data: dict[str, Any]) -> str:
                     continue
                 if str(link.get("from")) not in ids or str(link.get("to")) not in ids:
                     return "connection references an unknown endpoint"
+        if kind == "states" and data.get("simulator") is not None:
+            if err := simulator_problem(data["simulator"], ids):
+                return err
     return ""
 
 
@@ -1729,13 +1909,14 @@ def grid_positions(ids: list[str], grid: Any) -> tuple[dict[str, tuple[int, int]
 
 def svg_open(kind: str, uid: str, width: float, height: float, label: str) -> str:
     heads = "".join(
-        f'<marker id="{uid}-head{suffix}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" '
-        f'markerHeight="8" orient="auto-start-reverse"><path class="dg-head{css}" d="M0 0 L10 5 L0 10 z"/></marker>'
-        for suffix, css in (("", ""), ("-new", " new"), ("-del", " del"))
+        f'<marker id="{uid}-head{suffix}" viewBox="0 0 10 10" refX="8.5" refY="5" markerUnits="userSpaceOnUse" '
+        f'markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path class="dg-head{css}" d="M0 0 L10 5 L0 10 z"/></marker>'
+        for suffix, css in (("", ""), ("-new", " new"), ("-del", " del"), ("-sig", " sig"))
     )
     return (
         f'<div class="dg-wrap"><svg class="dg dg-{kind}" width="{width:.0f}" height="{height:.0f}" '
-        f'viewBox="0 0 {width:.0f} {height:.0f}" role="group" aria-label="{esc(label)}"><defs>{heads}</defs>'
+        f'style="--svg-w:{width:.0f}px" viewBox="0 0 {width:.0f} {height:.0f}" '
+        f'role="group" aria-label="{esc(label)}"><defs>{heads}</defs>'
     )
 
 
@@ -2054,7 +2235,7 @@ class Renderer:
         for offset, line_html in enumerate(lines_html):
             number = start + offset
             css = "cl hl" if number in highlight else "cl"
-            rows.append(f'<span class="{css}"><span class="ln" aria-hidden="true">{number}</span>'
+            rows.append(f'<span class="{css}" data-line="{number}"><span class="ln" aria-hidden="true">{number}</span>'
                         f'<span>{line_html or " "}</span></span>')
             rows.extend(pins.get(number, []))
         return (
@@ -2062,7 +2243,9 @@ class Renderer:
             f'<pre><code>{"".join(rows)}</code></pre></figure>'
         )
 
-    def diff_figure(self, rows: list[tuple[str, int | None, int | None, str]], caption: str) -> str:
+    def diff_figure(self, rows: list[tuple[str, int | None, int | None, str]], caption: str, *,
+                    pins: dict[int, list[str]] | None = None) -> str:
+        pins = pins or {}
         adds = sum(1 for row in rows if row[0] == "+")
         dels = sum(1 for row in rows if row[0] == "-")
         body = []
@@ -2071,11 +2254,14 @@ class Renderer:
                 body.append(f'<span class="dl hunk"><span>{line_html}</span></span>')
                 continue
             css = {"+": "add", "-": "del", " ": "ctx"}[sign]
+            line_attr = f' data-line="{new}"' if new is not None else ""
             body.append(
-                f'<span class="dl {css}"><span class="ln" aria-hidden="true">{old or ""}</span>'
+                f'<span class="dl {css}"{line_attr}><span class="ln" aria-hidden="true">{old or ""}</span>'
                 f'<span class="ln" aria-hidden="true">{new or ""}</span>'
                 f'<span class="sg">{"" if sign == " " else sign}</span><span>{line_html or " "}</span></span>'
             )
+            if new is not None and new in pins:
+                body.extend(pins[new])
         return (
             f'<figure class="codeblock"><figcaption><span>{caption}</span>'
             f'<span class="diffstat"><span class="add">+{adds}</span><span class="del">−{dels}</span></span></figcaption>'
@@ -2564,8 +2750,48 @@ class Renderer:
                 f'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="{path}"/></svg>'
                 f'<b>{esc(str(event["label"]))}</b></span>')
 
+    def state_hud(self, steps: list[dict[str, Any]], *, default_index: int | None = None, run_key: str = "") -> str:
+        keys: list[str] = []
+        for step in steps:
+            st = step.get("state")
+            if isinstance(st, dict):
+                for key in st:
+                    if key not in keys:
+                        keys.append(key)
+        if not keys:
+            return ""
+        shown = (len(steps) - 1) if default_index is None else default_index
+        prev_vals: dict[str, str] = {}
+        panels: list[str] = []
+        run_attr = f' data-hud-run="{esc(run_key)}"' if run_key else ""
+        for idx, step in enumerate(steps):
+            st = step.get("state") if isinstance(step.get("state"), dict) else {}
+            cells: list[str] = []
+            curr_vals: dict[str, str] = {}
+            for key in keys:
+                raw = st.get(key)
+                if raw is None:
+                    val = prev_vals.get(key, "—")
+                    tone = ""
+                elif isinstance(raw, dict):
+                    val = str(raw.get("value", ""))
+                    tone = str(raw.get("tone") or "")
+                else:
+                    val = str(raw)
+                    tone = ""
+                curr_vals[key] = val
+                changed = idx > 0 and key in prev_vals and prev_vals[key] != val
+                css = f"hud-cell t-{esc(tone)}" if tone else ("hud-cell chg" if changed else "hud-cell")
+                cells.append(f'<div class="{css}"><dt>{esc(str(key))}</dt><dd>{esc(val)}</dd></div>')
+            prev_vals = curr_vals
+            panels.append(
+                f'<dl class="state-hud"{run_attr} data-hud-step="{idx}"{" hidden" if idx != shown else ""} '
+                f'aria-label="Live state">{"".join(cells)}</dl>'
+            )
+        return "".join(panels)
+
     def player(self, items: list[dict[str, Any]], *, diagram: str = "", lanes: list | None = None,
-               timed: bool = False) -> str:
+               timed: bool = False, hud: str = "") -> str:
         """Share one step index between the visual, the controls and the permanent transcript."""
         if not items:
             raise ViewError("no playable steps")
@@ -2614,13 +2840,20 @@ class Renderer:
                        f'style="--run:{width}px"><div class="markers">{"".join(markers)}</div>'
                        f'{"".join(tracks)}</div></div>')
         duration = min(30, max(1, end)) if timed else 1.6 * (count - 1)
+        speed = (
+            '<div class="seg player-speed" role="group" aria-label="Playback speed">'
+            '<button type="button" data-speed="0.5" aria-pressed="false">0.5×</button>'
+            '<button type="button" data-speed="1" aria-pressed="true">1×</button>'
+            '<button type="button" data-speed="2" aria-pressed="false">2×</button></div>'
+        )
         return (
             f'<div class="player" data-duration="{duration}">'
             '<div class="transport"><button type="button" class="btn" data-play>Replay</button>'
             '<button type="button" class="tool" data-prev aria-label="Previous step">‹</button>'
             '<button type="button" class="tool" data-next aria-label="Next step">›</button>'
-            '<input type="range" min="0" max="100" step="any" value="100" aria-label="Playback position"></div>'
-            f'{diagram}<ol class="step-list" aria-label="Steps">{"".join(rows)}</ol></div>'
+            '<input type="range" min="0" max="100" step="any" value="100" aria-label="Playback position">'
+            f'<span class="player-count" data-player-count>{count} / {count}</span>{speed}</div>'
+            f'{diagram}{hud}<ol class="step-list" aria-label="Steps">{"".join(rows)}</ol></div>'
         )
 
     def exhibit_flow(self, exhibit: Exhibit, data: dict[str, Any]) -> str:
@@ -3042,17 +3275,21 @@ class Renderer:
 
     # ---- code exhibits
 
-    def exhibit_code(self, exhibit: Exhibit, data: dict[str, Any]) -> str:
-        code = exhibit.code
-        if not code:
-            raise ViewError("the code could not be read (check --repo and the path)")
+    def render_pins(self, items: Any) -> dict[int, list[str]]:
         pins: dict[int, list[str]] = {}
-        for pin in data.get("pins") or []:
+        for pin in items or []:
             line = int(pin.get("line", 0))
             tone = str(pin.get("tone") or "info")
             title = f"<b>{esc(str(pin['title']))}</b>" if pin.get("title") else ""
             text = self.inline(str(pin.get("text", "")))
             pins.setdefault(line, []).append(f'<span class="pin tone-{esc(tone)}">{title}{text}</span>')
+        return pins
+
+    def exhibit_code(self, exhibit: Exhibit, data: dict[str, Any]) -> str:
+        code = exhibit.code
+        if not code:
+            raise ViewError("the code could not be read (check --repo and the path)")
+        pins = self.render_pins(data.get("pins"))
         where = self.editor_link(code["path"], code["start"], f"<code>{esc(code['reference'])}</code>")
         caption = f'<span>{where} · lines {code["start"]}–{code["end"]} · {esc(code["at"])}</span>'
         return self.code_figure(
@@ -3064,14 +3301,15 @@ class Renderer:
         code = exhibit.code
         if not code:
             raise ViewError("the diff could not be read (check --repo, the path and the refs)")
+        pins = self.render_pins(data.get("pins"))
         if code["mode"] == "text":
             label = esc(str(data.get("label") or "proposed change"))
-            return self.diff_figure(text_diff_rows(code["before"], code["after"], code["lang"]), label)
+            return self.diff_figure(text_diff_rows(code["before"], code["after"], code["lang"]), label, pins=pins)
         rows = git_diff_rows(code["diff"], code["lang"], code["window"])
         if not rows:
             raise ViewError("no diff lines fall inside data.lines")
         where = self.editor_link(code["path"], 1, f"<code>{esc(code['reference'])}</code>")
-        return self.diff_figure(rows, f"{where} · {esc(code['base'])} → {esc(code['head'])}")
+        return self.diff_figure(rows, f"{where} · {esc(code['base'])} → {esc(code['head'])}", pins=pins)
 
     # ---- diagrams
 
@@ -3082,37 +3320,112 @@ class Renderer:
         listed = "".join(f"<li>{item}</li>" for item in items)
         return f'<details class="dg-text"><summary>As text</summary><ul>{listed}</ul></details>'
 
-    def inspector(self, nodes: list[dict], edges: list[dict], initial: str = "") -> str:
+    def resolve_exhibit_ref(self, ident: Any, *, kinds: tuple[str, ...] | None = None) -> Exhibit | None:
+        if not ident:
+            return None
+        name = str(ident)
+        ref = next((
+            e for e in self.exhibits
+            if e.id == name and e.doc and e.status not in ("invalid", "orphan")
+            and e.kind not in ("decision", "journey")
+            and (kinds is None or e.kind in kinds)
+        ), None)
+        if ref is None:
+            self.lint["unresolved refs"].add(f"{self.doc.file}: exhibit {name}")
+        return ref
+
+    def inspector(self, nodes: list[dict], edges: list[dict], initial: str = "", *,
+                  kind: str = "graph") -> str:
         labels = {str(node["id"]): str(node.get("label") or node["id"]) for node in nodes}
+        is_states = kind == "states"
         panels = []
+        has_host = False
         for node in nodes:
             ident = str(node["id"])
             links = []
             for edge in edges:
                 a, b = str(edge["from"]), str(edge["to"])
-                if ident != a and (initial or ident != b):
+                if ident != a and (is_states or ident != b):
                     continue
                 other = b if ident == a else a
                 event = str(edge.get("label") or edge.get("event") or "")
                 direction = "→" if a == ident else "←"
                 links.append(f'<button class="tool" type="button" data-follow="{esc(other)}">'
                              f'{esc(event)} {direction} {esc(labels[other])}</button>')
-            if initial and node.get("final"):
+            if is_states and node.get("final"):
                 links.append('<span class="tag">Final</span>')
+            ex_attr = ""
             if node.get("exhibit"):
-                ref = next((e for e in self.exhibits if e.id == node["exhibit"]
-                            and e.doc and e.status not in ("invalid", "orphan") and e.kind not in ("decision", "journey")), None)
+                ref = self.resolve_exhibit_ref(node["exhibit"])
                 if ref:
-                    links.append(f'<a href="#{esc(ref.doc.id)}__figure-{esc(ref.id)}">'
+                    if ref.doc is self.doc:
+                        ex_attr = f' data-exhibit-ref="{esc(ref.id)}"'
+                        has_host = True
+                    links.append(f'<a class="ex-jump" href="#{esc(ref.doc.id)}__figure-{esc(ref.id)}">'
                                  f'{esc(str(ref.data.get("title") or ref.id))}</a>')
-                else:
-                    self.lint["unresolved refs"].add(f'{self.doc.file}: exhibit {node["exhibit"]}')
-            panels.append(f'<div data-inspect="{esc(ident)}" hidden><b>{esc(labels[ident])}</b> '
+            panels.append(f'<div data-inspect="{esc(ident)}"{ex_attr} hidden><b>{esc(labels[ident])}</b> '
                           f'{self.inline(str(node.get("detail") or ""))}{self.refs(node.get("refs"))}'
                           f'<div class="connections">{"".join(links)}</div></div>')
-        prompt = "Choose an event or select a state" if initial else "Select a node to inspect its connections"
-        return (f'<div class="inspector" data-initial="{esc(initial)}"><button class="tool" data-reset-node>Reset</button>'
-                f'<span class="hint">{prompt}</span><div aria-live="polite">{"".join(panels)}</div></div>')
+        prompt = "Choose an event or select a state" if is_states else "Select a node to inspect its connections"
+        host = '<div class="dg-exhibit-host" hidden></div>' if has_host else ""
+        return (f'<div class="inspector" data-initial="{esc(initial)}" data-kind="{esc(kind)}">'
+                '<button class="tool" type="button" data-reset-node>Reset</button>'
+                f'<span class="hint">{prompt}</span><div aria-live="polite">{"".join(panels)}</div></div>{host}')
+
+    def render_simulator(self, sim: dict[str, Any], labels: dict[str, str]) -> str:
+        inputs = sim["inputs"]
+        rules = sim["rules"]
+        initial_vals = {str(inp["id"]): str(inp["options"][0]["value"]) for inp in inputs}
+        init_rule = next(
+            (i for i, rule in enumerate(rules)
+             if all(initial_vals[k] == str(v) for k, v in rule["when"].items())),
+            0,
+        )
+        controls = []
+        for inp in inputs:
+            iid = str(inp["id"])
+            buttons = "".join(
+                f'<button type="button" class="tool" data-sim-input="{esc(iid)}" '
+                f'data-sim-val="{esc(str(opt["value"]))}" aria-pressed="{"true" if j == 0 else "false"}">'
+                f'{esc(str(opt["label"]))}</button>'
+                for j, opt in enumerate(inp["options"])
+            )
+            controls.append(f'<fieldset class="sim-field"><legend>{esc(str(inp["label"]))}</legend>'
+                            f'<div class="sim-opts">{buttons}</div></fieldset>')
+        outcomes, reasons, rule_map = [], [], []
+        for i, rule in enumerate(rules):
+            state_id = str(rule["state"])
+            tone = str(rule.get("tone") or "")
+            tag_css = "tag" + (f" {tone if tone != 'risk' else 'danger'}" if tone and tone != "neutral" else "")
+            badge_text = str(rule.get("badge") or labels.get(state_id, state_id))
+            fields_html = ""
+            if rule.get("fields"):
+                rows = []
+                for fld in rule["fields"]:
+                    ftone = str(fld.get("tone") or "")
+                    fcss = f' class="sim-val t-{esc(ftone)}"' if ftone else ' class="sim-val"'
+                    rows.append(f'<dt>{esc(str(fld["label"]))}</dt><dd{fcss}>{self.inline(str(fld["value"]))}</dd>')
+                fields_html = f'<dl class="sim-fields">{"".join(rows)}</dl>'
+            hidden = "" if i == init_rule else " hidden"
+            outcomes.append(
+                f'<div class="sim-card" data-sim-rule="{i}"{hidden}>'
+                f'<div class="sim-state"><span class="{tag_css}">{esc(badge_text)}</span>'
+                f'<span class="sim-state-id">{esc(labels.get(state_id, state_id))}</span></div>'
+                f'{fields_html}</div>'
+            )
+            reasons.append(
+                f'<div class="sim-card" data-sim-why="{i}"{hidden}>'
+                f'<p>{self.inline(str(rule["why"]))}{self.refs(rule.get("refs"))}</p></div>'
+            )
+            rule_map.append({"when": {k: str(v) for k, v in rule["when"].items()}, "state": state_id})
+        payload = json.dumps(rule_map, ensure_ascii=False, separators=(",", ":")).replace("<", r"\u003c")
+        return (
+            '<div class="sim-deck">'
+            f'<div class="sim-col sim-inputs"><div class="sim-head">Inputs</div>{"".join(controls)}</div>'
+            f'<div class="sim-col sim-outcomes" aria-live="polite"><div class="sim-head">Outcome</div>{"".join(outcomes)}</div>'
+            f'<div class="sim-col sim-reasons" aria-live="polite"><div class="sim-head">Rule</div>{"".join(reasons)}</div>'
+            f'<script type="application/json" class="sim-rules">{payload}</script></div>'
+        )
 
     def exhibit_states(self, exhibit: Exhibit, data: dict[str, Any]) -> str:
         uid = "dg-" + re.sub(r"[^\w-]", "-", exhibit.id)
@@ -3120,10 +3433,10 @@ class Renderer:
         ids = [str(state["id"]) for state in states]
         labels = {str(state["id"]): str(state.get("label") or state["id"]) for state in states}
         positions, rows, cols = grid_positions(ids, data.get("grid"))
-        node_w = max((text_width(labels[ident], 14) for ident in ids), default=60) + 40
-        node_h, gap_x, gap_y, left, top = 40, 128, 78, 78, 24
-        width = left + cols * node_w + (cols - 1) * gap_x + 30
-        height = top + rows * node_h + (rows - 1) * gap_y + 24
+        node_w = max((text_width(labels[ident], 14.5) for ident in ids), default=72) + 48
+        node_h, gap_x, gap_y, left, top = 46, 138, 86, 82, 28
+        width = left + cols * node_w + (cols - 1) * gap_x + 36
+        height = top + rows * node_h + (rows - 1) * gap_y + 28
         centers = {
             ident: (left + col * (node_w + gap_x) + node_w / 2, top + row * (node_h + gap_y) + node_h / 2)
             for ident, (row, col) in positions.items()
@@ -3163,12 +3476,14 @@ class Renderer:
             ident = str(state["id"])
             cx, cy = centers[ident]
             x, y = cx - node_w / 2, cy - node_h / 2
+            tone = str(state.get("tone") or "")
+            tone_css = f" t-{esc(tone)}" if tone in ("ok", "warn", "risk", "info", "neutral") else ""
             inner = (
                 f'<rect class="inner" x="{x + 4:.1f}" y="{y + 4:.1f}" width="{node_w - 8:.1f}" height="{node_h - 8:.1f}" rx="7"/>'
                 if state.get("final") else ""
             )
             nodes.append(
-                f'<g class="node{" final" if state.get("final") else ""}" data-node="{esc(ident)}" tabindex="0">'
+                f'<g class="node{" final" if state.get("final") else ""}{tone_css}" data-node="{esc(ident)}" tabindex="0">'
                 f'<rect x="{x:.1f}" y="{y:.1f}" width="{node_w:.1f}" height="{node_h:.1f}" rx="10"/>{inner}'
                 f'<text class="sname" x="{cx:.1f}" y="{cy + 5:.1f}" text-anchor="middle">{esc(labels[ident])}</text></g>'
             )
@@ -3182,15 +3497,17 @@ class Renderer:
                 f'<g class="edge"><path d="M{edge_x - 34:.1f} {iy:.1f} L{edge_x - 2:.1f} {iy:.1f}" marker-end="url(#{uid}-head)"/></g>'
             )
         svg = (
-            svg_open("states", uid, width, height, f"State diagram: {', '.join(labels[i] for i in ids)}")
-            + "".join(edges) + initial + "".join(nodes) + "".join(edge_labels) + "</svg></div>"
+            '<div class="dg-stage"><div class="dg-canvas">'
+            + svg_open("states", uid, width, height, f"State diagram: {', '.join(labels[i] for i in ids)}")
+            + "".join(edges) + initial + "".join(nodes) + "".join(edge_labels) + "</svg></div></div></div>"
         )
+        sim_html = self.render_simulator(data["simulator"], labels) if data.get("simulator") else ""
         details = "".join(
             f"<dt>{esc(labels[str(state['id'])])}</dt><dd>{self.inline(str(state['detail']))}</dd>"
             for state in states if state.get("detail")
         )
         notes = f'<dl class="dg-notes">{details}</dl>' if details else ""
-        return svg + self.inspector(states, transitions, start) + notes + self.text_list(text_items)
+        return svg + sim_html + self.inspector(states, transitions, start, kind="states") + notes + self.text_list(text_items)
 
     def exhibit_graph(self, exhibit: Exhibit, data: dict[str, Any]) -> str:
         uid = "dg-" + re.sub(r"[^\w-]", "-", exhibit.id)
@@ -3199,13 +3516,13 @@ class Renderer:
         info = {str(node["id"]): node for node in nodes}
         positions, rows, cols = grid_positions(ids, data.get("grid"))
         has_sub = any(node.get("sub") for node in nodes)
-        node_h = 50 if has_sub else 34
-        col_w = [120.0] * cols
+        node_h = 58 if has_sub else 40
+        col_w = [148.0] * cols
         for ident, (_, col) in positions.items():
             node = info[ident]
-            need = max(text_width(str(node.get("label") or ident), 14) * 1.08, text_width(str(node.get("sub") or ""), 12)) + 30
+            need = max(text_width(str(node.get("label") or ident), 14.5) * 1.08, text_width(str(node.get("sub") or ""), 12)) + 38
             col_w[col] = max(col_w[col], need)
-        gap_x, gap_y, pad = 52, 58, 18
+        gap_x, gap_y, pad = 64, 66, 24
         col_left = []
         cursor = float(pad)
         for column_width in col_w:
@@ -3246,6 +3563,7 @@ class Renderer:
                 edge_labels.append(label_box(label_at[0], label_at[1], label, anchor=label_at[2]))
                 width = max(width, label_right(label_at[0], label, label_at[2]) + 12)
         boxes, marks_used = [], []
+        any_linked = False
         for ident in ids:
             node = info[ident]
             row, col = positions[ident]
@@ -3256,36 +3574,46 @@ class Renderer:
             label = esc(str(node.get("label") or ident))
             sub = str(node.get("sub") or "")
             if sub:
-                text = (f'<text class="nlabel" x="{cx:.1f}" y="{cy - 3:.1f}" text-anchor="middle">{label}</text>'
+                text = (f'<text class="nlabel" x="{cx:.1f}" y="{cy - 4:.1f}" text-anchor="middle">{label}</text>'
                         f'<text class="sub" x="{cx:.1f}" y="{cy + 14:.1f}" text-anchor="middle">{esc(sub)}</text>')
             else:
                 text = f'<text class="nlabel" x="{cx:.1f}" y="{cy + 5:.1f}" text-anchor="middle">{label}</text>'
+            has_ex = bool(node.get("exhibit"))
+            if has_ex:
+                any_linked = True
+            dot = (f'<circle class="has-ex-dot" cx="{col_left[col] + col_w[col] - 11:.1f}" '
+                   f'cy="{cy - node_h / 2 + 11:.1f}" r="4"/>' if has_ex else "")
             boxes.append(
-                f'<g class="node m-{esc(mark)}" data-node="{esc(ident)}" tabindex="0">'
-                f'<rect x="{col_left[col]:.1f}" y="{cy - node_h / 2:.1f}" width="{col_w[col]:.1f}" height="{node_h}" rx="8"/>{text}</g>'
+                f'<g class="node m-{esc(mark)}" data-node="{esc(ident)}"'
+                f'{" data-has-exhibit=\"1\"" if has_ex else ""} tabindex="0">'
+                f'<rect x="{col_left[col]:.1f}" y="{cy - node_h / 2:.1f}" width="{col_w[col]:.1f}" height="{node_h}" rx="9"/>'
+                f'{dot}{text}</g>'
             )
         legend = "".join(f'<span class="lg m-{esc(mark)}"><i></i>{esc(mark)}</span>' for mark in marks_used if mark != "same")
+        hint = '<span class="dg-hint">Click a marked node to view its code or diff</span>' if any_linked else ""
+        stage_bar = f'<div class="dg-stage-bar"><div class="dg-legend">{legend}</div>{hint}</div>' if (legend or hint) else ""
         svg = (
-            svg_open("graph", uid, width, height, "Diagram: " + ", ".join(str(info[i].get("label") or i) for i in ids))
-            + "".join(edges) + "".join(boxes) + "".join(edge_labels) + "</svg></div>"
+            f'<div class="dg-stage">{stage_bar}<div class="dg-canvas">'
+            + svg_open("graph", uid, width, height, "Diagram: " + ", ".join(str(info[i].get("label") or i) for i in ids))
+            + "".join(edges) + "".join(boxes) + "".join(edge_labels) + "</svg></div></div></div>"
         )
-        return (svg + (f'<div class="dg-legend">{legend}</div>' if legend else "")
-                + self.inspector(nodes, data.get("edges", [])) + self.text_list(text_items))
+        initial = str(data.get("initial") or "")
+        return svg + self.inspector(nodes, data.get("edges", []), initial, kind="graph") + self.text_list(text_items)
 
     def exhibit_sequence(self, exhibit: Exhibit, data: dict[str, Any]) -> str:
         uid = "dg-" + re.sub(r"[^\w-]", "-", exhibit.id)
         parts = [part for part in data.get("participants") or [] if part.get("id")]
         ids = [str(part["id"]) for part in parts]
         labels = {str(part["id"]): str(part.get("label") or part["id"]) for part in parts}
-        lane_w = max([150.0] + [text_width(labels[i], 14) + 40 for i in ids])
-        pad = 44
+        lane_w = max([168.0] + [text_width(labels[i], 14) + 46 for i in ids])
+        pad = 48
         xs = {ident: pad + index * lane_w + lane_w / 2 for index, ident in enumerate(ids)}
         steps = data.get("steps") or []
         fail_w = max([text_width("↳ " + str(step["fail"]), 12.5) for step in steps if step.get("fail")] or [0])
         lanes_right = pad + len(ids) * lane_w
-        width = lanes_right + (fail_w + 18 if fail_w else 0) + pad
-        y = 68.0
-        body, playable = [], []
+        width = lanes_right + (fail_w + 22 if fail_w else 0) + pad
+        y = 72.0
+        body, playable, playable_raw = [], [], []
         for step in steps:
             fail = str(step.get("fail") or "")
             fail_svg = f'<text class="fail" x="{lanes_right + 10:.1f}" y="{y + 4:.1f}">↳ {esc(fail)}</text>' if fail else ""
@@ -3293,7 +3621,7 @@ class Renderer:
                 text = str(step["divider"])
                 body.append(f'<g class="divider"><line x1="{pad}" y1="{y:.1f}" x2="{lanes_right:.1f}" y2="{y:.1f}"/></g>'
                             + label_box((pad + lanes_right) / 2, y, text, css="dlabel"))
-                y += 32
+                y += 34
                 continue
             index = len(playable)
             marker = (f'<g data-jump="{index}" role="button" tabindex="0" aria-label="Step {index + 1}">'
@@ -3303,14 +3631,15 @@ class Renderer:
                 text = str(step["note"])
                 over = [str(item) for item in step.get("over") or [] if str(item) in xs] or ids[:1]
                 left, right = min(xs[item] for item in over), max(xs[item] for item in over)
-                box_w = max(text_width(text, 12.5) + 24, right - left + 80)
+                box_w = max(text_width(text, 12.5) + 28, right - left + 86)
                 cx = (left + right) / 2
                 body.append(
-                    marker + f'<g class="note"><rect x="{cx - box_w / 2:.1f}" y="{y - 13:.1f}" width="{box_w:.1f}" height="26" rx="6"/>'
+                    marker + f'<g class="note"><rect x="{cx - box_w / 2:.1f}" y="{y - 14:.1f}" width="{box_w:.1f}" height="28" rx="6"/>'
                     f'<text x="{cx:.1f}" y="{y + 4:.1f}" text-anchor="middle">{esc(text)}</text></g>' + fail_svg + "</g>"
                 )
                 playable.append({"label": "Note", "text": step.get("detail") or text, "exit": fail, "refs": step.get("refs")})
-                y += 38
+                playable_raw.append(step)
+                y += 42
                 continue
             source, target = str(step.get("from")), str(step.get("to"))
             if source not in xs or target not in xs:
@@ -3323,9 +3652,9 @@ class Renderer:
             head = {"new": "-new", "removed": "-del"}.get(mark, "")
             x1, x2 = xs[source], xs[target]
             if source == target:
-                shape = (f'<path d="M{x1:.1f} {y - 6:.1f} h30 v16 h-28" marker-end="url(#{uid}-head{head})"/>'
-                         f'<text x="{x1 + 36:.1f}" y="{y + 1:.1f}">{esc(text)}</text>')
-                y_step = 50
+                shape = (f'<path d="M{x1:.1f} {y - 6:.1f} h34 v18 h-32" marker-end="url(#{uid}-head{head})"/>'
+                         f'<text x="{x1 + 40:.1f}" y="{y + 1:.1f}">{esc(text)}</text>')
+                y_step = 52
             else:
                 direction = 1 if x2 > x1 else -1
                 if kind == "lost":
@@ -3335,24 +3664,393 @@ class Renderer:
                 else:
                     shape = (f'<line x1="{x1:.1f}" y1="{y:.1f}" x2="{x2 - direction * 2:.1f}" y2="{y:.1f}" '
                              f'marker-end="url(#{uid}-head{head})"/>')
-                shape += f'<text x="{(x1 + x2) / 2:.1f}" y="{y - 7:.1f}" text-anchor="middle">{esc(text)}</text>'
-                y_step = 42
+                shape += f'<text x="{(x1 + x2) / 2:.1f}" y="{y - 8:.1f}" text-anchor="middle">{esc(text)}</text>'
+                y_step = 46
             body.append(marker + f'<g class="{css}">{shape}</g>' + fail_svg + "</g>")
             flags = ", ".join(v for v in (kind if kind != "call" else "", mark) if v)
             playable.append({"label": f"{labels[source]} → {labels[target]}",
                              "text": (f"({flags}) " if flags else "") + (step.get("detail") or raw),
                              "exit": fail, "refs": step.get("refs")})
+            playable_raw.append(step)
             y += y_step
-        height = y + 6
+        height = y + 10
         heads = "".join(
-            f'<line class="life" x1="{xs[i]:.1f}" y1="34" x2="{xs[i]:.1f}" y2="{height - 4:.1f}"/>'
-            f'<g class="actor"><rect x="{xs[i] - (lane_w - 26) / 2:.1f}" y="4" width="{lane_w - 26:.1f}" height="30" rx="8"/>'
-            f'<text x="{xs[i]:.1f}" y="24" text-anchor="middle">{esc(labels[i])}</text></g>'
+            f'<line class="life" x1="{xs[i]:.1f}" y1="38" x2="{xs[i]:.1f}" y2="{height - 4:.1f}"/>'
+            f'<g class="actor"><rect x="{xs[i] - (lane_w - 28) / 2:.1f}" y="6" width="{lane_w - 28:.1f}" height="32" rx="8"/>'
+            f'<text x="{xs[i]:.1f}" y="27" text-anchor="middle">{esc(labels[i])}</text></g>'
             for i in ids
         )
-        svg = (svg_open("sequence", uid, width, height, "Sequence: " + ", ".join(labels[i] for i in ids))
-               + heads + "".join(body) + "</svg></div>")
-        return self.player(playable, diagram=svg)
+        packet = '<g class="seq-packet" hidden><circle class="pkt-halo" r="10"/><circle class="pkt-dot" r="5"/></g>'
+        svg = (
+            '<div class="dg-stage"><div class="dg-canvas">'
+            + svg_open("sequence", uid, width, height, "Sequence: " + ", ".join(labels[i] for i in ids))
+            + heads + "".join(body) + packet + "</svg></div></div></div>"
+        )
+        return self.player(playable, diagram=svg, hud=self.state_hud(playable_raw))
+
+    def exhibit_topology(self, exhibit: Exhibit, data: dict[str, Any]) -> str:
+        uid = "dg-" + re.sub(r"[^\w-]", "-", exhibit.id)
+        zones = data["zones"]
+        nodes = data["nodes"]
+        zone_index = {str(z["id"]): i for i, z in enumerate(zones)}
+        zone_tone = {
+            str(z["id"]): str(z.get("tone") or ZONE_TONES[i % len(ZONE_TONES)])
+            for i, z in enumerate(zones)
+        }
+        zone_nodes: dict[str, list[dict[str, Any]]] = {str(z["id"]): [] for z in zones}
+        node_info: dict[str, dict[str, Any]] = {}
+        for node in nodes:
+            nid = str(node["id"])
+            node_info[nid] = node
+            zone_nodes[str(node["zone"])].append(node)
+
+        has_sub = any(node.get("sub") for node in nodes)
+        node_h = 58.0 if has_sub else 42.0
+        node_gap_y = 34.0
+        zone_head = 40.0
+        zone_pad_x = 16.0
+        zone_pad_b = 20.0
+        zone_gap_x = 64.0
+        pad_x = 24.0
+        pad_y = 22.0
+
+        zone_w: list[float] = []
+        for z in zones:
+            zid = str(z["id"])
+            need = text_width(str(z["label"]).upper(), 11.5) + 42
+            for node in zone_nodes[zid]:
+                nw = max(text_width(str(node.get("label") or node["id"]), 14.5) * 1.08,
+                         text_width(str(node.get("sub") or ""), 12)) + 34
+                need = max(need, nw + zone_pad_x * 2)
+            zone_w.append(max(196.0, need))
+
+        max_rows = max((len(ns) for ns in zone_nodes.values()), default=1)
+        body_h = max_rows * node_h + max(0, max_rows - 1) * node_gap_y
+        zone_h = zone_head + body_h + zone_pad_b
+        zone_left: list[float] = []
+        cursor = pad_x
+        for zw in zone_w:
+            zone_left.append(cursor)
+            cursor += zw + zone_gap_x
+        width = cursor - zone_gap_x + pad_x
+        height = pad_y * 2 + zone_h + 38.0
+
+        centers: dict[str, tuple[float, float]] = {}
+        box_w: dict[str, float] = {}
+        for i, z in enumerate(zones):
+            zid = str(z["id"])
+            ns = zone_nodes[zid]
+            nw = zone_w[i] - zone_pad_x * 2
+            cx = zone_left[i] + zone_w[i] / 2
+            stack_h = len(ns) * node_h + max(0, len(ns) - 1) * node_gap_y
+            start_y = pad_y + zone_head + (body_h - stack_h) / 2
+            for row, node in enumerate(ns):
+                nid = str(node["id"])
+                centers[nid] = (cx, start_y + row * (node_h + node_gap_y) + node_h / 2)
+                box_w[nid] = nw
+
+        scenarios = data.get("scenarios") or [{
+            "id": "default",
+            "label": "",
+            "steps": data["steps"],
+            **({"offSteps": data["offSteps"]} if data.get("offSteps") else {}),
+        }]
+        toggle_cfg = data.get("toggle")
+        has_toggle = any(sc.get("offSteps") for sc in scenarios)
+        toggle_default = True if not toggle_cfg else bool(toggle_cfg.get("default", True))
+
+        runs: list[tuple[str, str, str, list[dict[str, Any]]]] = []
+        for sc in scenarios:
+            sid = str(sc["id"])
+            runs.append((f"{sid}:on", sid, "on", sc["steps"]))
+            if sc.get("offSteps"):
+                runs.append((f"{sid}:off", sid, "off", sc["offSteps"]))
+
+        first_sid = str(scenarios[0]["id"])
+        default_run = f"{first_sid}:on" if (toggle_default or not scenarios[0].get("offSteps")) else f"{first_sid}:off"
+
+        wire_pairs: set[tuple[str, str]] = set()
+        for _, _, _, steps in runs:
+            for step in steps:
+                wire_pairs.add((str(step["from"]), str(step["to"])))
+
+        zone_mid_y = pad_y + zone_head + body_h / 2
+        wires_svg: list[str] = []
+        wire_mids: dict[str, tuple[float, float]] = {}
+        for src, dst in sorted(wire_pairs):
+            key = f"{src}->{dst}"
+            za, zb = zone_index[str(node_info[src]["zone"])], zone_index[str(node_info[dst]["zone"])]
+            (ax, ay), (bx, by) = centers[src], centers[dst]
+            aw, bw = box_w[src], box_w[dst]
+            if src == dst:
+                sx, sy = ax + aw / 2, ay - 11
+                ex, ey = ax + aw / 2, ay + 11
+                path = f"M{sx:.1f} {sy:.1f} C{sx + 46:.1f} {sy - 20:.1f} {ex + 46:.1f} {ey + 20:.1f} {ex:.1f} {ey:.1f}"
+                wire_mids[key] = (sx + 34, ay)
+            elif za == zb:
+                off = (-12.0 if ay < by else 12.0) if (dst, src) in wire_pairs else 0.0
+                between = any(
+                    min(ay, by) + 1 < centers[str(n["id"])][1] < max(ay, by) - 1
+                    for n in zone_nodes[str(node_info[src]["zone"])]
+                )
+                if between:
+                    sx, sy = ax + aw / 2, ay
+                    ex, ey = bx + bw / 2, by
+                    cx = max(sx, ex) + 36 + (10 if off > 0 else 0)
+                    path = f"M{sx:.1f} {sy:.1f} C{cx:.1f} {sy:.1f} {cx:.1f} {ey:.1f} {ex:.1f} {ey:.1f}"
+                    wire_mids[key] = (cx - 8, (sy + ey) / 2)
+                else:
+                    dir_y = 1 if by > ay else -1
+                    sx, sy = ax + off, ay + dir_y * (node_h / 2)
+                    ex, ey = bx + off, by - dir_y * (node_h / 2)
+                    path = f"M{sx:.1f} {sy:.1f} L{ex:.1f} {ey:.1f}"
+                    wire_mids[key] = ((sx + ex) / 2, (sy + ey) / 2)
+            elif abs(za - zb) == 1:
+                go_right = zb > za
+                off_y = (-11.0 if go_right else 11.0) if (dst, src) in wire_pairs else 0.0
+                sx = ax + (aw / 2 if go_right else -aw / 2)
+                ex = bx + (-bw / 2 if go_right else bw / 2)
+                sy, ey = ay + off_y, by + off_y
+                mx = (sx + ex) / 2
+                path = f"M{sx:.1f} {sy:.1f} C{mx:.1f} {sy:.1f} {mx:.1f} {ey:.1f} {ex:.1f} {ey:.1f}"
+                wire_mids[key] = (mx, (sy + ey) / 2)
+            else:
+                go_right = zb > za
+                sx = ax + (aw / 2 if go_right else -aw / 2)
+                ex = bx + (-bw / 2 if go_right else bw / 2)
+                lo, hi = min(za, zb), max(za, zb)
+                blocked = False
+                for zm in range(lo + 1, hi):
+                    for n in zone_nodes[str(zones[zm]["id"])]:
+                        nx, ny = centers[str(n["id"])]
+                        t = (nx - sx) / (ex - sx) if abs(ex - sx) > 1 else 0.5
+                        line_y = ay + (by - ay) * t
+                        if abs(line_y - ny) < node_h * 0.65:
+                            blocked = True
+                            break
+                    if blocked:
+                        break
+                if blocked:
+                    use_top = (ay + by) / 2 < zone_mid_y and go_right
+                    corridor = (pad_y + zone_head - 12) if use_top else (pad_y + zone_h + (16 if go_right else 28))
+                    path = f"M{sx:.1f} {ay:.1f} C{sx + (28 if go_right else -28):.1f} {corridor:.1f} {ex - (28 if go_right else -28):.1f} {corridor:.1f} {ex:.1f} {by:.1f}"
+                    wire_mids[key] = ((sx + ex) / 2, corridor)
+                else:
+                    off_y = (-11.0 if go_right else 11.0) if (dst, src) in wire_pairs else 0.0
+                    sy, ey = ay + off_y, by + off_y
+                    mx = (sx + ex) / 2
+                    path = f"M{sx:.1f} {sy:.1f} C{mx:.1f} {sy:.1f} {mx:.1f} {ey:.1f} {ex:.1f} {ey:.1f}"
+                    wire_mids[key] = (mx, (sy + ey) / 2)
+            wires_svg.append(
+                f'<path class="tp-wire" data-wire="{esc(key)}" d="{path}" marker-end="url(#{uid}-head)"/>'
+            )
+
+        zones_svg: list[str] = []
+        legend_items: list[str] = []
+        for i, z in enumerate(zones):
+            zid = str(z["id"])
+            tone = zone_tone[zid]
+            zx, zw = zone_left[i], zone_w[i]
+            zones_svg.append(
+                f'<g class="tp-zone z-{esc(tone)}">'
+                f'<rect x="{zx:.1f}" y="{pad_y:.1f}" width="{zw:.1f}" height="{zone_h:.1f}" rx="12"/>'
+                f'<text x="{zx + 14:.1f}" y="{pad_y + 24:.1f}">{esc(str(z["label"]))}</text></g>'
+            )
+            legend_items.append(f'<span class="lg z-{esc(tone)}"><i></i>{esc(str(z["label"]))}</span>')
+
+        nodes_svg: list[str] = []
+        node_panels: list[str] = []
+        for node in nodes:
+            nid = str(node["id"])
+            cx, cy = centers[nid]
+            nw = box_w[nid]
+            tone = zone_tone[str(node["zone"])]
+            mark = str(node.get("mark") or "same")
+            label = str(node.get("label") or nid)
+            sub = str(node.get("sub") or "")
+            if sub:
+                text = (f'<text class="nlabel" x="{cx:.1f}" y="{cy - 4:.1f}" text-anchor="middle">{esc(label)}</text>'
+                        f'<text class="sub" x="{cx:.1f}" y="{cy + 14:.1f}" text-anchor="middle">{esc(sub)}</text>')
+            else:
+                text = f'<text class="nlabel" x="{cx:.1f}" y="{cy + 5:.1f}" text-anchor="middle">{esc(label)}</text>'
+            nodes_svg.append(
+                f'<g class="node tp-node z-{esc(tone)} m-{esc(mark)}" data-tp-node="{esc(nid)}" '
+                f'role="button" tabindex="0" aria-label="{esc(label)}">'
+                f'<rect x="{cx - nw / 2:.1f}" y="{cy - node_h / 2:.1f}" width="{nw:.1f}" height="{node_h:.1f}" rx="9"/>'
+                f'{text}</g>'
+            )
+            ex_link = ""
+            if node.get("exhibit"):
+                ref = self.resolve_exhibit_ref(node["exhibit"])
+                if ref:
+                    ex_link = f' <a href="#{esc(ref.doc.id)}__figure-{esc(ref.id)}">{esc(str(ref.data.get("title") or ref.id))}</a>'
+            sub_html = f' <span class="muted">· {esc(sub)}</span>' if sub else ""
+            detail_html = f'<p>{self.inline(str(node.get("detail") or ""))}{self.refs(node.get("refs"))}{ex_link}</p>' if (node.get("detail") or node.get("refs") or ex_link) else ""
+            node_panels.append(
+                f'<div class="tp-node-panel" data-tp-inspect="{esc(nid)}" hidden>'
+                f'<div class="tp-node-meta"><b>{esc(label)}</b>{sub_html}</div>{detail_html}</div>'
+            )
+
+        pins_svg: list[str] = []
+        huds_html: list[str] = []
+        details_html: list[str] = []
+        rails_html: list[str] = []
+        pin_store: list[str] = []
+        meta_runs: dict[str, list[dict[str, Any]]] = {}
+
+        for run_key, sid, variant, steps in runs:
+            active_run = run_key == default_run
+            last_idx = len(steps) - 1
+            wire_counts: dict[str, list[int]] = {}
+            for i, step in enumerate(steps):
+                wkey = f"{step['from']}->{step['to']}"
+                wire_counts.setdefault(wkey, []).append(i)
+            run_pins: list[str] = []
+            run_rows: list[str] = []
+            run_meta: list[dict[str, Any]] = []
+            for i, step in enumerate(steps):
+                src, dst = str(step["from"]), str(step["to"])
+                wkey = f"{src}->{dst}"
+                siblings = wire_counts[wkey]
+                slot_pos = siblings.index(i)
+                t_pos = (slot_pos + 1) / (len(siblings) + 1)
+                mx, my = wire_mids[wkey]
+                tone = str(step.get("tone") or ("risk" if step.get("kind") in ("lost", "fail") else ""))
+                kind = str(step.get("kind") or "call")
+                src_lbl = str(node_info[src].get("label") or src)
+                dst_lbl = str(node_info[dst].get("label") or dst)
+                slabel = str(step["label"])
+                detail = str(step.get("detail") or step.get("text") or slabel)
+                pin_cls = "tp-pin" + (f" t-{esc(tone)}" if tone else "")
+                run_pins.append(
+                    f'<g class="{pin_cls}" data-tp-pin="{i}" data-wire="{esc(wkey)}" data-t="{t_pos:.3f}" '
+                    f'transform="translate({mx:.1f} {my:.1f})" role="button" tabindex="0" aria-label="Go to step {i + 1}">'
+                    f'<circle r="11"/><text y="4" text-anchor="middle">{i + 1}</text></g>'
+                )
+                badge_css = "tp-badge" + (f" t-{esc(tone)}" if tone else "")
+                details_html.append(
+                    f'<div class="tp-step-summary" data-tp-detail-run="{esc(run_key)}" data-tp-detail-step="{i}"'
+                    f'{" hidden" if not (active_run and i == last_idx) else ""}>'
+                    f'<div class="tp-step-top"><span class="{badge_css}">Step {i + 1}</span>'
+                    f'<b class="tp-step-route">{esc(src_lbl)} → {esc(dst_lbl)}</b>'
+                    f'<span class="tp-step-label">{esc(slabel)}</span></div>'
+                    f'<p>{self.inline(detail)}{self.refs(step.get("refs"))}</p></div>'
+                )
+                row_css = ("active" if i == last_idx else "") + (f" t-{esc(tone)}" if tone else "")
+                run_rows.append(
+                    f'<li class="{row_css.strip()}" data-tp-step="{i}">'
+                    f'<button type="button" data-tp-jump="{i}" aria-label="Go to step {i + 1}">'
+                    f'<span class="step-number">{i + 1}</span></button>'
+                    f'<b>{esc(src_lbl)} → {esc(dst_lbl)}<small>{esc(slabel)}</small></b>'
+                    f'<span>{self.inline(detail)}{self.refs(step.get("refs"))}</span></li>'
+                )
+                lines_list = sorted(parse_line_set(step["lines"])) if step.get("lines") not in (None, "") else []
+                has_pin = False
+                if step.get("pin"):
+                    has_pin = True
+                    p = step["pin"]
+                    ptone = str(p.get("tone") or tone or "info")
+                    ptitle = f"<b>{esc(str(p['title']))}</b>" if p.get("title") else ""
+                    pin_store.append(
+                        f'<span class="pin tone-{esc(ptone)}" data-tp-pin-run="{esc(run_key)}" '
+                        f'data-tp-pin-step="{i}">{ptitle}{self.inline(str(p["text"]))}</span>'
+                    )
+                run_meta.append({
+                    "wire": wkey, "from": src, "to": dst, "kind": kind, "tone": tone,
+                    "lines": lines_list, "hasPin": has_pin,
+                })
+            pins_svg.append(
+                f'<g class="tp-run-pins" data-tp-pins-run="{esc(run_key)}"{" hidden" if not active_run else ""}>'
+                f'{"".join(run_pins)}</g>'
+            )
+            hud = self.state_hud(steps, default_index=last_idx, run_key=run_key)
+            if hud:
+                huds_html.append(
+                    f'<div class="tp-hud-run" data-tp-hud-run="{esc(run_key)}"{" hidden" if not active_run else ""}>{hud}</div>'
+                )
+            rails_html.append(
+                f'<ol class="step-list tp-rail" data-tp-rail-run="{esc(run_key)}"'
+                f'{" hidden" if not active_run else ""} aria-label="Steps">{"".join(run_rows)}</ol>'
+            )
+            meta_runs[run_key] = run_meta
+
+        bar_parts: list[str] = []
+        if len(scenarios) > 1:
+            sc_btns = "".join(
+                f'<button type="button" data-tp-scenario="{esc(str(sc["id"]))}" '
+                f'data-has-off="{"1" if sc.get("offSteps") else ""}" '
+                f'aria-pressed="{"true" if idx == 0 else "false"}">{esc(str(sc["label"]))}</button>'
+                for idx, sc in enumerate(scenarios)
+            )
+            bar_parts.append(f'<div class="seg tp-scenarios" role="group" aria-label="Scenario">{sc_btns}</div>')
+        if has_toggle:
+            t_label = str(toggle_cfg["label"]) if toggle_cfg else "Enable mitigation"
+            t_hidden = "" if scenarios[0].get("offSteps") else " hidden"
+            bar_parts.append(
+                f'<label class="tp-toggle"{t_hidden}><input type="checkbox" data-tp-toggle'
+                f'{" checked" if toggle_default else ""}><span>{esc(t_label)}</span></label>'
+            )
+        top_bar = f'<div class="tp-bar">{"".join(bar_parts)}</div>' if bar_parts else ""
+
+        code_ref = self.resolve_exhibit_ref(data.get("codeExhibit"), kinds=CODE_EXHIBITS) if data.get("codeExhibit") else None
+        code_attr = f' data-code-exhibit="{esc(code_ref.id)}"' if (code_ref and code_ref.doc is self.doc) else ""
+        code_fallback = (
+            f'<div class="tp-code-fallback"><span>Synced code:</span> '
+            f'<a href="#{esc(code_ref.doc.id)}__figure-{esc(code_ref.id)}">'
+            f'{esc(str(code_ref.data.get("title") or code_ref.id))}</a></div>'
+            if code_ref else ""
+        )
+        code_slot = '<div class="tp-code-slot" hidden></div>' if code_attr else ""
+
+        default_len = len(meta_runs[default_run])
+        speed = (
+            '<div class="seg player-speed" role="group" aria-label="Playback speed">'
+            '<button type="button" data-tp-speed="0.5" aria-pressed="false">0.5×</button>'
+            '<button type="button" data-tp-speed="1" aria-pressed="true">1×</button>'
+            '<button type="button" data-tp-speed="2" aria-pressed="false">2×</button></div>'
+        )
+        packet = (
+            '<g class="tp-packet" hidden><circle class="pkt-halo" r="13"/>'
+            '<circle class="pkt-dot" r="6"/>'
+            '<text class="pkt-lbl" x="0" y="-16" text-anchor="middle"></text></g>'
+        )
+        svg = (
+            '<div class="dg-stage">'
+            f'<div class="dg-stage-bar"><div class="dg-legend">{"".join(legend_items)}</div>'
+            '<span class="dg-hint">Click a node to inspect</span></div>'
+            '<div class="dg-canvas">'
+            + svg_open("topology", uid, width, height, "Topology: " + ", ".join(str(z["label"]) for z in zones))
+            + f'<g class="tp-zones">{"".join(zones_svg)}</g>'
+            + f'<g class="tp-wires">{"".join(wires_svg)}</g>'
+            + f'<g class="tp-nodes">{"".join(nodes_svg)}</g>'
+            + f'<g class="tp-pins">{"".join(pins_svg)}</g>'
+            + packet + "</svg></div></div>"
+            + (f'<div class="tp-huds">{"".join(huds_html)}</div>' if huds_html else "")
+            + '<div class="transport tp-transport">'
+            + '<button type="button" class="btn" data-tp-play>Replay</button>'
+            + '<button type="button" class="tool" data-tp-prev aria-label="Previous step">‹</button>'
+            + '<button type="button" class="tool" data-tp-next aria-label="Next step">›</button>'
+            + f'<input type="range" min="0" max="{max(0, default_len - 1)}" step="1" value="{max(0, default_len - 1)}" aria-label="Playback position" data-tp-range>'
+            + f'<span class="player-count" data-tp-count>{default_len} / {default_len}</span>{speed}</div>'
+            + f'<div class="tp-detail" aria-live="polite">{"".join(details_html)}</div>'
+            + '</div>'
+        )
+        inspector = (
+            '<div class="tp-inspector" hidden aria-live="polite">'
+            '<button type="button" class="tool" data-tp-close-inspect>Close</button>'
+            f'{"".join(node_panels)}</div>'
+        )
+        pins_store_html = f'<div class="tp-pins-store" hidden>{"".join(pin_store)}</div>' if pin_store else ""
+        meta_json = json.dumps(
+            {"uid": uid, "initial": default_run, "runs": meta_runs},
+            ensure_ascii=False, separators=(",", ":"),
+        ).replace("<", r"\u003c")
+        return (
+            f'<div class="topology" data-default-run="{esc(default_run)}"{code_attr}>'
+            f'{top_bar}{svg}{inspector}<div class="tp-rails">{"".join(rails_html)}</div>'
+            f'{pins_store_html}{code_fallback}{code_slot}'
+            f'<script type="application/json" class="tp-meta">{meta_json}</script></div>'
+        )
 
 
 # ---------------------------------------------------------------- page

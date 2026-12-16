@@ -311,6 +311,187 @@ class RenderTests(unittest.TestCase):
         self.assertEqual(0, self.run_command("build"))
         self.assertNotIn('class="journey"', (self.root / ".views/view.html").read_text(encoding="utf-8"))
 
+    def test_topology_scenarios_toggle_hud_code_sync_and_validation(self):
+        diff_ex = self.ex.with_name("patch.json")
+        diff_ex.write_text(json.dumps({
+            "id": "patch", "doc": "techspec.md", "anchor": "limits", "sources": ["limits"],
+            "type": "diff", "title": "Save patch",
+            "data": {"lang": "ts", "before": "send(a)\nmarkSaved()", "after": "send(a)\nflagPending()\nmarkSaved()"},
+        }), encoding="utf-8")
+        payload = '<script src="evil.js"></script>'
+        topo = {
+            "id": "test", "doc": "techspec.md", "anchor": "job", "sources": ["job"],
+            "type": "topology", "title": "Save topology",
+            "data": {
+                "zones": [
+                    {"id": "ui", "label": "UI Layer", "tone": "ui"},
+                    {"id": "api", "label": "Remote API", "tone": "api"},
+                ],
+                "nodes": [
+                    {"id": "form", "zone": "ui", "label": "Form", "sub": "handleSave()", "detail": payload},
+                    {"id": "sms", "zone": "api", "label": "SMS API", "sub": "POST /sms"},
+                ],
+                "codeExhibit": "patch",
+                "toggle": {"label": "Keep retry flag", "default": True},
+                "scenarios": [
+                    {
+                        "id": "fail", "label": "SMS fails",
+                        "steps": [
+                            {
+                                "from": "form", "to": "sms", "label": "Send SMS", "tone": "risk", "kind": "fail",
+                                "detail": "Request rejected; flag kept.",
+                                "state": {"pending": {"value": "true", "tone": "warn"}},
+                                "lines": "2",
+                                "pin": {"tone": "risk", "title": "Flag", "text": "Arms retry."},
+                            },
+                            {
+                                "from": "sms", "to": "form", "label": "Retry ok", "tone": "ok", "kind": "reply",
+                                "detail": "Retry succeeds.",
+                                "state": {"pending": {"value": "false", "tone": "ok"}},
+                                "lines": "3",
+                            },
+                        ],
+                        "offSteps": [
+                            {
+                                "from": "form", "to": "sms", "label": "Send SMS", "tone": "risk", "kind": "fail",
+                                "detail": "Flag lost without mitigation.",
+                                "state": {"pending": {"value": "lost", "tone": "risk"}},
+                            }
+                        ],
+                    }
+                ],
+            },
+        }
+        self.ex.write_text(json.dumps(topo), encoding="utf-8")
+        self.assertEqual(0, self.run_command("build"))
+        html = (self.root / ".views/view.html").read_text(encoding="utf-8")
+        page = Page(html)
+        self.assertFalse(page.resources)
+        self.assertIn(payload, page.text)
+        self.assertIn('data-code-exhibit="patch"', html)
+        self.assertIn('data-tp-toggle', html)
+        self.assertIn('class="state-hud"', html)
+        self.assertIn('data-line="2"', html)
+        self.assertIn("Arms retry.", page.text)
+        self.assertEqual(0, self.run_command("check"))
+        self.assertEqual(0, self.run_command("translations"))
+        catalog = json.loads((self.root / rv.CATALOG).read_text(encoding="utf-8"))
+        self.assertIn("Request rejected; flag kept.", catalog)
+        self.assertIn("Arms retry.", catalog)
+        for chrome in ("Live state", "Playback speed", "Click a node to inspect", "Synced code:"):
+            self.assertNotIn(chrome, catalog)
+        for bad in (
+            {"zones": [], "nodes": topo["data"]["nodes"], "steps": topo["data"]["scenarios"][0]["steps"]},
+            {"zones": topo["data"]["zones"], "nodes": [{"id": "a", "zone": "missing", "label": "A"}], "steps": [{"from": "a", "to": "a", "label": "go"}]},
+            {"zones": topo["data"]["zones"], "nodes": topo["data"]["nodes"], "steps": [{"from": "form", "to": "ghost", "label": "go"}]},
+            {"zones": topo["data"]["zones"], "nodes": topo["data"]["nodes"], "steps": [{"from": "form", "to": "sms", "label": "go", "lines": "bad"}]},
+        ):
+            with self.subTest(bad=bad):
+                self.ex.write_text(json.dumps(topo | {"data": bad}), encoding="utf-8")
+                self.assertEqual(0, self.run_command("build"))
+                self.assertEqual(1, self.run_command("check"))
+
+    def test_states_simulator_validates_coverage_and_translates(self):
+        base = {
+            "id": "test", "doc": "techspec.md", "anchor": "job", "sources": ["job"],
+            "type": "states", "title": "Card modes",
+            "data": {
+                "initial": "none",
+                "grid": [["none", "saved", "blocked"]],
+                "states": [
+                    {"id": "none", "tone": "neutral"},
+                    {"id": "saved", "tone": "ok"},
+                    {"id": "blocked", "tone": "risk"},
+                ],
+                "transitions": [
+                    {"from": "none", "to": "saved", "label": "cards ok"},
+                    {"from": "none", "to": "blocked", "label": "error"},
+                ],
+                "simulator": {
+                    "inputs": [
+                        {"id": "method", "label": "Method", "options": [{"value": "cc", "label": "CC"}, {"value": "po", "label": "PO"}]},
+                        {"id": "wallet", "label": "Wallet", "options": [{"value": "ok", "label": "OK"}, {"value": "err", "label": "Error"}]},
+                    ],
+                    "rules": [
+                        {
+                            "when": {"method": "po"}, "state": "none", "tone": "neutral", "badge": "Non-CC",
+                            "fields": [{"label": "Save", "value": "Existing rules", "tone": "ok"}],
+                            "why": "Wallet query skipped for PO.",
+                        },
+                        {
+                            "when": {"method": "cc", "wallet": "ok"}, "state": "saved", "tone": "ok", "badge": "Saved tiles",
+                            "why": "Cards loaded cleanly.",
+                        },
+                        {
+                            "when": {"method": "cc", "wallet": "err"}, "state": "blocked", "tone": "risk", "badge": "Blocked",
+                            "why": "Cannot verify cardId on wallet failure.",
+                        },
+                    ],
+                },
+            },
+        }
+        self.ex.write_text(json.dumps(base), encoding="utf-8")
+        self.assertEqual(0, self.run_command("build"))
+        html = (self.root / ".views/view.html").read_text(encoding="utf-8")
+        self.assertIn('class="sim-deck"', html)
+        self.assertIn("Wallet query skipped for PO.", Page(html).text)
+        self.assertEqual(0, self.run_command("check"))
+        self.assertEqual(0, self.run_command("translations"))
+        catalog = json.loads((self.root / rv.CATALOG).read_text(encoding="utf-8"))
+        self.assertIn("Wallet query skipped for PO.", catalog)
+        for chrome in ("Inputs", "Outcome", "Rule"):
+            self.assertNotIn(chrome, catalog)
+        incomplete = json.loads(json.dumps(base))
+        incomplete["data"]["simulator"]["rules"].pop()
+        self.ex.write_text(json.dumps(incomplete), encoding="utf-8")
+        self.assertEqual(0, self.run_command("build"))
+        self.assertEqual(1, self.run_command("check"))
+        bad_state = json.loads(json.dumps(base))
+        bad_state["data"]["simulator"]["rules"][0]["state"] = "unknown"
+        self.ex.write_text(json.dumps(bad_state), encoding="utf-8")
+        self.assertEqual(0, self.run_command("build"))
+        self.assertEqual(1, self.run_command("check"))
+
+    def test_diff_pins_and_graph_exhibit_host(self):
+        diff_ex = self.ex.with_name("patch.json")
+        diff_ex.write_text(json.dumps({
+            "id": "patch", "doc": "techspec.md", "anchor": "limits", "sources": ["limits"],
+            "type": "diff", "title": "Provider fix",
+            "data": {
+                "lang": "ts",
+                "before": "if (loading) return spin()",
+                "after": "if (isError) return retry()\nif (loading) return spin()",
+                "pins": [{"line": 1, "tone": "ok", "title": "Error first", "text": "Prevents stuck spinner."}],
+            },
+        }), encoding="utf-8")
+        graph_ex = {
+            "id": "test", "doc": "techspec.md", "anchor": "job", "sources": ["job"],
+            "type": "graph", "title": "Blast radius",
+            "data": {
+                "initial": "ppf",
+                "grid": [["pay", "ppf"]],
+                "nodes": [
+                    {"id": "pay", "label": "PaymentSection", "mark": "changed"},
+                    {"id": "ppf", "label": "PaymentProviderForm", "mark": "shared", "exhibit": "patch"},
+                ],
+                "edges": [{"from": "pay", "to": "ppf"}],
+            },
+        }
+        self.ex.write_text(json.dumps(graph_ex), encoding="utf-8")
+        self.assertEqual(0, self.run_command("build"))
+        html = (self.root / ".views/view.html").read_text(encoding="utf-8")
+        self.assertIn('class="dg-exhibit-host"', html)
+        self.assertIn('data-exhibit-ref="patch"', html)
+        self.assertIn('data-initial="ppf"', html)
+        self.assertIn('data-kind="graph"', html)
+        self.assertIn('class="has-ex-dot"', html)
+        self.assertIn("Prevents stuck spinner.", Page(html).text)
+        self.assertEqual(0, self.run_command("check"))
+        self.assertEqual(0, self.run_command("translations"))
+        catalog = json.loads((self.root / rv.CATALOG).read_text(encoding="utf-8"))
+        self.assertIn("Prevents stuck spinner.", catalog)
+        self.assertNotIn("Click a marked node to view its code or diff", catalog)
+
 
 if __name__ == "__main__":
     unittest.main()

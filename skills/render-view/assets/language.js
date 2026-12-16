@@ -35,7 +35,7 @@ function setupLanguage(manifest) {
   // Only visible SVGs can be measured. Recheck on navigation and on opening a disclosure.
   function fit(root) {
     if (!root) return;
-    root.querySelectorAll("svg .actor text, svg [data-node] text, svg .note text").forEach(label => {
+    root.querySelectorAll("svg .actor text, svg [data-node] text, svg [data-tp-node] text, svg .note text").forEach(label => {
       const rect = label.parentNode.querySelector("rect");
       if (!rect) return;
       label.removeAttribute("textLength");

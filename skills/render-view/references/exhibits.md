@@ -19,9 +19,10 @@ additional exhibit a distinct purpose. Prefer an existing table when it already 
 | A change in timing or policy affects two outcomes | Vary one condition on a shared three-stage timeline | `experiment` |
 | Screens and actions | Click through a local preview | `wireframe` |
 | Independent testable promises with no useful visual structure | Short checklist with evidence | `claims` |
-| Parts that call or contain each other, with new / changed / shared parts | A selectable dependency map on a grid | `graph` |
-| An ordered exchange between parts (save flow, request, job tick) | A sequence diagram, failure exits in the right column | `sequence` |
-| A lifecycle or mode table whose transitions are spread through prose | A drawn state machine | `states` |
+| Parts that call or contain each other, with new / changed / shared parts | A selectable full-width dependency map whose nodes can open linked code or diffs inline | `graph` |
+| A cross-layer runtime flow with branches, feature flags, state changes, or code sync | A 2D zoned canvas with animated packet travel, scenario/flag switcher, live state HUD, and optional synced code/diff | `topology` |
+| An ordered exchange between parts (save flow, request, job tick) | A sequence diagram with travel motion, speed control, optional state HUD, and failure exits | `sequence` |
+| A lifecycle or mode table whose transitions are spread through prose | A drawn state machine, optionally paired with an interactive multi-input `simulator` | `states` |
 | Things that happen at set times (day 7, 24 h, a nightly run) | Numbered milestones | `timeline` |
 | A claim that rests on existing code | The real lines from the repo, with pins | `code` |
 | A change that already exists in git, or a proposed edit | A git-style diff | `diff` |
@@ -123,18 +124,26 @@ Diagrams are laid out on a grid you give: `grid` is a list of rows, each a list 
 empty cell. Put the main path on the top row and branches below it; ids missing from the grid are placed
 after it. Keep labels short (a few words) and diagrams small (about 8 states or 12 nodes).
 
-`states`: `initial` is the start state (default: the first); `final` marks a state with no way out. Each
-`detail` shows in a list under the drawing. Select a state or follow its outgoing event buttons. Reset returns to
-`initial`. Every transition must name existing states. In both diagrams a node can carry `detail`,
-`refs`, and `exhibit` (the ID of a separate exhibit, e.g. a real diff). They appear in its inspector.
-Include the sections supporting those details in `sources` as well.
+`states`: `initial` is the start state (default: the first); `final` marks a state with no way out; optional
+`tone` (`ok`, `warn`, `risk`, `info`, `neutral`) tints a state box. Each `detail` shows in the inspector and in
+Read notes. Select a state or follow its outgoing event buttons. Reset returns to `initial`. Every transition
+must name existing states. In both `states` and `graph`, a node can carry `detail`, `refs`, and `exhibit`
+(the ID of a separate exhibit, e.g. a real `code` or `diff`). In a guided Explore view, selecting a node
+with an unslotted `exhibit` mounts that full-width code or diff directly below the diagram; in Read mode
+it stays a jump link. Include the sections supporting those details in `sources` as well.
+
+Add an optional `simulator` inside `states` `data` when multiple inputs determine the active state:
+
+- `inputs`: list of `{ "id", "label", "options": [{"value", "label"}, ...] }` (at least two options each).
+- `rules`: ordered first-match-wins list of `{ "when": {inputId: value}, "state": stateId, "why": "...", "badge"?, "tone"?, "fields"?: [{"label", "value", "tone"?}], "refs"? }`. Omitted keys in `when` match any value; rules must cover every documented input combination. Changing inputs updates the outcome/rule panels and lights up the matching state in the diagram above.
 
 ```json
 { "initial": "queued", "grid": [["queued", "sending", "sent"], [null, "failed", null]],
   "states": [
-    { "id": "queued", "detail": "Picked by the 09:00 run." },
-    { "id": "sending" }, { "id": "failed" },
-    { "id": "sent", "final": true }
+    { "id": "queued", "tone": "neutral", "detail": "Picked by the 09:00 run." },
+    { "id": "sending", "tone": "info" },
+    { "id": "failed", "tone": "risk" },
+    { "id": "sent", "tone": "ok", "final": true }
   ],
   "transitions": [
     { "from": "queued", "to": "sending", "label": "still unpaid" },
@@ -145,27 +154,75 @@ Include the sections supporting those details in `sources` as well.
 ```
 
 `graph`: `mark` is `new`, `changed`, `shared` (changed and used elsewhere), `removed`, or `same`; `sub` is a
-second line under the label. Edges from a row to a lower row draw as elbows, so a top-down grid reads as a
-tree. `dashed: true` for optional or async links. Use
+second line under the label; optional `initial` preselects a node on load (useful when nodes link to `code` or
+`diff` exhibits via `exhibit`). Nodes carrying an `exhibit` show a corner dot. Edges from a row to a lower row
+draw as elbows, so a top-down grid reads as a tree. `dashed: true` for optional or async links. Use
 prerequisite → dependent edges for task roadmaps, include task IDs as refs and put status in `sub`.
 
 ```json
-{ "grid": [[null, "job", null], ["store", "mailer", "log"]],
+{ "initial": "store", "grid": [[null, "job", null], ["store", "mailer", "log"]],
   "nodes": [
     { "id": "job", "label": "ReminderJob", "sub": "daily batch", "mark": "new" },
-    { "id": "store", "label": "InvoiceStore", "sub": "dueForReminder()", "mark": "changed" },
+    { "id": "store", "label": "InvoiceStore", "sub": "dueForReminder()", "mark": "changed", "exhibit": "store-diff" },
     { "id": "mailer", "label": "Mailer", "mark": "same" },
     { "id": "log", "label": "reminder_log", "sub": "new table", "mark": "new" }
   ],
   "edges": [ { "from": "job", "to": "store" }, { "from": "job", "to": "mailer" }, { "from": "job", "to": "log" } ] }
 ```
 
+`topology`: a 2D zoned flow workbench. Columns are laid out left-to-right from `zones` (`tone`: `ui`, `state`,
+`api`, `shared`, `neutral`) with `nodes` stacked inside their zone (`id`, `zone`, `label`, optional `sub`,
+`mark`, `detail`, `refs`, `exhibit`). Supply either `steps` or multiple `scenarios` (`id`, `label`, `steps`,
+optional `offSteps` paired with top-level `toggle: {"label": "...", "default": true}`). Each step has `from`,
+`to`, `label`, optional `detail`, `kind` (`call`, `reply`, `lost`, `fail`), `tone` (`ok`, `warn`, `risk`,
+`info`), `state` (key/value map for the horizontal Live State HUD below the canvas; values can be strings or
+`{"value": "...", "tone": "ok|risk|warn|info|chg"}`), `lines` (highlighted line numbers in `codeExhibit`),
+`pin` (`{"tone"?, "title"?, "text"}` inserted inline under those lines), and `refs`. Optional `codeExhibit`
+names a `code` or `diff` exhibit in the same doc; in guided Explore mode it mounts full-width below the step
+rail and stays synced to the active step.
+
+```json
+{
+  "zones": [
+    { "id": "ui", "label": "UI Layer", "tone": "ui" },
+    { "id": "state", "label": "Client State", "tone": "state" },
+    { "id": "api", "label": "Remote APIs", "tone": "api" }
+  ],
+  "nodes": [
+    { "id": "form", "zone": "ui", "label": "CheckoutContainer", "sub": "handleSave()" },
+    { "id": "slice", "zone": "state", "label": "checkoutSlice", "sub": "Redux + refs" },
+    { "id": "sms", "zone": "api", "label": "Braze SMS", "sub": "updatePhone" }
+  ],
+  "codeExhibit": "save-diff",
+  "toggle": { "label": "SMS reconciliation ref", "default": true },
+  "scenarios": [
+    {
+      "id": "sms-fail",
+      "label": "SMS fails, then retry",
+      "steps": [
+        { "from": "form", "to": "sms", "label": "POST SMS", "tone": "risk", "kind": "fail",
+          "detail": "First save fails; ref marks reconciliation pending.",
+          "state": { "smsPending": { "value": "true", "tone": "warn" } },
+          "lines": "430-440",
+          "pin": { "tone": "risk", "title": "Flag kept", "text": "Keeps retry armed even without edits." } }
+      ],
+      "offSteps": [
+        { "from": "form", "to": "sms", "label": "POST SMS", "tone": "risk", "kind": "fail",
+          "detail": "Without the ref, retry skips SMS and leaves drift.",
+          "state": { "smsPending": { "value": "lost", "tone": "risk" } } }
+      ]
+    }
+  ]
+}
+```
+
 `sequence`: a step is a message (`from`, `to`, `text`), a `note` (with `over`: participant ids), or a
 `divider`. Message `kind` is `call` (default), `reply` (dashed) or `lost` (ends in ✕). `mark` is `new`
 (green, and its text starts with "+") or `removed` (red, struck). `fail` on a message or note writes its
-failure exit in the right column. Each message or note gets a numbered marker and a permanent
-row. Add a short `detail` for the consequence and `refs` for evidence. Dividers group steps without
-taking a number. Use separate walks for mutually exclusive branches.
+failure exit in the right column. Optional `state` on steps renders a horizontal Live State HUD beneath the
+diagram. Each message or note gets a numbered marker, animated packet travel, playback speed control, and a
+permanent row. Add a short `detail` for the consequence and `refs` for evidence. Dividers group steps without
+taking a number. Use separate `topology` scenarios or walks for mutually exclusive branches.
 
 ```json
 { "participants": [ { "id": "job", "label": "ReminderJob" }, { "id": "db", "label": "Invoices" }, { "id": "mail", "label": "Mailer" } ],
@@ -194,7 +251,8 @@ numbers and ranges (`"112,118-120"`); `pins` attach a note under a line (`tone`:
 
 `diff` from git: `base` and optional `head` (default: the working tree), any git ref such as a merge and
 its first parent (`abc123^1` → `abc123`). `lines` keeps only the rows around those new-side lines;
-`context` is 0–12 (default 3). Use it to show what actually shipped, or how code drifted from the spec.
+`context` is 0–12 (default 3); optional `pins` attach inline callouts beneath new-side line numbers (`line`,
+`tone`, `title`, `text`). Use it to show what actually shipped, or how code drifted from the spec.
 
 ```json
 { "path": "BL/reminders/ReminderJob.ts", "base": "abc123^1", "head": "abc123", "lines": "40-90" }

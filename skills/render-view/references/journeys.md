@@ -67,7 +67,9 @@ the entire document so that new constraints outside the cited sections also trig
 - `show` names one main exhibit. `more` lists optional exhibits disclosed by title. Use short,
   distinct titles. Keep material risks, constraints and decisions visible outside disclosures.
   Each referenced ID must belong to this doc and appear once in the journey. Unlisted figures
-  stay in Read. Use a graph node's `exhibit` field for a direct link to supporting code or a diff.
+  stay in Read — unless linked from a `topology`'s `codeExhibit` or a `graph`/`states` node's
+  `exhibit`, in which case Explore mounts that full-width code or diff inline beneath the diagram
+  while keeping its original anchor in Read.
 - `sources` lists one or more local heading anchors from `plan` without a leading #, or current
   round item IDs. Use ordinary exhibit sources for cross-document evidence. A question for
   exploration never creates a new decision. Only use `decisions` for documented open questions.

@@ -75,6 +75,23 @@
   --diff-del-bg: light-dark(#ffebe9, #25181c);
   --diff-del-gutter: light-dark(#ffcecb, #542426);
   --diff-hunk-bg: var(--info-bg);
+
+  --dot-grid: light-dark(#dcdde2, #25272d);
+  --zone-ui-bg: light-dark(#eaf3fd, #152536);
+  --zone-ui-stroke: light-dark(#2c73bd, #6bb2f7);
+  --zone-ui-ink: light-dark(#1a4b82, #b8dcff);
+  --zone-state-bg: light-dark(#fdf4de, #302512);
+  --zone-state-stroke: light-dark(#b87c10, #ebb84b);
+  --zone-state-ink: light-dark(#704804, #f9dfa0);
+  --zone-api-bg: light-dark(#e6f6ec, #142b1d);
+  --zone-api-stroke: light-dark(#247c44, #5fd188);
+  --zone-api-ink: light-dark(#16522c, #b7f0ca);
+  --zone-shared-bg: light-dark(#fcebe9, #361c1a);
+  --zone-shared-stroke: light-dark(#c2362b, #ff877c);
+  --zone-shared-ink: light-dark(#871e16, #ffc7c2);
+  --zone-neutral-bg: light-dark(#f2f3f5, #1b1d22);
+  --zone-neutral-stroke: light-dark(#767985, #7b7e8a);
+  --zone-neutral-ink: light-dark(#42444c, #c2c4cc);
 }
 
 :root[data-theme="light"] { color-scheme: light; }
@@ -235,8 +252,8 @@ tr.flash > td { background: var(--highlight); }
 .conf-bar span { display: block; height: 100%; background: var(--ink-2); }
 .conf-evidence { grid-column: 1 / -1; font: var(--text-small); color: var(--ink-2); }
 
-.codeblock { margin: var(--space-4) 0 0; background: var(--bg-sunken); border-radius: var(--radius-lg); overflow: hidden; }
-.codeblock figcaption { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px var(--space-3); padding: var(--space-2) 14px; border-bottom: 1px solid var(--rule); font: var(--text-small); color: var(--ink-2); }
+.codeblock { margin: var(--space-4) 0 0; background: var(--bg-sunken); border: 1px solid var(--rule); border-radius: var(--radius-lg); overflow: hidden; }
+.codeblock figcaption { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px var(--space-3); padding: var(--space-2) 14px; background: var(--bg-raised); border-bottom: 1px solid var(--rule); font: var(--text-small); color: var(--ink-2); }
 .codeblock figcaption code { padding: 0; background: none; font-size: 0.8125rem; }
 .codeblock pre { margin: 0; padding: 10px 0; overflow-x: auto; font: var(--text-code); tab-size: 4; }
 .codeblock pre > code { display: block; min-width: max-content; padding: 0; background: none; font-size: inherit; border-radius: 0; overflow-wrap: normal; }
@@ -246,6 +263,10 @@ tr.flash > td { background: var(--highlight); }
 .dl .ln { width: 2.6em; padding-right: 0.6em; }
 .dl .sg { display: inline-block; width: 1.6em; text-align: center; color: var(--ink-2); user-select: none; }
 .cl.hl { background: var(--highlight); box-shadow: inset 2px 0 0 var(--signal); }
+.cl.sync-hl, .dl.sync-hl { background: var(--highlight); box-shadow: inset 3px 0 0 var(--signal); }
+.cl.sync-ok, .dl.sync-ok { background: var(--ok-bg); box-shadow: inset 3px 0 0 var(--ok); }
+.cl.sync-risk, .dl.sync-risk { background: var(--danger-bg); box-shadow: inset 3px 0 0 var(--danger); }
+.cl.sync-warn, .dl.sync-warn { background: var(--warn-bg); box-shadow: inset 3px 0 0 var(--warn); }
 .dl.add { background: var(--diff-add-bg); }
 .dl.add .ln { background: var(--diff-add-gutter); }
 .dl.add .sg { color: var(--ok); font-weight: 600; }
@@ -322,14 +343,21 @@ tr.flash > td { background: var(--highlight); }
 .dg .dg-head { fill: var(--ink-3); stroke: none; }
 .dg .dg-head.new { fill: var(--ok); }
 .dg .dg-head.del { fill: var(--danger); }
+.dg .dg-head.sig { fill: var(--signal); }
 .dg .elabel rect, .dg .dlabel rect { fill: var(--bg); stroke: none; }
 .dg .elabel text, .dg .dlabel text { font-size: 12px; fill: var(--ink-2); }
 .dg .init { fill: var(--ink); stroke: none; }
-.dg .m-new rect { stroke: var(--ok); stroke-width: 1.5; }
-.dg .m-changed rect { stroke: var(--signal); stroke-width: 2; }
-.dg .m-shared rect { fill: var(--bg-sunken); stroke: var(--ink); }
-.dg .m-removed rect { stroke: var(--danger); stroke-dasharray: 5 4; }
+.dg .m-new rect { fill: var(--zone-api-bg); stroke: var(--zone-api-stroke); stroke-width: 1.75; }
+.dg .m-changed rect { fill: var(--zone-state-bg); stroke: var(--signal); stroke-width: 2; }
+.dg .m-shared rect { fill: var(--zone-shared-bg); stroke: var(--zone-shared-stroke); stroke-width: 2; }
+.dg .m-removed rect { fill: var(--danger-bg); stroke: var(--danger); stroke-dasharray: 5 4; }
 .dg .m-removed text { text-decoration: line-through; fill: var(--ink-2); }
+.dg .has-ex-dot { fill: var(--signal); stroke: var(--bg-raised); stroke-width: 1.5; pointer-events: none; }
+.dg .node.t-ok rect { fill: var(--ok-bg); stroke: var(--ok); stroke-width: 1.75; }
+.dg .node.t-warn rect { fill: var(--warn-bg); stroke: var(--warn); stroke-width: 1.75; }
+.dg .node.t-risk rect { fill: var(--danger-bg); stroke: var(--danger); stroke-width: 1.75; }
+.dg .node.t-info rect { fill: var(--info-bg); stroke: var(--info); stroke-width: 1.75; }
+.dg .node.t-neutral rect { fill: var(--bg-sunken); stroke: var(--border-control); }
 .dg .life { stroke: var(--rule); stroke-width: 1; stroke-dasharray: 4 4; }
 .dg .actor rect { fill: var(--bg); stroke: var(--border-control); stroke-width: 1.25; }
 .dg .actor text { font-weight: 500; }
@@ -351,10 +379,15 @@ tr.flash > td { background: var(--highlight); }
 .dg-legend { display: flex; flex-wrap: wrap; gap: var(--space-4); margin-top: var(--space-2); font: var(--text-small); color: var(--ink-2); }
 .dg-legend .lg { display: inline-flex; align-items: center; gap: 6px; }
 .dg-legend i { width: 16px; height: 11px; border-radius: 3px; border: 1.25px solid var(--border-control); background: var(--bg); }
-.dg-legend .m-new i { border-color: var(--ok); border-width: 1.5px; }
-.dg-legend .m-changed i { border-color: var(--signal); border-width: 2px; }
-.dg-legend .m-shared i { background: var(--bg-sunken); border-color: var(--ink); }
-.dg-legend .m-removed i { border-style: dashed; border-color: var(--danger); }
+.dg-legend .m-new i { background: var(--zone-api-bg); border-color: var(--zone-api-stroke); border-width: 1.5px; }
+.dg-legend .m-changed i { background: var(--zone-state-bg); border-color: var(--signal); border-width: 2px; }
+.dg-legend .m-shared i { background: var(--zone-shared-bg); border-color: var(--zone-shared-stroke); border-width: 2px; }
+.dg-legend .m-removed i { background: var(--danger-bg); border-style: dashed; border-color: var(--danger); }
+.dg-legend .z-ui i { background: var(--zone-ui-bg); border-color: var(--zone-ui-stroke); }
+.dg-legend .z-state i { background: var(--zone-state-bg); border-color: var(--zone-state-stroke); }
+.dg-legend .z-api i { background: var(--zone-api-bg); border-color: var(--zone-api-stroke); }
+.dg-legend .z-shared i { background: var(--zone-shared-bg); border-color: var(--zone-shared-stroke); }
+.dg-legend .z-neutral i { background: var(--zone-neutral-bg); border-color: var(--zone-neutral-stroke); }
 .dg-text { margin-top: var(--space-2); font: var(--text-small); color: var(--ink-2); }
 .dg-text summary { cursor: pointer; width: max-content; }
 .dg-text ul { margin-top: 6px; }
