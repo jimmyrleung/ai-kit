@@ -62,7 +62,7 @@ Documentation has its own related set: `docs-tasks-creator` inventories handlers
 - **UI design:** `ui-process` takes a new UI or redesign through context, research, branding, a design system, and a components library before any prototype is built.
 - **Learning:** `breakout-session` and `triage-learning-content`.
 - **Guided decisions:** `walkthrough` and `walkthrough-implementation`. Both run in chat by default and offer a `render-view` page when a round or change set is large.
-- **Review views** let readers explore a spec, decision round or implementation tour in a single offline HTML file. `render-view` pairs interactive diagrams and numbered replays with source text and a review queue. The reader pastes a Respond block back to the owning skill, which updates the markdown.
+- **Review views** guide readers through a spec, techspec, decision round or implementation tour in a single offline HTML file. `render-view` follows a concrete example through interactive experiments, trade-offs and questions to challenge before approval. Read opens the full source. Review collects pending items. The reader pastes a Respond block back to the owning skill, which updates the Markdown.
 - **Orchestration and maintenance:** `orchestrate`, `close`, `consolidate-sessions`, `improve`, `write-skills`, and `find-skills`.
 
 Third-party skills installed locally—including `grill-me`, `grill-with-docs`,

@@ -30,7 +30,7 @@
         ]
       }
     ],
-    "outcome": "Rechecking costs one extra read per email.",
+    "outcome": "Rechecking costs one extra read per candidate invoice.",
     "lanes": [
       {
         "label": "Invoice #1042",

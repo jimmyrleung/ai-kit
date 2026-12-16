@@ -39,6 +39,8 @@ function setupExplorer(api) {
   function update(doc) {
     if (doc !== article && playing) playing.pause();
     article = doc;
+    const guided = doc.classList.contains("guided") && document.body.dataset.mode === "explore";
+    all("[data-action=collapse-all]").forEach(control => { control.hidden = guided; });
     const reviewing = document.body.dataset.mode === "review";
     queue.hidden = !reviewing;
     if (!reviewing) return;
@@ -76,10 +78,50 @@ function setupExplorer(api) {
     entries.forEach((label, target) => queue.append(button(label, () => visit(target))));
   }
 
+  // Each figure has one home in Read and at most one slot in Explore. Move the
+  // live node so playback, selected cases, translations and answers survive.
+  const placements = [];
+  let returnTo;
+  function placeFigures(exploring) {
+    placements.forEach(({ slot, figure, home }) => {
+      if (exploring) slot.append(figure);
+      else home.after(figure);
+    });
+  }
+  function setupJourneys() {
+    all(".journey").forEach(journey => {
+      const doc = journey.closest(".doc");
+      const slots = all("[data-slot]", journey);
+      const figures = slots.map(slot => document.getElementById(doc.id + "__figure-" + slot.dataset.slot));
+      if (figures.some(figure => !figure || figure.querySelector(".ex-error"))) return;
+      doc.classList.add("guided");
+      all("ol.outline").filter(list => list.dataset.doc === doc.id).forEach(list => list.classList.add("guided"));
+      slots.forEach((slot, i) => {
+        const figure = figures[i];
+        const home = document.createComment("source position");
+        figure.before(home);
+        const title = figure.querySelector(".ex-title");
+        const question = slot.closest(".chapter").querySelector("h2");
+        if (!slot.matches(".primary-visual") || title?.textContent === question.lastChild.textContent) {
+          slot.classList.add("has-title");
+        }
+        placements.push({ slot, figure, home });
+      });
+      journey.querySelector("[data-review]")?.addEventListener("click", () => {
+        setMode("review");
+        document.querySelector(".modes [data-mode=review]").focus();
+        window.scrollTo(0, 0);
+      });
+    });
+    placeFigures(true);
+    window.addEventListener("beforeprint", () => placeFigures(false));
+    window.addEventListener("afterprint", () => placeFigures(document.body.dataset.mode === "explore"));
+  }
+
   // Each document has a compact map of its visuals or its implementation steps.
   function buildMaps() {
     all(".visual-map, .map-picker").forEach(map => map.remove());
-    all("article.doc").forEach(doc => {
+    all("article.doc:not(.guided)").forEach(doc => {
       const tour = all(".sec[data-step]", doc);
       const figures = tour.length ? tour : all(".exhibit:not(.ex-claims)", doc);
       if (figures.length < 2) return;
@@ -111,19 +153,40 @@ function setupExplorer(api) {
       doc.querySelector(".doc-head").after(map);
     });
   }
-  buildMaps();
-  language.listen(buildMaps);
-
-  all(".modes button").forEach(control => control.onclick = () => {
+  function setMode(mode) {
     if (playing) playing.pause();
-    const mode = control.dataset.mode;
+    closeStage();
     clearRelated();
     document.body.dataset.mode = mode;
-    all(".modes button").forEach(b => b.setAttribute("aria-pressed", String(control === b)));
+    placeFigures(mode === "explore");
+    all(".modes button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.mode === mode)));
     all(".source-block").forEach(block => { block.open = mode === "read"; });
     update(article);
-    window.scrollTo(0, 0);
+    api.setPanel();
+    language.fit(article);
+  }
+  all(".modes button").forEach(control => control.onclick = () => {
+    const back = control.dataset.mode === "explore" && returnTo;
+    setMode(control.dataset.mode);
+    returnTo = null;
+    if (back) {
+      if (location.hash === "#" + back.id) go(location.hash);
+      else location.hash = back.id;
+    } else window.scrollTo(0, 0);
   });
+  document.addEventListener("click", event => {
+    const link = event.target.closest("a[href^='#']");
+    if (!link) return;
+    const chapter = link.closest(".chapter");
+    if (chapter || link.matches(".doclink, .outline a")) returnTo = chapter?.querySelector("h2");
+  }, true);
+  function showTarget(element) {
+    if (element.closest(".guided .source-document") && document.body.dataset.mode === "explore") {
+      setMode("read");
+    } else if (element.closest(".guided .journey") && document.body.dataset.mode !== "explore") {
+      setMode("explore");
+    }
+  }
 
   // References land on the folded passage itself. Outline links still show the visual first.
   all(".source-block").forEach(block => {
@@ -189,6 +252,18 @@ function setupExplorer(api) {
       }
       const comparison = link.closest(".ex-compare");
       if (comparison) comparison.querySelector("[data-side=both]").click();
+      const pair = link.closest("[data-pair]");
+      const scenario = link.closest(".case-panel");
+      if (scenario) {
+        const experiment = scenario.closest(".ex-experiment");
+        all(".case-picker button", experiment)[all(".case-panel", experiment).indexOf(scenario)].click();
+      }
+      if (pair) {
+        const selected = pair.dataset.pair.split("-");
+        all(".matrix fieldset", pair.closest(".exhibit")).forEach((field, i) => {
+          all("button", field)[selected[i]].click();
+        });
+      }
       visit(link);
     };
     tray.append(picker, button(t("Close"), clearRelated));
@@ -374,10 +449,31 @@ function setupExplorer(api) {
       all("button", group).forEach(b => b.setAttribute("aria-pressed", String(b === control)));
     });
   });
+  all(".case-picker").forEach(picker => {
+    const buttons = all("button", picker);
+    const cases = all(".case-panel", picker.closest(".exhibit"));
+    buttons.forEach((control, index) => control.onclick = () => {
+      buttons.forEach(b => b.setAttribute("aria-pressed", String(b === control)));
+      cases.forEach((panel, i) => { panel.hidden = i !== index; });
+    });
+  });
   all(".scenario select").forEach(select => {
     const cases = all(".cases li", select.closest(".exhibit"));
     select.onchange = () => cases.forEach((row, i) => row.classList.toggle("active", i === select.selectedIndex));
     select.onchange();
+  });
+  all(".scenario.matrix").forEach(matrix => {
+    const axes = all("fieldset", matrix).map(field => all("button", field));
+    const cases = all("[data-pair]", matrix.closest(".exhibit"));
+    function showPair() {
+      const pair = axes.map(axis => axis.findIndex(b => b.getAttribute("aria-pressed") === "true")).join("-");
+      cases.forEach(row => row.classList.toggle("active", row.dataset.pair === pair));
+    }
+    axes.forEach(axis => axis.forEach(control => control.onclick = () => {
+      axis.forEach(b => b.setAttribute("aria-pressed", String(b === control)));
+      showPair();
+    }));
+    showPair();
   });
   all(".mock").forEach(mock => {
     const show = id => all("[data-screen]", mock).forEach(screen => { screen.hidden = screen.dataset.screen !== id; });
@@ -388,5 +484,8 @@ function setupExplorer(api) {
     });
     show(mock.dataset.start);
   });
-  return { update, related, clearRelated, closeStage };
+  setupJourneys();
+  buildMaps();
+  language.listen(buildMaps);
+  return { update, related, clearRelated, closeStage, showTarget };
 }

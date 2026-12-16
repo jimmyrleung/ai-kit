@@ -1,0 +1,51 @@
+{
+  "id": "round-journey",
+  "doc": "decisions_walkthrough.md",
+  "type": "journey",
+  "data": {
+    "chapters": [
+      {
+        "question": "Should an invoice stay on the send list?",
+        "point": "The morning list includes #1042. A minute later the customer pays, or someone voids the invoice. Before choosing how to handle those events, check the premise they share. Can a paid or void invoice ever become collectible again?",
+        "takeaway": "P1 treats both states as final. If that premise is wrong, flag it first. D4 and D5 both depend on it.",
+        "sources": [
+          "P1",
+          "P2"
+        ]
+      },
+      {
+        "question": "What should stop a queued reminder?",
+        "point": "D4 asks whether to read the current status before sending. D5 asks whether voiding an invoice should also clear its queued reminder immediately. Try the two changes separately.",
+        "show": "queue-policy",
+        "takeaway": "D4 can catch either change before the read. D5 acts earlier for voids, but leaves payments untouched. Neither choice by itself settles the gap after the final read.",
+        "challenge": "Would you pay for a read on every invoice, add cancellation when an invoice is voided, or do both? Record the two choices separately.",
+        "sources": [
+          "D4",
+          "D5",
+          "D14"
+        ]
+      },
+      {
+        "question": "What if the job stops after sending?",
+        "point": "This time #1042 was still unpaid and the mailer accepted the reminder. The job fails and starts from the first invoice again. D9 asks whether to skip invoices with a send marker for today.",
+        "show": "restart-policy",
+        "takeaway": "Logging the run time (D17) can help investigate a failure. It cannot tell us whether #1042 was already sent. You can leave a comment on D17.",
+        "challenge": "Where would the send marker be saved, and what happens if the job stops before it’s written?",
+        "sources": [
+          "D9",
+          "D17"
+        ]
+      },
+      {
+        "question": "Which date should the customer see?",
+        "point": "Once we know which email goes out, there’s one more choice. The run stays at 09:00 UTC. D7 concerns the due date printed in the email. Keeping UTC is consistent, using local time needs a profile field, and showing both takes more space.",
+        "takeaway": "The credit-note rule is deferred to round 2. The one-hour retry already received a change request. Leave those outcomes intact while reviewing this round.",
+        "sources": [
+          "D7",
+          "D16",
+          "D10"
+        ]
+      }
+    ]
+  }
+}

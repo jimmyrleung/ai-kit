@@ -1,0 +1,70 @@
+{
+  "id": "restart-policy",
+  "doc": "decisions_walkthrough.md",
+  "type": "experiment",
+  "anchor": "walkthrough--2026-11-14-round-1",
+  "sources": [
+    "D9",
+    "D17",
+    "techspec.md#constraints",
+    "techspec.md#key-decisions"
+  ],
+  "title": "What if the job stops after sending?",
+  "caption": "Hypothetical failure cases for the proposed marker.",
+  "data": {
+    "prompt": "What’s on record when the job stops?",
+    "stages": [
+      "Mailer",
+      "Send marker",
+      "Restart"
+    ],
+    "compare": [
+      "Restart from the beginning",
+      "Skip marked invoices"
+    ],
+    "cases": [
+      {
+        "label": "Marker saved",
+        "states": [
+          "Accepted",
+          "Saved",
+          "Found"
+        ],
+        "after": 2,
+        "event": "Stop",
+        "results": [
+          {
+            "text": "Duplicate possible",
+            "tone": "risk"
+          },
+          {
+            "text": "Skip #1042",
+            "tone": "ok"
+          }
+        ],
+        "why": "A saved marker gives the restart a reason to skip this invoice. What if the job stops just a little earlier?"
+      },
+      {
+        "label": "No marker yet",
+        "states": [
+          "Accepted",
+          "Missing",
+          "Not found"
+        ],
+        "after": 1,
+        "event": "Stop",
+        "results": [
+          {
+            "text": "Duplicate possible",
+            "tone": "risk"
+          },
+          {
+            "text": "Duplicate still possible",
+            "tone": "warn"
+          }
+        ],
+        "why": "The customer may already have the first email. Without a recorded result, a restart can mistake it for an unsent reminder."
+      }
+    ]
+  }
+}

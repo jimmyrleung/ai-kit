@@ -1,0 +1,32 @@
+{
+  "id": "tour-journey",
+  "doc": "tour_2026-11-15.md",
+  "type": "journey",
+  "data": {
+    "chapters": [
+      {
+        "question": "What prompted the UI workflow change?",
+        "show": "tour-s2",
+        "point": "The redesign context sets the goal for the later tasks. Research files stayed outside this change.",
+        "sources": ["s2--spec-docs"]
+      },
+      {
+        "question": "How does someone discover the skill?",
+        "point": "The new front page describes when to use it. An example run would still help.",
+        "show": "tour-s1",
+        "sources": ["s1--skill-doc"]
+      },
+      {
+        "question": "Could the guide rename break a link?",
+        "point": "The diff shows a deletion and an addition. Checking old links remains unverified.",
+        "show": "tour-s3",
+        "sources": ["s3--rename-of-the-refactor-guide"]
+      },
+      {
+        "question": "What else changed?",
+        "point": "The tour skips one-line list changes in INVENTORY.md and README.md. Check the file coverage before signing off.",
+        "sources": ["not-toured", "change-set"]
+      }
+    ]
+  }
+}

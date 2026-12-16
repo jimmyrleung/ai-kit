@@ -10,7 +10,14 @@ because `.views/` ignores itself in git. Run from the repository root:
     uv run --no-project python -B skills/render-view/scripts/render_view.py check specs/render-view-redesign/fixture
 
 Run the isolated regression checks with `uv run --no-project python -B specs/render-view-redesign/fixture/test_render_view.py`.
-In the built page, try both step 2 controls, expand the replay and follow D1. Switch modes. Check
-that the source is readable, the open questions are reachable, and the original decisions remain
-untouched. Check a decision answer and a reviewed tour step in Respond. Exercise the task graph,
-chart filter, comparison switch, scenario picker and screen preview.
+Start in Requirements. Pay after day 7, then follow the link to Techspec. Move payment to after
+the second check. Follow a source into Read and return with Explore. The selected case should stay
+active. Expand the original replay and try both step 2 controls. Read retains the full comparison
+and all six eligibility cases.
+
+Continue to the decision round. Compare a void with a payment, then stop the job just before the
+send marker is recorded. Respond should still show zero. Follow D4 to the actual decision card.
+Answer once and check that the answer survives a trip through Explore and Review.
+
+The tour's first question leads to S2 while Read starts with the original change set. Follow S2,
+mark it reviewed and check Review and Respond. Tasks exercises the default layout without a journey.

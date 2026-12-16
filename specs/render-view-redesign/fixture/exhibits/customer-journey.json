@@ -1,0 +1,44 @@
+{
+  "id": "customer-journey",
+  "doc": "requirements.md",
+  "type": "journey",
+  "data": {
+    "chapters": [
+      {
+        "question": "Which emails should a customer receive?",
+        "point": "Imagine you sent invoice #1042 a week ago. If it’s still unpaid today, the customer gets a reminder. A week later they could get an overdue notice. Now imagine they pay in between.",
+        "show": "customer-mail",
+        "takeaway": "Each date is a fresh decision. Even if the job starts late, it can send at most one email for this invoice that day. Use the customer’s locale when available and English otherwise.",
+        "sources": [
+          "customer-promise",
+          "what-the-customer-receives"
+        ]
+      },
+      {
+        "question": "What counts as paid?",
+        "point": "A payment settles the question for #1042. A credit note is harder. If it counts as payment, the customer should receive no further reminder. Otherwise the invoice could still qualify on day 14.",
+        "challenge": "Should a credit note stop the overdue notice? That rule and the timezone shown in the email are still open.",
+        "sources": [
+          "open-questions"
+        ]
+      },
+      {
+        "question": "What if the first email bounces?",
+        "point": "The job should log the failure and retry once. Does a bounced attempt count toward the daily limit? The answer determines whether a same-day retry is allowed. If the entire run fails, the owner needs an alert.",
+        "sources": ["exceptions", "what-the-customer-receives"]
+      },
+      {
+        "question": "What should we test before accepting this?",
+        "point": "Move the payment from the middle of the week to the morning the reminder goes out. The customer pays while the job is working through its list.",
+        "challenge": "Put #1042 on the list, record payment, then let the job continue. The customer should receive no email.",
+        "sources": [
+          "acceptance"
+        ]
+      }
+    ],
+    "next": {
+      "doc": "techspec.md",
+      "label": "Can the design catch that last-minute payment?"
+    }
+  }
+}

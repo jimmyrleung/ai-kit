@@ -21,7 +21,7 @@
         "store",
         "mailer",
         "log",
-        "legacy"
+        null
       ]
     ],
     "nodes": [
@@ -46,7 +46,8 @@
       {
         "id": "store",
         "label": "InvoiceStore",
-        "sub": "dueForReminder()",
+        "sub": "statusOf()",
+        "detail": "Reads the current status for one invoice.",
         "mark": "changed",
         "refs": [
           "#invoicestore--modify"
@@ -61,14 +62,8 @@
       {
         "id": "log",
         "label": "reminder_log",
-        "sub": "new table",
-        "mark": "new"
-      },
-      {
-        "id": "legacy",
-        "label": "ManualRemind",
-        "sub": "old script",
-        "mark": "removed"
+        "sub": "deferred",
+        "refs": ["D3"]
       }
     ],
     "edges": [

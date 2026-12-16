@@ -1,0 +1,88 @@
+{
+  "id": "payment-window",
+  "doc": "techspec.md",
+  "type": "experiment",
+  "title": "Can a paid customer still get a reminder?",
+  "anchor": "data-flow",
+  "sources": [
+    "context",
+    "key-decisions",
+    "decisions_walkthrough.md#walkthrough--2026-11-14-round-1"
+  ],
+  "caption": "Illustrative timing cases inferred from the two designs.",
+  "data": {
+    "prompt": "When does the customer pay?",
+    "stages": [
+      "Morning list",
+      "Second check",
+      "Send decision"
+    ],
+    "compare": [
+      "Morning list only",
+      "With a second check"
+    ],
+    "cases": [
+      {
+        "label": "Before the second check",
+        "event": "Paid",
+        "after": 1,
+        "states": [
+          "Unpaid",
+          "Paid",
+          "Skip"
+        ],
+        "results": [
+          {
+            "text": "Email sent after payment",
+            "tone": "risk"
+          },
+          {
+            "text": "Reminder skipped",
+            "tone": "ok"
+          }
+        ],
+        "why": "The morning list is stale. A fresh read catches the payment. Now try paying just after that read."
+      },
+      {
+        "label": "After the check, before send",
+        "event": "Paid",
+        "after": 2,
+        "states": [
+          "Unpaid",
+          "Unpaid",
+          "Send possible"
+        ],
+        "results": [
+          {
+            "text": "Email sent after payment",
+            "tone": "risk"
+          },
+          {
+            "text": "Email still possible",
+            "tone": "warn"
+          }
+        ],
+        "why": "Both reads saw “unpaid.” The design doesn’t say what stops the send at this point. This is a possible failure to test."
+      },
+      {
+        "label": "Still unpaid at send",
+        "states": [
+          "Unpaid",
+          "Unpaid",
+          "Send"
+        ],
+        "results": [
+          {
+            "text": "Reminder sent",
+            "tone": "ok"
+          },
+          {
+            "text": "Reminder sent",
+            "tone": "ok"
+          }
+        ],
+        "why": "Both versions send the day-seven reminder as intended. The second check only changes the result when the invoice status changes before that check."
+      }
+    ]
+  }
+}

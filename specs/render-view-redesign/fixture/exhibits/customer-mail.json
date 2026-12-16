@@ -1,0 +1,79 @@
+{
+  "id": "customer-mail",
+  "doc": "requirements.md",
+  "type": "experiment",
+  "anchor": "what-the-customer-receives",
+  "title": "Which emails should a customer receive?",
+  "data": {
+    "prompt": "What happens to invoice #1042?",
+    "stages": [
+      "Invoice sent",
+      "Day 7",
+      "Day 14"
+    ],
+    "compare": [
+      "First email",
+      "Second email"
+    ],
+    "cases": [
+      {
+        "label": "Stays unpaid",
+        "states": [
+          "Unpaid",
+          "Unpaid",
+          "Unpaid"
+        ],
+        "results": [
+          {
+            "text": "Reminder"
+          },
+          {
+            "text": "Overdue notice"
+          }
+        ],
+        "why": "The customer still owes the balance on both dates. Try paying after the first email."
+      },
+      {
+        "label": "Paid after day 7",
+        "states": [
+          "Unpaid",
+          "Unpaid",
+          "Paid"
+        ],
+        "event": "Payment",
+        "after": 2,
+        "results": [
+          {
+            "text": "Reminder"
+          },
+          {
+            "text": "No overdue notice",
+            "tone": "ok"
+          }
+        ],
+        "why": "The first reminder was appropriate. Sending the second would tell a customer who already paid that they still owe money."
+      },
+      {
+        "label": "Voided before day 7",
+        "states": [
+          "Unpaid",
+          "Void",
+          "Void"
+        ],
+        "event": "Voided",
+        "after": 1,
+        "results": [
+          {
+            "text": "No reminder",
+            "tone": "ok"
+          },
+          {
+            "text": "No overdue notice",
+            "tone": "ok"
+          }
+        ],
+        "why": "The invoice was cancelled before either date. Both emails must be suppressed even though no payment arrived."
+      }
+    ]
+  }
+}

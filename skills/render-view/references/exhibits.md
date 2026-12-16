@@ -6,15 +6,17 @@ sections and, for `code` and `diff`, of the code it shows. You write data, never
 
 ## Choose what to draw
 
-Choose the format that answers the reader's question fastest. Start at `top` with the central
-flow, dependency map or failure if one spans the document. Give each additional exhibit a distinct
-purpose. Prefer an existing table when it already answers the question.
+Choose the format that answers the reader's question fastest. For a [journey](journeys.md), choose
+the opening visual with the first chapter's `show`. Keep figures anchored to the relevant evidence
+in Read. For a section layout, use `top` for a flow, map or failure spanning the document. Give each
+additional exhibit a distinct purpose. Prefer an existing table when it already answers the question.
 
 | The section has… | Draw | Type |
 |---|---|---|
 | Alternatives or behavior before and after | Toggle between aligned differences | `compare` |
 | Measurements in one unit | Filterable, sortable bars | `chart` |
 | Input-dependent rules | Try the documented cases | `scenario` |
+| A change in timing or policy affects two outcomes | Vary one condition on a shared three-stage timeline | `experiment` |
 | Screens and actions | Click through a local preview | `wireframe` |
 | Independent testable promises with no useful visual structure | Short checklist with evidence | `claims` |
 | Parts that call or contain each other, with new / changed / shared parts | A selectable dependency map on a grid | `graph` |
@@ -69,9 +71,43 @@ Do not:
 - `refs` (inside items): IDs defined in the spec set (`RF1`, `UT-57`, `T6`), `#anchor` in the same doc,
   or `file.md#anchor`. Unresolved refs show in the build report.
 
+## Experiment
+
+Use an experiment when the reader can discover a difference by changing one condition. Keep three
+stage labels and two comparison labels fixed. Give each case its own three states, two results and
+a short reason. The optional event sits after stage 1 or 2. Keep labels short. Supply an explicit
+outcome for each side, including uncertainty. Cite evidence and identify hypothetical cases in
+the caption. Use a regular scenario for a single rule or a sequence for a longer exchange.
+
+```json
+{
+  "prompt": "When does the customer pay?",
+  "stages": ["Batch", "Recheck", "Send decision"],
+  "compare": ["Batch only", "With recheck"],
+  "cases": [
+    {
+      "label": "Before recheck", "event": "Paid", "after": 1,
+      "states": ["Unpaid", "Paid", "Skip"],
+      "results": [{"text": "Sent", "tone": "risk"}, {"text": "Skipped", "tone": "ok"}],
+      "why": "The second read sees the payment. Try moving it later."
+    },
+    {
+      "label": "After recheck", "event": "Paid", "after": 2,
+      "states": ["Unpaid", "Unpaid", "Send possible"],
+      "results": [{"text": "Sent", "tone": "risk"}, {"text": "Still possible", "tone": "warn"}],
+      "why": "Both reads saw an unpaid invoice. Check what protects the final handoff."
+    }
+  ]
+}
+```
+
+Use this shape inside `data`. Selectors only change the example. For a decision round, place
+the experiment on a document heading, then include the affected item IDs in the journey chapter's
+`sources`. The reader can follow the resulting links to answer the original cards.
+
 ## Disclosure and navigation
 
-Explore folds the direct markdown under a heading with a current visual. The next heading starts its
+Without a journey, Explore folds the direct markdown under a heading with a current visual. The next heading starts its
 own scope. At `top`, only the introduction folds. Review the source for material readers must see
 before acting. Set top-level `"fold": false` to keep it visible. A lone checklist, code excerpt or diff
 keeps its accompanying prose by default (`"fold": true` opts in). Read expands these disclosures.
@@ -254,8 +290,19 @@ Supply measured values, without normalizing or inventing missing data.
 { "unit": " ms", "bars": [{"label": "Batch read", "value": 420}, {"label": "Status checks", "value": 1260}] }
 ```
 
-**scenario** lets readers try a discrete input and highlights its result while keeping the alternatives
-visible. Use a short list of explicit cases. No rules are evaluated or extrapolated.
+**scenario** lets readers try a discrete input and highlights the result. For two independent
+inputs, add a `group` label and a group value to each case. Provide every combination exactly once.
+Explore displays the selected outcome, Read displays every row. For incomplete combinations use
+the single picker below with an explicit label per documented case. Never extrapolate missing rules.
+
+```json
+{ "group": "Day", "input": "Status", "cases": [
+  { "group": "Day 7", "label": "Unpaid", "result": "Send reminder", "refs": ["R1"] },
+  { "group": "Day 7", "label": "Paid", "result": "Skip", "refs": ["R2"] },
+  { "group": "Day 14", "label": "Unpaid", "result": "Send overdue notice", "refs": ["R1"] },
+  { "group": "Day 14", "label": "Paid", "result": "Skip", "refs": ["R2"] }
+] }
+```
 
 ```json
 { "input": "Day 7 status", "cases": [

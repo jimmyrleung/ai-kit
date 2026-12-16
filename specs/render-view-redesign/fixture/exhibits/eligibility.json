@@ -9,9 +9,11 @@
     "key-decisions"
   ],
   "data": {
-    "input": "Invoice on day 7",
+    "input": "Invoice status",
+    "group": "Days since invoice",
     "cases": [
       {
+        "group": "Day 7",
         "label": "Unpaid",
         "result": "Send reminder",
         "refs": [
@@ -19,6 +21,7 @@
         ]
       },
       {
+        "group": "Day 7",
         "label": "Paid",
         "result": "Skip",
         "refs": [
@@ -26,12 +29,16 @@
         ]
       },
       {
+        "group": "Day 7",
         "label": "Void",
         "result": "Skip",
         "refs": [
           "R2"
         ]
-      }
+      },
+      { "group": "Day 14", "label": "Unpaid", "result": "Send overdue notice", "refs": ["R1"] },
+      { "group": "Day 14", "label": "Paid", "result": "Skip", "refs": ["R2"] },
+      { "group": "Day 14", "label": "Void", "result": "Skip", "refs": ["R2"] }
     ]
   }
 }

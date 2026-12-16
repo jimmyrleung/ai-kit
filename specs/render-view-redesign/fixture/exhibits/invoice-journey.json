@@ -1,0 +1,66 @@
+{
+  "id": "invoice-journey",
+  "doc": "techspec.md",
+  "type": "journey",
+  "data": {
+    "chapters": [
+      {
+        "question": "Can a paid customer still get a reminder?",
+        "point": "At 09:00 UTC the job puts unpaid invoice #1042 on its list. By the time the job reaches it, the customer may have paid. The current job trusts the list. The proposed fix checks the invoice again just before sending.",
+        "show": "payment-window",
+        "takeaway": "A second check shortens the time in which the job can miss a payment. Reading the status and sending the email are still two separate actions.",
+        "more": [
+          "paid-race",
+          "preview"
+        ],
+        "sources": [
+          "context",
+          "requirements",
+          "key-decisions"
+        ]
+      },
+      {
+        "question": "Where could the payment slip through?",
+        "point": "Follow ReminderJob from its call to InvoiceStore to the handoff to Mailer. If the customer pays between those two calls, the last status the job saw was still “unpaid.”",
+        "show": "save-flow",
+        "challenge": "Pause the job after it sees “unpaid,” record a payment, then resume. Can we show that the mailer receives no send request?",
+        "more": [
+          "parts"
+        ],
+        "sources": [
+          "data-flow",
+          "implementation-map"
+        ]
+      },
+      {
+        "question": "How much does that check cost?",
+        "point": "The job pays for a read even when it decides to skip a reminder. The sample run checks 5,000 invoices to send 4,100 emails.",
+        "show": "run-cost",
+        "takeaway": "The reads account for 36% of the recorded time. The table has no baseline run, so it cannot tell us how much slower the change makes the job. The stated target is under 30 minutes.",
+        "sources": [
+          "data-flow",
+          "constraints"
+        ]
+      },
+      {
+        "question": "What still needs a decision?",
+        "point": "I’d keep the paid-customer requirement open until the timing test has an answer. There’s also a recovery risk. The spec calls for a retry, but recording the send result is deferred. Can a restart tell which invoices already received an email?",
+        "takeaway": "This document still lists the one-hour retry as open and locale support as blocked. The product questions concern credit notes and the timezone shown in the email.",
+        "more": [
+          "open-qs",
+          "retry-text",
+          "eligibility"
+        ],
+        "sources": [
+          "key-decisions",
+          "requirements",
+          "open-questions"
+        ]
+      }
+    ],
+    "next": {
+      "doc": "decisions_walkthrough.md",
+      "label": "Review the choices for payment and recovery"
+    }
+  }
+}

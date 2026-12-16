@@ -1,0 +1,87 @@
+{
+  "id": "queue-policy",
+  "doc": "decisions_walkthrough.md",
+  "type": "experiment",
+  "anchor": "walkthrough--2026-11-14-round-1",
+  "sources": [
+    "P1",
+    "D4",
+    "D5",
+    "techspec.md#requirements"
+  ],
+  "title": "What should stop a queued reminder?",
+  "caption": "Inferred consequences of each choice in isolation. Trying cases leaves your answers unchanged.",
+  "data": {
+    "prompt": "What changes after the batch read?",
+    "stages": [
+      "Morning list",
+      "Queue",
+      "Before sending"
+    ],
+    "compare": [
+      "D4 · Recheck status only",
+      "D5 · Cancel on void only"
+    ],
+    "cases": [
+      {
+        "label": "Customer pays",
+        "after": 1,
+        "event": "Paid",
+        "states": [
+          "Unpaid",
+          "Still queued",
+          "Paid"
+        ],
+        "results": [
+          {
+            "text": "Payment caught",
+            "tone": "ok"
+          },
+          {
+            "text": "Reminder still queued",
+            "tone": "risk"
+          }
+        ],
+        "why": "A cancellation hook for voids never sees this payment. The extra read catches it if the status has already changed."
+      },
+      {
+        "label": "Invoice is voided",
+        "after": 1,
+        "event": "Void",
+        "states": [
+          "Unpaid",
+          "Void event",
+          "Void"
+        ],
+        "results": [
+          {
+            "text": "Skip at send time",
+            "tone": "ok"
+          },
+          {
+            "text": "Remove immediately",
+            "tone": "ok"
+          }
+        ],
+        "why": "Both options can stop the reminder. The difference is how long the cancelled invoice stays in the queue."
+      },
+      {
+        "label": "Nothing changes",
+        "states": [
+          "Unpaid",
+          "Still queued",
+          "Unpaid"
+        ],
+        "results": [
+          {
+            "text": "Send after one more read"
+          },
+          {
+            "text": "Send as usual"
+          }
+        ],
+        "why": "The recheck still costs a read. A cancellation hook does no work for this invoice."
+      }
+    ]
+  }
+}

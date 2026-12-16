@@ -44,13 +44,13 @@ from typing import Any
 EXIT_OK = 0
 EXIT_STALE = 1
 EXIT_USAGE = 2
-MANIFEST_VERSION = 3
+MANIFEST_VERSION = 5
 SKILL_DIR = Path(__file__).resolve().parent.parent
 ASSETS_DIR = SKILL_DIR / "assets"
 VIEW_DIR = ".views"
 EXHIBIT_TYPES = (
     "claims", "flow", "tree", "states", "graph", "sequence", "walk", "timeline", "code", "diff", "decisions", "decision",
-    "compare", "chart", "scenario", "wireframe",
+    "compare", "chart", "scenario", "wireframe", "journey", "experiment",
 )
 CODE_EXHIBITS = ("code", "diff")
 DOC_ORDER = ("user_story.md", "requirements.md", "techspec.md", "tasks.md")
@@ -1114,8 +1114,98 @@ def load_exhibits(spec_dir: Path, docs: list[Doc]) -> list[Exhibit]:
     return exhibits
 
 
+def journey_problem(plan: Exhibit, exhibits: list[Exhibit], docs: dict[str, Doc]) -> str:
+    """Validate the whole route before replacing a document's default Explore layout."""
+    doc = plan.doc
+    assert doc is not None
+    if not plan.data.get("doc"):
+        return "supply the journey's doc file"
+    if plan.item or plan.anchor != "top" or "sources" in plan.data:
+        return "a journey belongs at top and uses chapter sources, not exhibit-level sources"
+    local = [e for e in exhibits if e.doc is doc]
+    if sum(e.kind == "journey" for e in local) != 1:
+        return f"expected one journey for {doc.file}"
+    if any(e is not plan and e.id == plan.id for e in exhibits):
+        return f"duplicate journey ID {plan.id!r}"
+    data = plan.data.get("data", {})
+    if "next" in data:
+        link = data["next"]
+        if (not isinstance(link, dict) or not isinstance(link.get("doc"), str)
+                or link["doc"] not in docs or link["doc"] == doc.file
+                or not isinstance(link.get("label"), str) or not link["label"].strip()):
+            return "next needs another doc in this folder and a link label"
+    chapters = data.get("chapters")
+    if not isinstance(chapters, list) or not chapters:
+        return "chapters must be a nonempty list"
+    used = set()
+    for i, chapter in enumerate(chapters, 1):
+        prefix = f"chapter {i}: "
+        if not isinstance(chapter, dict) or not isinstance(chapter.get("question"), str) or not chapter["question"].strip():
+            return prefix + "supply a question"
+        for key in ("point", "takeaway", "challenge"):
+            if not isinstance(chapter.get(key, ""), str):
+                return prefix + key + " must be text"
+        sources = chapter.get("sources")
+        if not isinstance(sources, list) or not sources:
+            return prefix + "supply source anchors"
+        for anchor in sources:
+            if not isinstance(anchor, str):
+                return prefix + "source anchors must be strings"
+            heading = doc.heading(anchor)
+            if not (heading and heading.level > 1 or doc.round and doc.round.find(anchor)):
+                return prefix + f"unknown source {anchor!r} in {doc.file}"
+        more = chapter.get("more", [])
+        if not isinstance(more, list):
+            return prefix + "more must be a list of exhibit IDs"
+        if "show" not in chapter and not chapter.get("point", "").strip():
+            return prefix + "supply a main exhibit (show) or a point"
+        for ident in ([chapter["show"]] if "show" in chapter else []) + more:
+            matches = [e for e in local if e.id == ident and e.kind != "journey" and not e.item]
+            if len(matches) != 1:
+                return prefix + f"expected one non-item exhibit {ident!r} in {doc.file}"
+            if ident in used:
+                return prefix + f"repeated exhibit {ident!r}"
+            used.add(ident)
+            if matches[0].status in {"invalid", "orphan", "stale"}:
+                return prefix + f"{ident} is {matches[0].status}"
+    return ""
+
+
+def experiment_problem(data: dict[str, Any]) -> str:
+    """Every case supplies the visible states and consequences. Never infer a missing outcome."""
+    def label(value: Any) -> bool:
+        return isinstance(value, str) and bool(value.strip())
+
+    def labels(values: Any, size: int) -> bool:
+        return isinstance(values, list) and len(values) == size and all(map(label, values))
+
+    if not label(data.get("prompt")) or not labels(data.get("stages"), 3) or not labels(data.get("compare"), 2):
+        return "supply a prompt, three stage labels and two comparison labels"
+    cases = data.get("cases")
+    if not isinstance(cases, list) or len(cases) < 2:
+        return "an experiment needs at least two cases"
+    seen = set()
+    for i, case in enumerate(cases, 1):
+        if (not isinstance(case, dict) or not label(case.get("label")) or case["label"] in seen
+                or not label(case.get("why")) or not labels(case.get("states"), 3)):
+            return f"case {i} needs a unique label, three states and a reason (why)"
+        seen.add(case["label"])
+        results = case.get("results")
+        if not isinstance(results, list) or len(results) != 2 or not all(
+            isinstance(r, dict) and label(r.get("text")) and r.get("tone", "") in ("", "ok", "risk", "warn")
+            for r in results
+        ):
+            return f"case {i} needs two results with text and optional ok, risk or warn tone"
+        if "event" in case or "after" in case:
+            if not label(case.get("event")) or type(case.get("after")) is not int or case["after"] not in (1, 2):
+                return f"case {i} needs an event label and after equal to 1 or 2"
+    return ""
+
+
 def visual_problem(kind: str, data: dict[str, Any]) -> str:
     """Check visual contracts before stamping or trying to render an embedded walk."""
+    if kind == "experiment":
+        return experiment_problem(data)
     if kind == "decision" and data.get("walk") is not None:
         walk = data["walk"]
         return visual_problem("walk", walk) if isinstance(walk, dict) else "walk must be an object"
@@ -1135,6 +1225,14 @@ def visual_problem(kind: str, data: dict[str, Any]) -> str:
         for field_name in required:
             if row.get(field_name) is None or not str(row[field_name]).strip():
                 return f"{key} entry {i} needs {field_name}"
+    if kind == "scenario" and ("group" in data or any("group" in row for row in rows)):
+        if not isinstance(data.get("group"), str) or not data["group"].strip():
+            return "supply a group label"
+        if any(not isinstance(row.get("group"), str) or not row["group"].strip() for row in rows):
+            return "each case needs a group"
+        pairs = {(row["group"], str(row["label"])) for row in rows}
+        if len(pairs) != len(rows) or len({g for g, _ in pairs}) * len({v for _, v in pairs}) != len(rows):
+            return "supply exactly one result for each group and case combination"
     if kind == "chart":
         for row in rows:
             value = row["value"]
@@ -1783,6 +1881,8 @@ class Renderer:
         self.index = Index(docs)
         self.lint: dict[str, set[str]] = {"unresolved paths": set(), "unresolved links": set(), "unresolved refs": set()}
         self.counts: dict[str, dict[str, int]] = {}
+        self.guided: dict[str, int] = {}
+        self.drawn: set[str] = set()
         self.figure = 0
         self.doc: Doc = docs[0]
         self.lint_paths = True
@@ -2068,14 +2168,69 @@ class Renderer:
 
     # ---- documents
 
+    def journey(self, plan: Exhibit) -> tuple[str, str]:
+        """The browser moves live figures into these slots, preserving IDs and form state."""
+        chapters = plan.data["data"]["chapters"]
+        figures = {e.id: e for e in self.exhibits if e.doc is self.doc and e.kind != "journey"}
+        sections, links = [], []
+        for i, chapter in enumerate(chapters, 1):
+            target = f"{self.doc.id}__journey__{i}"
+            question = esc(chapter["question"])
+            number = f'<span class="chapter-number">{i:02}</span>'
+            links.append(f'<li class="chapter-link"><a href="#{target}">{number}{question}</a></li>')
+            content = [f'<section class="chapter"><h2 id="{target}" tabindex="-1">{number}{question}</h2>']
+            if chapter.get("point"):
+                content.append(f'<p class="chapter-point">{esc(chapter["point"])}</p>')
+            if "show" in chapter:
+                content.append(f'<div class="primary-visual" data-slot="{esc(chapter["show"])}"></div>')
+            if chapter.get("takeaway"):
+                content.append(f'<p class="chapter-point">{esc(chapter["takeaway"])}</p>')
+            if chapter.get("challenge"):
+                content.append(f'<blockquote class="challenge">{esc(chapter["challenge"])}</blockquote>')
+            for ident in chapter.get("more", []):
+                title = esc(plain(str(figures[ident].data.get("title") or ident)))
+                content.append(f'<details class="chapter-more"><summary>{title}</summary>'
+                               f'<div data-slot="{esc(ident)}"></div></details>')
+            refs, actions = [], []
+            for anchor in chapter["sources"]:
+                heading = self.doc.heading(anchor)
+                if heading:
+                    refs.append(self.refs(["#" + anchor]))
+                else:
+                    target_id = item_element_id(self.doc, anchor)
+                    item = self.doc.round.find(anchor)
+                    if item.status == "open":
+                        verb = "Check premise" if item.kind == "premise" else "Review"
+                        actions.append(f'<a class="chapter-action" href="#{esc(target_id)}">'
+                                       f'<span>{verb}</span> {esc(anchor)} →</a>')
+                    else:
+                        refs.append(f'<span class="refs"><a href="#{esc(target_id)}">{esc(anchor)}</a></span>')
+            if refs:
+                actions.append(f'<span>Read</span>{"".join(refs)}')
+            content.append(f'<div class="chapter-sources">{"".join(actions)}</div></section>')
+            sections.extend(content)
+        finish = '<button type="button" class="btn primary" data-review>Review open items</button>'
+        link = plan.data["data"].get("next")
+        if link:
+            target_doc = self.by_file[link["doc"]]
+            finish = f'<a class="chapter-action" href="#{target_doc.id}">{esc(link["label"])} →</a>'
+        return f'<div class="journey">{"".join(sections)}<div class="journey-end">{finish}</div></div>', "".join(links)
+
     def render_doc(self, doc: Doc) -> tuple[str, str]:
         self.doc = doc
+        self.drawn.clear()
         counts = {"create": 0, "modify": 0, "delete": 0}
         by_anchor: dict[str, list[Exhibit]] = {}
-        unavailable = {e.anchor for e in self.exhibits if e.doc is doc and e.status in ("invalid", "orphan")}
+        unavailable = {e.anchor for e in self.exhibits if e.doc is doc and e.kind != "journey"
+                       and e.status in ("invalid", "orphan")}
+        plan = None
         for exhibit in self.exhibits:
             if exhibit.doc is doc and exhibit.status not in {"invalid", "orphan"} and not exhibit.item:
-                by_anchor.setdefault(exhibit.anchor, []).append(exhibit)
+                if exhibit.kind == "journey":
+                    if exhibit.status != "stale":
+                        plan = exhibit
+                else:
+                    by_anchor.setdefault(exhibit.anchor, []).append(exhibit)
         self.figure = 0
         top = "".join(self.exhibit(exhibit) for exhibit in by_anchor.get("top", []))
         headings = iter(doc.headings)
@@ -2158,11 +2313,23 @@ class Renderer:
         opening = notes_html + intro_html
         if opening and "top" not in unavailable and self.can_fold(by_anchor.get("top", []), top):
             opening = self.source_block(opening)
-        article = (
-            f'<article class="doc" id="{doc.id}" data-doc="{doc.id}" hidden>{self.doc_head(doc, counts)}'
-            f'{opening}{top}{body}</article>'
-        )
-        return article, self.outline(doc, by_anchor)
+        source = opening + top + body
+        links = ""
+        if plan:
+            chapters = plan.data["data"]["chapters"]
+            needed = {chapter["show"] for chapter in chapters if "show" in chapter}
+            needed.update(ident for chapter in chapters for ident in chapter.get("more", []))
+            missing = needed - self.drawn
+            if missing:
+                plan.status = "invalid"
+                plan.problems.append("could not display: " + ", ".join(sorted(missing)))
+            else:
+                self.guided[doc.file] = len(chapters)
+                journey, links = self.journey(plan)
+                source = f'{journey}<div class="source-document">{source}</div>'
+        article = (f'<article class="doc" id="{doc.id}" data-doc="{doc.id}" hidden>'
+                   f'{self.doc_head(doc, counts)}{source}</article>')
+        return article, self.outline(doc, by_anchor, links)
 
     @staticmethod
     def source_block(content: str) -> str:
@@ -2262,7 +2429,8 @@ class Renderer:
                 f"{stats['cited']} of {stats['files']} files cited",
                 f'<span data-reviewed-count>0</span>&nbsp;of {len(doc.tour.steps)} steps reviewed',
             ]
-        exhibits = sum(1 for exhibit in self.exhibits if exhibit.doc is doc and exhibit.status not in {"invalid", "orphan"})
+        exhibits = sum(1 for exhibit in self.exhibits if exhibit.doc is doc and exhibit.kind != "journey"
+                       and exhibit.status not in {"invalid", "orphan"})
         if exhibits:
             chips.append(f"{exhibits} {'illustration' if exhibits == 1 else 'illustrations'}")
         meta_html = f'<span class="mono">{esc(doc.file)}</span>' + "".join(f"<span>{chip}</span>" for chip in chips)
@@ -2280,8 +2448,8 @@ class Renderer:
                     return percents[-1] + "%"
         return ""
 
-    def outline(self, doc: Doc, by_anchor: dict[str, list[Exhibit]]) -> str:
-        items = []
+    def outline(self, doc: Doc, by_anchor: dict[str, list[Exhibit]], links: str) -> str:
+        items = [links]
         for heading in doc.headings:
             if heading.level not in (2, 3):
                 continue
@@ -2352,6 +2520,7 @@ class Renderer:
         kind = exhibit.kind
         try:
             body = getattr(self, f"exhibit_{kind}")(exhibit, data.get("data") or {})
+            self.drawn.add(exhibit.id)
         except (ViewError, KeyError, TypeError, ValueError, AttributeError, IndexError) as exc:
             self.lint.setdefault("illustrations", set()).add(f"{exhibit.id}: {exc}")
             body = f'<p class="ex-error">This illustration could not be drawn: {esc(str(exc))}</p>'
@@ -2512,13 +2681,50 @@ class Renderer:
                 f'<div class="tbl"><table><thead><tr><th>Aspect</th><th>{before}</th><th>{after}</th></tr></thead>'
                 f'<tbody>{rows}</tbody></table></div>')
 
+    def exhibit_experiment(self, exhibit: Exhibit, data: dict[str, Any]) -> str:
+        controls, panels = [], []
+        for i, case in enumerate(data["cases"]):
+            controls.append(f'<button type="button" aria-pressed="{str(i == 0).lower()}">'
+                            f'{esc(case["label"])}</button>')
+            event = (f'<span class="case-event after-{case["after"]}">{esc(case["event"])}</span>'
+                     if "event" in case else "")
+            stages = "".join(f'<div><b>{esc(name)}</b><span>{esc(state)}</span></div>'
+                             for name, state in zip(data["stages"], case["states"]))
+            results = "".join(
+                f'<div class="result {result.get("tone", "")}"><span>{esc(name)}</span>'
+                f'<b>{esc(result["text"])}</b></div>'
+                for name, result in zip(data["compare"], case["results"])
+            )
+            panels.append(f'<div class="case-panel"{" hidden" if i else ""}>'
+                          f'<b class="print-case">{esc(case["label"])}</b>'
+                          f'<div class="case-line">{stages}{event}</div>'
+                          f'<div class="case-results">{results}</div>'
+                          f'<p>{esc(case["why"])}{self.refs(case.get("refs"))}</p></div>')
+        return (f'<fieldset class="case-picker"><legend>{esc(data["prompt"])}</legend>'
+                f'<div>{"".join(controls)}</div></fieldset>'
+                f'<div aria-live="polite" aria-atomic="true">{"".join(panels)}</div>')
+
     def exhibit_scenario(self, exhibit: Exhibit, data: dict[str, Any]) -> str:
         options, cases = [], []
+        groups = list(dict.fromkeys(row["group"] for row in data["cases"])) if data.get("group") else []
+        labels = list(dict.fromkeys(str(row["label"]) for row in data["cases"]))
         for i, case in enumerate(data["cases"]):
             label = esc(str(case["label"]))
             options.append(f'<option value="{i}">{label}</option>')
-            cases.append(f'<li><b>{label}</b><span>→</span><span>{self.inline(str(case["result"]))}'
+            attrs = ""
+            if groups:
+                attrs = f' data-pair="{groups.index(case["group"])}-{labels.index(str(case["label"]))}"'
+                label = f'<span>{esc(case["group"])}</span> · <span>{label}</span>'
+            cases.append(f'<li{attrs}><b>{label}</b><span>→</span><span>{self.inline(str(case["result"]))}'
                          f'{self.refs(case.get("refs"))}</span></li>')
+        if groups:
+            def choices(name: str, values: list[str]) -> str:
+                buttons = "".join(f'<button type="button" class="tool" aria-pressed="{str(i == 0).lower()}">'
+                                  f'{esc(value)}</button>' for i, value in enumerate(values))
+                return f'<fieldset><legend>{esc(name)}</legend>{buttons}</fieldset>'
+            return (f'<div class="scenario matrix">{choices(data["group"], groups)}'
+                    f'{choices(str(data.get("input") or "Try a case"), labels)}</div>'
+                    f'<ul class="cases" aria-live="polite" aria-atomic="true">{"".join(cases)}</ul>')
         return (f'<label class="scenario">{esc(str(data.get("input") or "Try a case"))} '
                 f'<select>{"".join(options)}</select></label><ul class="cases">{"".join(cases)}</ul>')
 
@@ -2539,6 +2745,7 @@ class Renderer:
 
     def exhibit_decisions(self, exhibit: Exhibit, data: dict[str, Any]) -> str:
         fieldsets = []
+        origin = "" if exhibit.anchor == "top" else exhibit.anchor
         for number, item in enumerate(data.get("items") or [], start=1):
             item_id = str(item.get("id") or number)
             name = f"dec-{exhibit.id}-{item_id}"
@@ -2556,7 +2763,7 @@ class Renderer:
             confidence = f'<span class="muted">Recommendation confidence {esc(str(item["confidence"]))}%</span>' if item.get("confidence") else ""
             fieldsets.append(
                 f'<fieldset class="decision" data-decision="{esc(name)}" data-item="{esc(item_id)}" '
-                f'data-question="{esc(plain(str(item.get("question", ""))))}">'
+                f'data-origin="{esc(origin)}" data-question="{esc(plain(str(item.get("question", ""))))}">'
                 f'<legend>{esc(item_id)} · {self.inline(str(item.get("question", "")))}</legend>'
                 f'{"".join(options)}<div class="decision-foot">{confidence}{self.refs(item.get("refs"))}</div></fieldset>'
             )
@@ -2894,7 +3101,7 @@ class Renderer:
                 links.append('<span class="tag">Final</span>')
             if node.get("exhibit"):
                 ref = next((e for e in self.exhibits if e.id == node["exhibit"]
-                            and e.doc and e.status not in ("invalid", "orphan") and e.kind != "decision"), None)
+                            and e.doc and e.status not in ("invalid", "orphan") and e.kind not in ("decision", "journey")), None)
                 if ref:
                     links.append(f'<a href="#{esc(ref.doc.id)}__figure-{esc(ref.id)}">'
                                  f'{esc(str(ref.data.get("title") or ref.id))}</a>')
@@ -3375,7 +3582,15 @@ def load_view(target: str, repo_args: list[str] | None = None, *, persist: bool 
     exhibits = load_exhibits(spec_dir, docs)
     by_file = {doc.file: doc for doc in docs}
     for exhibit in exhibits:
-        evaluate_exhibit(exhibit, repo, by_file, stamp_new=stamp_new)
+        if exhibit.kind != "journey":
+            evaluate_exhibit(exhibit, repo, by_file, stamp_new=stamp_new)
+    for plan in exhibits:
+        if plan.kind == "journey" and plan.status not in {"invalid", "orphan", "stale"}:
+            if problem := journey_problem(plan, exhibits, by_file):
+                plan.status = "invalid"
+                plan.problems.append(problem)
+            else:
+                evaluate_exhibit(plan, repo, by_file, stamp_new=stamp_new)
     return spec_dir, docs, repo, exhibits
 
 
@@ -3388,6 +3603,9 @@ def describe_exhibits(exhibits: list[Exhibit]) -> None:
         location = f"{file} item {exhibit.item}" if exhibit.item else f"{file}#{exhibit.anchor}"
         problems = f"  ({'; '.join(exhibit.problems)})" if exhibit.problems else ""
         print(f"  {exhibit.id:<28} {exhibit.kind:<9} {location:<44} {exhibit.status}{problems}")
+        if exhibit.kind == "journey" and exhibit.status not in {"invalid", "orphan"}:
+            for i, chapter in enumerate(exhibit.data["data"]["chapters"], 1):
+                print(f"    {i:02}  {chapter.get('show', 'text'):<24} {chapter['question']}")
 
 
 def describe_round(doc: Doc) -> None:
@@ -3493,6 +3711,12 @@ def command_build(args: argparse.Namespace) -> int:
         statuses[exhibit.status] = statuses.get(exhibit.status, 0) + 1
     print(f"Wrote {out.as_posix()} ({len(page.encode('utf-8')) // 1024} KB, {len(docs)} docs, {len(renderer.index.defs)} linked IDs)")
     print("Exhibits: " + (", ".join(f"{count} {status}" for status, count in sorted(statuses.items())) or "none"))
+    guided = ", ".join(f"{file} ({count})" for file, count in renderer.guided.items())
+    print(f"Explore: {len(renderer.guided)}/{len(docs)} guided documents" + (f" - chapters by file: {guided}" if guided else ""))
+    for doc in docs:
+        if doc.file not in renderer.guided and (doc is main_doc(docs) or any(
+                e.kind == "journey" and e.doc is doc for e in exhibits)):
+            print(f"  {doc.file}: section layout (no usable journey)")
     renderer.language.report()
     for exhibit in exhibits:
         if exhibit.problems:
@@ -3528,6 +3752,11 @@ def command_check(args: argparse.Namespace) -> int:
     changed = sorted(file for file in current if file in built and built[file] != current[file])
     added = sorted(set(current) - set(built))
     removed = sorted(set(built) - set(current))
+    failed_plans = {entry["id"] for entry in manifest.get("exhibits", []) if entry.get("status") == "invalid"}
+    for exhibit in exhibits:
+        if exhibit.kind == "journey" and exhibit.status == "fresh" and exhibit.id in failed_plans:
+            exhibit.status = "invalid"
+            exhibit.problems.append("journey unavailable at last build")
     stale = [exhibit for exhibit in exhibits if exhibit.status in {"stale", "orphan", "invalid", "unstamped"}]
     built_tours = manifest.get("tours") or {}
     code_changed = [

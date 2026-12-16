@@ -37,7 +37,7 @@
           "label": "Send or skip"
         }
       ],
-      "outcome": "Rechecking costs one extra read per email.",
+      "outcome": "Rechecking costs one extra read per candidate invoice.",
       "lanes": [
         {
           "label": "Invoice #1042",
@@ -90,13 +90,13 @@
       {
         "value": "reread",
         "label": "Read the status again before each send",
-        "note": "One extra read per email.",
+        "note": "One extra read per candidate invoice.",
         "suggested": true
       },
       {
         "value": "keep",
         "label": "Keep as built",
-        "note": "A rare wrong reminder."
+        "note": "A customer who paid during the run could still get a reminder."
       }
     ]
   }

@@ -66,8 +66,10 @@ repositories from the doc itself, so no `--repo` is needed.
 - The coverage panel, from git: every changed file per repository and folder, with its status, +/−, and
   the steps that cite it (text or exhibits), plus a "Not in any step" filter.
 - Per step: previous and next links, Reviewed (kept in the reader's browser), and Comment.
-- Explore offers a clickable roadmap across steps. Review lists remaining steps and comments. Only the
-  Reviewed control changes progress.
+- For large changes, [compose Explore](journeys.md) around behaviors and risks. Link each chapter
+  to its step for comments and the Reviewed control. Keep coverage gaps visible. Without a journey,
+  Explore offers a clickable roadmap across steps. Review lists remaining steps and comments.
+  Only the Reviewed control changes progress.
 - `render_view.py check <tour>` reports code changed since the build (any repository), as well as stale
   exhibits.
 

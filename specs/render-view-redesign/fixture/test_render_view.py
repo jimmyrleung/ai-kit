@@ -192,6 +192,125 @@ class RenderTests(unittest.TestCase):
         self.assertIn(payload, page.text)
         self.assertFalse(page.resources)
 
+    def journey(self, *chapters):
+        plan = self.ex.with_name("review.json")
+        plan.write_text(json.dumps({"type": "journey", "doc": self.doc.name,
+                                    "data": {"chapters": chapters}}), encoding="utf-8")
+        self.assertEqual(0, self.run_command("build"))
+        return (self.root / ".views/view.html").read_text(encoding="utf-8")
+
+    def test_journey_keeps_one_live_figure_and_original_source_order(self):
+        self.build("open-qs")
+        html = self.journey(
+            {"question": "How many?", "point": "One.", "sources": ["limits"]},
+            {"question": "Which job?", "show": "test", "sources": ["job"]})
+        self.assertEqual(1, html.count('data-exhibit="test"'))
+        self.assertEqual(1, html.count('data-slot="test"'))
+        self.assertEqual(1, html.count('data-decision="dec-test-Q1"'))
+        self.assertIn('data-origin="job"', html)
+        self.assertLess(html.index("How many?"), html.index("Which job?"))
+        self.assertLess(html.index("Batch behavior."), html.index("Limit 1."))
+        self.assertIn('href="#techspec__limits"', html)
+        self.assertIn('id="techspec__journey__2"', html)
+        self.assertEqual(0, self.run_command("check"))
+        self.ex.with_name("review.json").unlink()
+        self.assertEqual(1, self.run_command("check"))
+
+    def test_stale_journey_exposes_new_unreferenced_material(self):
+        self.build("run-cost")
+        self.journey({"question": "Cost?", "show": "test", "sources": ["job"]})
+        self.doc.write_text(self.doc.read_text() + "\n## Risk\n\nNew risk.\n", encoding="utf-8")
+        self.assertEqual(0, self.run_command("build"))
+        self.assertEqual(1, self.run_command("check"))
+        html = (self.root / ".views/view.html").read_text(encoding="utf-8")
+        self.assertNotIn('class="journey"', html)
+        self.assertIn("New risk.", Page(html).text)
+
+    def test_invalid_journey_falls_back_without_losing_evidence(self):
+        self.build("run-cost")
+        base = {"question": "What changed?", "show": "test", "sources": ["job"]}
+        for change in [{"sources": []}, {"sources": ["missing"]}, {"sources": [{}]},
+                       {"show": "missing"}, {"more": ["test"]}, {"more": "test"},
+                       {"question": ""}, {"show": "review"}]:
+            with self.subTest(change=change):
+                html = self.journey(base | change)
+                self.assertNotIn('class="journey"', html)
+                self.assertIn("Batch behavior.", Page(html).text)
+                self.assertEqual(1, self.run_command("check"))
+        self.assertNotIn('class="journey"', self.journey(base, base))
+
+    def test_build_reports_guided_and_missing_visual_fallback(self):
+        self.build("run-cost")
+        self.journey({"question": "Cost?", "show": "test", "sources": ["job"]})
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            self.assertEqual(0, rv.main(["build", str(self.root)]))
+        self.assertIn("1/1 guided documents", output.getvalue())
+        # The document title has an anchor but no section body to host an exhibit.
+        data = json.loads(self.ex.read_text(encoding="utf-8"))
+        data["anchor"] = "test"
+        self.ex.write_text(json.dumps(data), encoding="utf-8")
+        with contextlib.redirect_stdout(output):
+            self.assertEqual(0, rv.main(["build", str(self.root)]))
+        self.assertIn("techspec.md: section layout", output.getvalue())
+        self.assertIn("could not display: test", output.getvalue())
+        self.assertEqual(1, self.run_command("check"))
+
+    def test_chapter_translation_and_escaping(self):
+        self.build("run-cost")
+        point = '<script src="bad.js"></script>'
+        html = self.journey({"question": "Why recheck?", "point": point, "more": ["test"], "sources": ["job"]})
+        self.assertFalse(Page(html).resources)
+        self.assertIn('class="chapter-more"', html)
+        self.assertEqual(0, self.run_command("translations"))
+        catalog = json.loads((self.root / rv.CATALOG).read_text(encoding="utf-8"))
+        self.assertIn("Why recheck?", catalog)
+        self.assertIn(point, catalog)
+        self.assertNotIn("Review open items", catalog)
+
+    def test_grouped_scenario_only_accepts_explicit_complete_pairs(self):
+        page = self.build("eligibility")
+        self.assertIn("Send overdue notice", page.text)
+        data = json.loads(self.ex.read_text())["data"]
+        for rows in (data["cases"][:-1], data["cases"] + data["cases"][:1]):
+            self.assertFalse(self.build("eligibility", data=data | {"cases": rows}).folded)
+            self.assertEqual(1, self.run_command("check"))
+
+    def test_experiment_validates_each_case_and_escapes_text(self):
+        data = json.loads((FIXTURE / "exhibits/payment-window.json").read_text(encoding="utf-8"))["data"]
+        case = data["cases"][0]
+        case["why"] = '<script src="unexpected.js"></script>'
+        page = self.build("payment-window", data=data)
+        self.assertIn(case["why"], page.text)
+        self.assertFalse(page.resources)
+        self.assertEqual(3, page.text.count("Second check"))
+        for change in ({"after": 3}, {"after": True}, {"label": data["cases"][1]["label"]},
+                       {"states": ["One"]}, {"results": [{"text": "Skip"}]}, {"why": ""}):
+            with self.subTest(change=change):
+                invalid = data | {"cases": [case | change, *data["cases"][1:]]}
+                self.assertFalse(self.build("payment-window", data=invalid).folded)
+                self.assertEqual(1, self.run_command("check"))
+
+    def test_followup_links_and_challenge_survive_translation(self):
+        spec = self.root / "requirements.md"
+        spec.write_text("# Spec\n\n## Promise\n\nNo duplicates.\n", encoding="utf-8")
+        path = self.ex.with_name("review.json")
+        chapter = {"question": "What if the job restarts?", "point": "One email was sent.",
+                   "takeaway": "It could send twice.", "challenge": "Test the restart.", "sources": ["promise"]}
+        link = {"doc": "techspec.md", "label": "Check the design"}
+        plan = {"type": "journey", "doc": spec.name, "data": {"chapters": [chapter], "next": link}}
+        path.write_text(json.dumps(plan), encoding="utf-8")
+        self.assertEqual(0, self.run_command("build"))
+        html = (self.root / ".views/view.html").read_text(encoding="utf-8")
+        self.assertIn('class="chapter-action" href="#techspec"', html)
+        self.assertEqual(0, self.run_command("translations"))
+        catalog = json.loads((self.root / rv.CATALOG).read_text(encoding="utf-8"))
+        self.assertIn(chapter["challenge"], catalog)
+        self.assertIn(chapter["takeaway"], catalog)
+        self.doc.unlink()
+        self.assertEqual(0, self.run_command("build"))
+        self.assertNotIn('class="journey"', (self.root / ".views/view.html").read_text(encoding="utf-8"))
+
 
 if __name__ == "__main__":
     unittest.main()

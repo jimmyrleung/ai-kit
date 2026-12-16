@@ -9,6 +9,10 @@ draws and builds.
 Build it with the doc path, so the page opens on it: `render_view.py build <folder>/<file>.md`. A spec
 folder build also picks up any doc with a round heading.
 
+For a large round, [compose Explore](journeys.md) around the consequences of the open decisions.
+Link affected premise and item IDs in the chapter sources. Use document-level comparisons or
+scenarios for exploration. Keep each item's own exhibits and answers on its original card.
+
 ## What the script reads
 
 ```markdown

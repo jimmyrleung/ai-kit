@@ -60,7 +60,7 @@ file. The live directory tree is the source of truth. Historical material is pre
 
 | Skill | Invocation | Current role |
 | --- | --- | --- |
-| `render-view` | Normal | Builds an offline HTML view of specs, decision rounds and implementation tours, optionally in English and Brazilian Portuguese. Explore interactive diagrams, numbered replays, scenarios and comparisons, read the source, or review pending decisions and real diffs. Answers, comments and tour progress return through Respond. |
+| `render-view` | Normal | Builds a guided offline HTML review of specs, techspecs, decision rounds and implementation tours, optionally in English and Brazilian Portuguese. Follow a concrete example, test outcomes, inspect source evidence and review open decisions. Answers, comments and tour progress return through Respond. |
 
 ### Orchestration, lifecycle, and skill ecosystem
 
@@ -79,7 +79,7 @@ The live tree also includes the support material consumed by individual skills:
 
 - Output templates for investigations, requirements, workflow docs, QA reports, technical specs, and task sets.
 - Detector rules for `docs-tasks-creator` and Terraform resolution heuristics for `document-terraform`.
-- The standard-library view builder, page assets, and exhibit, decision-round and tour references for `render-view`.
+- The standard-library view builder, page assets, and journey, exhibit, decision-round and tour references for `render-view`.
 - Skill-local evidence, authorization, feedback, and provider-capability references where required; each copy is maintained with its consuming skill.
 
 ## External local skills

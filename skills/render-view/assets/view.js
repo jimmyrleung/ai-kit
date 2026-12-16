@@ -87,6 +87,7 @@
   }
 
   function reveal(element) {
+    explorer.showTarget(element);
     var section = element.closest(".sec");
     while (section) {
       setCollapsed(section, false);
@@ -127,7 +128,7 @@
         if (entry.isIntersecting) markOutline(entry.target.id);
       });
     }, { rootMargin: "-72px 0px -70% 0px" });
-    all(".sec-head > h2, .sec-head > h3", article).forEach(function (heading) { observer.observe(heading); });
+    all(".sec-head > h2, .sec-head > h3, .chapter > h2", article).forEach(function (heading) { observer.observe(heading); });
   }
 
   window.addEventListener("hashchange", function () { go(window.location.hash); });
@@ -514,8 +515,8 @@
       lines.push("", t("## Decisions"));
       decisions.forEach(function (fieldset, index) {
         var article = fieldset.closest("article.doc");
-        var section = fieldset.closest(".sec");
-        var where = (docMeta(article.id) || {}).file + (section ? "#" + section.dataset.anchor : "");
+        var anchor = fieldset.dataset.origin;
+        var where = (docMeta(article.id) || {}).file + (anchor ? "#" + anchor : "");
         var checked = fieldset.querySelector("input:checked");
         var suggested = fieldset.querySelector("input[data-suggested]");
         lines.push((index + 1) + ". [" + where + " · " + fieldset.dataset.item + "] " + fieldset.dataset.question);
@@ -627,7 +628,8 @@
 
   function panelForced() {
     var article = current && document.getElementById(current);
-    return Boolean(article && article.querySelector(".round") && wide.matches);
+    var exploring = article && article.classList.contains("guided") && document.body.dataset.mode === "explore";
+    return Boolean(article && !exploring && article.querySelector(".round") && wide.matches);
   }
 
   function setPanel() {
@@ -875,7 +877,7 @@
     } catch (error) { }
   });
 
-  var explorer = setupExplorer({ all, defs, state, reveal, flash, go, isOpenUnanswered, language });
+  var explorer = setupExplorer({ all, defs, state, reveal, flash, go, isOpenUnanswered, language, setPanel });
   language.listen(function () {
     hidePopover();
     explorer.clearRelated();
