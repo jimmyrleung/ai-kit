@@ -60,7 +60,7 @@ file. The live directory tree is the source of truth. Historical material is pre
 
 | Skill | Invocation | Current role |
 | --- | --- | --- |
-| `render-view` | Normal | Builds a generated, git-ignored HTML view from markdown: a spec folder (linked IDs, highlighted code, git-style diffs, repo code excerpts, model-drawn diagrams cached per section), a walkthrough decision round (premise and decision cards with failure walks and bulk accept), or an implementation tour (step diffs from the merge base to the working tree, plus coverage of every changed file). Answers and comments leave the page as a Respond block for the owning skill to apply. |
+| `render-view` | Normal | Builds an offline HTML view of specs, decision rounds and implementation tours. Explore interactive diagrams, numbered replays, scenarios and comparisons, read the source, or review pending decisions and real diffs. Answers, comments and tour progress return through Respond. |
 
 ### Orchestration, lifecycle, and skill ecosystem
 

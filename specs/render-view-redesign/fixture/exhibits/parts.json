@@ -29,7 +29,13 @@
         "id": "job",
         "label": "ReminderJob",
         "sub": "daily batch",
-        "mark": "new"
+        "mark": "new",
+        "refs": [
+          "R2",
+          "D1",
+          "#reminderjob--create"
+        ],
+        "exhibit": "retry-text"
       },
       {
         "id": "sched",
@@ -41,7 +47,10 @@
         "id": "store",
         "label": "InvoiceStore",
         "sub": "dueForReminder()",
-        "mark": "changed"
+        "mark": "changed",
+        "refs": [
+          "#invoicestore--modify"
+        ]
       },
       {
         "id": "mailer",

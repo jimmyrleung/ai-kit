@@ -57,13 +57,17 @@ repositories from the doc itself, so no `--repo` is needed.
 - `diff` with only `path`: the change-set range for that file (an untracked file shows as all new).
   Narrow it with `lines` (new-side line numbers) to the load-bearing hunk; keep each under ~80 lines.
 - `code` with `pins` for the lines the step's "Notice" points at.
-- `sequence` or `graph` when a step changes a flow or a dependency.
+- Use a numbered `sequence` when order matters or a `graph` for changed dependencies. A graph node's
+  `exhibit` can open the corresponding diff by ID. Give each step its own concise explanation and
+  use `refs` for the exact requirements or decisions. Keep the actual code evidence available.
 
 ## What the page adds
 
 - The coverage panel, from git: every changed file per repository and folder, with its status, +/−, and
   the steps that cite it (text or exhibits), plus a "Not in any step" filter.
 - Per step: previous and next links, Reviewed (kept in the reader's browser), and Comment.
+- Explore offers a clickable roadmap across steps. Review lists remaining steps and comments. Only the
+  Reviewed control changes progress.
 - `render_view.py check <tour>` reports code changed since the build (any repository), as well as stale
   exhibits.
 

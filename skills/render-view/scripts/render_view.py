@@ -42,12 +42,13 @@ from typing import Any
 EXIT_OK = 0
 EXIT_STALE = 1
 EXIT_USAGE = 2
-MANIFEST_VERSION = 1
+MANIFEST_VERSION = 2
 SKILL_DIR = Path(__file__).resolve().parent.parent
 ASSETS_DIR = SKILL_DIR / "assets"
 VIEW_DIR = ".views"
 EXHIBIT_TYPES = (
     "claims", "flow", "tree", "states", "graph", "sequence", "walk", "timeline", "code", "diff", "decisions", "decision",
+    "compare", "chart", "scenario", "wireframe",
 )
 CODE_EXHIBITS = ("code", "diff")
 DOC_ORDER = ("user_story.md", "requirements.md", "techspec.md", "tasks.md")
@@ -958,6 +959,12 @@ def load_exhibits(spec_dir: Path, docs: list[Doc]) -> list[Exhibit]:
         elif exhibit.kind == "decision" and not exhibit.item:
             exhibit.status = "invalid"
             exhibit.problems.append("a decision exhibit needs item (the round item it answers, such as D4)")
+        elif not isinstance(data.get("data", {}), dict):
+            exhibit.status = "invalid"
+            exhibit.problems.append("data must be an object")
+        elif problem := visual_problem(exhibit.kind, data.get("data", {})):
+            exhibit.status = "invalid"
+            exhibit.problems.append(problem)
         elif exhibit.kind == "decision" and decision_problem(data.get("data") or {}):
             exhibit.status = "invalid"
             exhibit.problems.append(decision_problem(data.get("data") or {}))
@@ -975,6 +982,92 @@ def load_exhibits(spec_dir: Path, docs: list[Doc]) -> list[Exhibit]:
             exhibit.problems.append(f"anchor {exhibit.anchor!r} is not a heading in {exhibit.doc.file}")
         exhibits.append(exhibit)
     return exhibits
+
+
+def visual_problem(kind: str, data: dict[str, Any]) -> str:
+    """Check visual contracts before stamping or trying to render an embedded walk."""
+    if kind == "decision" and data.get("walk") is not None:
+        walk = data["walk"]
+        return visual_problem("walk", walk) if isinstance(walk, dict) else "walk must be an object"
+    fields = {
+        "chart": ("bars", ("label", "value")), "compare": ("rows", ("label", "before", "after")),
+        "scenario": ("cases", ("label", "result")), "wireframe": ("screens", ("id", "title")),
+        "walk": ("steps", ("text",)), "sequence": ("steps", ()), "flow": ("steps", ("label",)),
+        "timeline": ("points", ("label",)), "graph": ("nodes", ("id",)), "states": ("states", ("id",)),
+    }
+    if kind not in fields:
+        return ""
+    key, required = fields[kind]
+    rows = data.get(key)
+    if not isinstance(rows, list) or not rows or not all(isinstance(row, dict) for row in rows):
+        return f"{key} must be a nonempty list of objects"
+    for i, row in enumerate(rows, 1):
+        for field_name in required:
+            if row.get(field_name) is None or not str(row[field_name]).strip():
+                return f"{key} entry {i} needs {field_name}"
+    if kind == "chart":
+        for row in rows:
+            value = row["value"]
+            if type(value) not in (int, float) or not 0 <= value <= sys.float_info.max:
+                return "bar values must be finite nonnegative numbers"
+    if kind == "walk":
+        if not isinstance(data.get("lanes", []), list):
+            return "lanes must be a list"
+        for lane in data.get("lanes", []):
+            if not isinstance(lane, dict) or not lane.get("label") or not isinstance(lane.get("events"), list):
+                return "each lane needs a label and an events list"
+            if len(lane["events"]) != len(rows):
+                return "supply one short label or null per step in each lane"
+            for event in lane["events"]:
+                if event is None or isinstance(event, str):
+                    continue
+                if (not isinstance(event, dict) or not event.get("label")
+                        or not isinstance(event.get("icon", "dot"), str)
+                        or event.get("icon", "dot") not in EVENT_ICONS):
+                    return "use a label and a supported icon for each lane event"
+        if any("seconds" in step for step in rows):
+            times = [step.get("seconds") for step in rows]
+            if (not all(type(t) in (int, float) and 0 <= t <= sys.float_info.max for t in times)
+                    or times[0] != 0 or any(a >= b for a, b in zip(times, times[1:]))):
+                return "seconds must start at zero and increase at every step"
+            if any((b - a) / times[-1] < 0.015 for a, b in zip(times, times[1:])):
+                return "events too close to label at scale, omit seconds for equal spacing"
+    if kind == "sequence" and all("divider" in row for row in rows):
+        return "a sequence needs a message or note"
+    if kind in {"graph", "states", "sequence", "wireframe"}:
+        nodes = data.get("participants") if kind == "sequence" else rows
+        if not isinstance(nodes, list) or not nodes or not all(isinstance(n, dict) and n.get("id") for n in nodes):
+            return "each participant or node needs an id"
+        ids = {str(n["id"]) for n in nodes}
+        if len(ids) != len(nodes) or str(data.get("initial", nodes[0]["id"])) not in ids:
+            return "use unique ids and an existing initial id"
+        if kind == "wireframe":
+            for screen in rows:
+                actions = screen.get("actions", [])
+                if not isinstance(actions, list) or not all(isinstance(a, dict) and a.get("label")
+                        and str(a.get("to")) in ids for a in actions):
+                    return "screen actions need a label and an existing target screen"
+        else:
+            links = data.get({"graph": "edges", "states": "transitions", "sequence": "steps"}[kind], [])
+            if not isinstance(links, list) or not all(isinstance(link, dict) for link in links):
+                return "connections must be a list of objects"
+            for link in links:
+                if kind == "sequence" and ("note" in link or "divider" in link):
+                    continue
+                if str(link.get("from")) not in ids or str(link.get("to")) not in ids:
+                    return "connection references an unknown endpoint"
+    return ""
+
+
+EVENT_ICONS = {
+    "dot": "M8 12h8",
+    "document": "M5 2h10l4 4v16H5zM9 11h6m-6 4h4M14 2v5h5",
+    "check": "M4 12l5 5L20 6",
+    "read": "M16 10a6 6 0 1 1-12 0 6 6 0 1 1 12 0M15 15l6 6",
+    "mail": "M2 5h20v14H2zM3 6l9 7 9-7",
+    "stop": "M5 5l14 14M5 19L19 5",
+    "clock": "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 6v6l4 2",
+}
 
 
 def decision_problem(data: dict[str, Any]) -> str:
@@ -1414,7 +1507,7 @@ def svg_open(kind: str, uid: str, width: float, height: float, label: str) -> st
     )
     return (
         f'<div class="dg-wrap"><svg class="dg dg-{kind}" width="{width:.0f}" height="{height:.0f}" '
-        f'viewBox="0 0 {width:.0f} {height:.0f}" role="img" aria-label="{esc(label)}"><defs>{heads}</defs>'
+        f'viewBox="0 0 {width:.0f} {height:.0f}" role="group" aria-label="{esc(label)}"><defs>{heads}</defs>'
     )
 
 
@@ -1849,6 +1942,7 @@ class Renderer:
         self.doc = doc
         counts = {"create": 0, "modify": 0, "delete": 0}
         by_anchor: dict[str, list[Exhibit]] = {}
+        unavailable = {e.anchor for e in self.exhibits if e.doc is doc and e.status in ("invalid", "orphan")}
         for exhibit in self.exhibits:
             if exhibit.doc is doc and exhibit.status not in {"invalid", "orphan"} and not exhibit.item:
                 by_anchor.setdefault(exhibit.anchor, []).append(exhibit)
@@ -1869,8 +1963,18 @@ class Renderer:
         }
         coverage_slot = "\x00coverage\x00"
         self.step = None
+        fold = False
+        source: list[str] = []
+
+        def flush_source() -> None:
+            if source:
+                out.append(self.source_block("".join(source)))
+                source.clear()
+
         for block in doc.blocks:
             if block["t"] == "heading":
+                flush_source()
+                fold = False
                 heading = next(headings, None) or Heading(block["level"], block["text"], slugify(block["text"]), 0)
                 if block["level"] == 1 and not seen_section:
                     continue
@@ -1883,7 +1987,10 @@ class Renderer:
                 collapsed = bool(current) and block is current.dispositions_heading
                 step = step_nav.get(heading.anchor) if block["level"] == 2 else None
                 out.append(self.heading(block, heading, stack, counts, collapsed=collapsed, step=step))
-                out.extend(self.exhibit(exhibit) for exhibit in by_anchor.get(heading.anchor, []))
+                figures = by_anchor.get(heading.anchor, [])
+                rendered_figures = "".join(self.exhibit(exhibit) for exhibit in figures)
+                out.append(rendered_figures)
+                fold = not current and heading.anchor not in unavailable and self.can_fold(figures, rendered_figures)
                 continue
             if current and block is current.premise_list:
                 if current.table is None:
@@ -1893,6 +2000,7 @@ class Renderer:
                 out.append(self.round_panel(doc, current))
                 continue
             if tour and block is tour.table:
+                flush_source()
                 out.append(self.block(block) + coverage_slot)
                 continue
             if not seen_section and block["t"] == "quote":
@@ -1901,8 +2009,11 @@ class Renderer:
             rendered = self.block(block)
             if not seen_section:
                 intro.append(rendered)
+            elif fold:
+                source.append(rendered)
             else:
                 out.append(rendered)
+        flush_source()
         while stack:
             stack.pop()
             out.append("</div></section>")
@@ -1914,11 +2025,24 @@ class Renderer:
             body = body.replace(coverage_slot, self.coverage(doc, tour))
         notes_html = f'<aside class="note">{"".join(notes)}</aside>' if notes else ""
         intro_html = f'<div class="doc-intro">{"".join(intro)}</div>' if intro else ""
+        opening = notes_html + intro_html
+        if opening and "top" not in unavailable and self.can_fold(by_anchor.get("top", []), top):
+            opening = self.source_block(opening)
         article = (
             f'<article class="doc" id="{doc.id}" data-doc="{doc.id}" hidden>{self.doc_head(doc, counts)}'
-            f'{notes_html}{intro_html}{top}{body}</article>'
+            f'{opening}{top}{body}</article>'
         )
         return article, self.outline(doc, by_anchor)
+
+    @staticmethod
+    def source_block(content: str) -> str:
+        return f'<details class="source-block wide"><summary>View source text</summary>{content}</details>'
+
+    @staticmethod
+    def can_fold(figures: list[Exhibit], html_body: str) -> bool:
+        return (any(fig.kind not in ("claims", "code", "diff") or fig.data.get("fold") is True for fig in figures)
+                and all(fig.status != "stale" and fig.data.get("fold") is not False for fig in figures)
+                and 'class="ex-error"' not in html_body)
 
     def heading(self, block: dict[str, Any], heading: Heading, stack: list[int], counts: dict[str, int],
                 *, collapsed: bool = False, step: tuple[str, str | None, str | None] | None = None) -> str:
@@ -2071,29 +2195,34 @@ class Renderer:
             chips.append(f"<span>{esc(ref)}</span>")
         return f'<span class="refs">{"".join(chips)}</span>'
 
-    def source_label(self, exhibit: Exhibit) -> str:
-        labels = []
+    def source_links(self, exhibit: Exhibit) -> str:
+        links = []
         for source in exhibit_sources(exhibit):
-            if source == "*":
-                labels.append("whole doc")
+            file, separator, anchor = source.partition("#")
+            if not separator and not source.lower().endswith(".md"):
+                file, anchor = "", "" if source == "*" else source
+            doc = self.by_file.get(Path(file).name) if file else self.doc
+            if not doc:
+                links.append(esc(source))
                 continue
-            file, hash_sign, anchor = source.partition("#")
-            if hash_sign or source.lower().endswith(".md"):
-                target = self.by_file.get(Path(file).name) if file else exhibit.doc
-                heading = target.heading(anchor) if target and anchor else None
-                name = Path(file).name if file else (exhibit.doc.file if exhibit.doc else "")
-                labels.append(name + (f" § {plain(heading.text)}" if heading else f"#{anchor}" if anchor else ""))
-                continue
-            heading = exhibit.doc.heading(source) if exhibit.doc else None
-            labels.append("§ " + plain(heading.text) if heading else source)
-        return ", ".join(labels)
+            heading = doc.heading(anchor) if anchor else None
+            target = doc.id
+            label = doc.file
+            if heading and heading.level > 1:
+                target = f"{doc.id}__{heading.anchor}"
+                label = (doc.file + " " if file else "") + "§ " + plain(heading.text)
+            elif anchor and doc.round and doc.round.find(anchor):
+                target = item_element_id(doc, anchor)
+                label = anchor
+            links.append(f'<a href="#{esc(target)}">{esc(label)}</a>')
+        return ", ".join(links)
 
     def exhibit(self, exhibit: Exhibit) -> str:
         data = exhibit.data
         kind = exhibit.kind
         try:
             body = getattr(self, f"exhibit_{kind}")(exhibit, data.get("data") or {})
-        except (ViewError, KeyError, TypeError, ValueError) as exc:
+        except (ViewError, KeyError, TypeError, ValueError, AttributeError, IndexError) as exc:
             self.lint.setdefault("illustrations", set()).add(f"{exhibit.id}: {exc}")
             body = f'<p class="ex-error">This illustration could not be drawn: {esc(str(exc))}</p>'
         if exhibit.code and exhibit.code.get("path"):
@@ -2106,10 +2235,15 @@ class Renderer:
         title = f'<div class="ex-title">{self.inline(str(data["title"]))}</div>' if data.get("title") else ""
         self.figure += 1
         caption = f" {self.inline(str(data['caption']))}" if data.get("caption") else ""
-        meta = f'<span class="ex-meta">model-drawn · from {esc(self.source_label(exhibit))}{" · " + esc(stamp_text) if stamp_text else ""}</span>'
+        meta = (f'<details class="ex-origin"><summary>Sources</summary>'
+                f'Model-drawn · {self.source_links(exhibit)}{" · " + esc(stamp_text) if stamp_text else ""}</details>')
+        expand = ('<button class="tool" type="button" data-expand>Expand</button>'
+                  if kind not in {"claims", "decisions"} else "")
         return (
-            f'<figure class="exhibit ex-{kind}{" is-stale" if exhibit.status == "stale" else ""}" data-exhibit="{esc(exhibit.id)}">'
-            f'{title}{body}<figcaption class="ex-caption">{status}<b>Figure {self.figure}.</b>{caption}{meta}</figcaption></figure>'
+            f'<figure class="exhibit ex-{kind}{" is-stale" if exhibit.status == "stale" else ""}" '
+            f'id="{esc(self.doc.id)}__figure-{esc(exhibit.id)}" data-exhibit="{esc(exhibit.id)}">'
+            f'<div class="ex-heading">{title}{expand}</div>{body}'
+            f'<figcaption class="ex-caption">{status}<b>Figure {self.figure}.</b>{caption}{meta}</figcaption></figure>'
         )
 
     def exhibit_claims(self, exhibit: Exhibit, data: dict[str, Any]) -> str:
@@ -2121,20 +2255,77 @@ class Renderer:
             )
         return f'<ol class="claims">{"".join(items)}</ol>'
 
+    @staticmethod
+    def lane_event(value: str | dict, index: int, position: float) -> str:
+        event = value if isinstance(value, dict) else {"label": value}
+        tone = event.get("tone")
+        css = tone if tone in ("ok", "risk") else ""
+        path = EVENT_ICONS[event.get("icon", "dot")]
+        return (f'<span class="event {css}" data-event="{index}" style="left:{position:.5f}%">'
+                f'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="{path}"/></svg>'
+                f'<b>{esc(str(event["label"]))}</b></span>')
+
+    def player(self, items: list[dict[str, Any]], *, diagram: str = "", lanes: list | None = None,
+               timed: bool = False) -> str:
+        """Share one step index between the visual, the controls and the permanent transcript."""
+        if not items:
+            raise ViewError("no playable steps")
+        markers, rows = [], []
+        count = len(items)
+        end = items[-1]["seconds"] if timed else 0
+        positions = [100 * (item["seconds"] / end if end else i / max(1, count - 1))
+                     for i, item in enumerate(items)]
+        for i, item in enumerate(items):
+            number = f'<span class="step-number">{i + 1}</span>'
+            label = self.inline(str(item.get("label") or item.get("when") or item.get("at") or ""))
+            if item.get("when") and item.get("label"):
+                label += f'<small>{esc(str(item["when"]))}</small>'
+            wrong = '<strong class="bad">Wrong outcome. </strong>' if item.get("wrong") else ""
+            detail = self.inline(str(item.get("detail") or item.get("text") or ""))
+            if item.get("exit"):
+                detail += f' <span class="branch">↳ {self.inline(str(item["exit"]))}</span>'
+            if item.get("tone") in ("ok", "warn"):
+                label = f'<span class="tone-{item["tone"]}">{label}</span>'
+            kind = item.get("kind")
+            if kind in ("new", "end", "key"):
+                label = f'<span class="tag">{esc(kind)}</span> {label}'
+            markers.append(
+                f'<button type="button" data-jump="{i}" style="left:{positions[i]:.5f}%" '
+                f'aria-label="Go to step {i + 1}">{number}</button>'
+            )
+            # Keep links outside the button. Clicking the rest of the row also seeks.
+            rows.append(
+                f'<li data-at="{positions[i]:.5f}"><button type="button" data-jump="{i}" '
+                f'aria-label="Go to step {i + 1}">{number}</button><b>{label}</b>'
+                f'<span>{wrong}{detail}{self.refs(item.get("refs"))}</span></li>'
+            )
+        if not diagram:
+            tracks = []
+            for lane in lanes or []:
+                marks = "".join(
+                    self.lane_event(value, j, positions[j])
+                    for j, value in enumerate(lane["events"]) if value
+                )
+                tracks.append(f'<b>{esc(str(lane["label"]))}</b><div class="track">{marks}</div>')
+            gap = min((b - a for a, b in zip(positions, positions[1:])), default=100)
+            if gap < 0.001:
+                raise ViewError("events too close for a legible timeline")
+            width = min(8000, int((120 if lanes else 44) * 100 / gap))
+            diagram = (f'<div class="track-wrap"><div class="tracks{" has-lanes" if lanes else ""}" '
+                       f'style="--run:{width}px"><div class="markers">{"".join(markers)}</div>'
+                       f'{"".join(tracks)}</div></div>')
+        duration = min(30, max(1, end)) if timed else 1.6 * (count - 1)
+        return (
+            f'<div class="player" data-duration="{duration}">'
+            '<div class="transport"><button type="button" class="btn" data-play>Replay</button>'
+            '<button type="button" class="tool" data-prev aria-label="Previous step">‹</button>'
+            '<button type="button" class="tool" data-next aria-label="Next step">›</button>'
+            '<input type="range" min="0" max="100" step="any" value="100" aria-label="Playback position"></div>'
+            f'{diagram}<ol class="step-list" aria-label="Steps">{"".join(rows)}</ol></div>'
+        )
+
     def exhibit_flow(self, exhibit: Exhibit, data: dict[str, Any]) -> str:
-        steps = []
-        for step in data.get("steps") or []:
-            kind = str(step.get("kind") or "step")
-            detail = f'<span class="detail">{self.inline(str(step["detail"]))}</span>' if step.get("detail") else ""
-            exit_html = (
-                f'<div class="exit"><span aria-hidden="true">↳</span>{self.inline(str(step["exit"]))}</div>'
-                if step.get("exit") else ""
-            )
-            steps.append(
-                f'<li class="step k-{esc(kind)}"><div class="box"><b>{self.inline(str(step.get("label", "")))}</b>'
-                f'{detail}{self.refs(step.get("refs"))}</div>{exit_html}</li>'
-            )
-        return f'<ol class="flow">{"".join(steps)}</ol>'
+        return self.player(data["steps"])
 
     def exhibit_tree(self, exhibit: Exhibit, data: dict[str, Any]) -> str:
         def nodes(items: Any) -> str:
@@ -2154,30 +2345,64 @@ class Renderer:
         return f'<div class="tree">{nodes(data.get("nodes"))}</div>'
 
     def exhibit_walk(self, exhibit: Exhibit, data: dict[str, Any]) -> str:
-        steps = []
-        for number, step in enumerate(data.get("steps") or [], start=1):
-            wrong = bool(step.get("wrong"))
-            when = esc(str(step.get("when") or number))
-            lead = "<b>Wrong outcome.</b> " if wrong else ""
-            steps.append(
-                f'<li class="{"wrong" if wrong else ""}"><span class="when">{when}</span>'
-                f'<span>{lead}{self.inline(str(step.get("text", "")))}</span></li>'
-            )
         outcome = f'<p class="walk-outcome">{self.inline(str(data["outcome"]))}</p>' if data.get("outcome") else ""
-        return f'<ol class="walk" aria-label="Failure walk">{"".join(steps)}</ol>{outcome}'
+        return self.player(data["steps"], lanes=data.get("lanes"), timed="seconds" in data["steps"][0]) + outcome
 
     def exhibit_timeline(self, exhibit: Exhibit, data: dict[str, Any]) -> str:
-        points = []
-        for point in data.get("points") or []:
-            tone = re.sub(r"[^\w-]", "", str(point.get("tone") or ""))
-            css = f' class="tone-{tone}"' if tone else ""
-            detail = f'<span class="detail">{self.inline(str(point["detail"]))}</span>' if point.get("detail") else ""
-            points.append(
-                f'<li{css}><span class="t-dot" aria-hidden="true"></span>'
-                f'<span class="when">{esc(str(point.get("at", "")))}</span><b>{self.inline(str(point.get("label", "")))}</b>'
-                f'{detail}{self.refs(point.get("refs"))}</li>'
+        return self.player([dict(point, label=point.get("at", ""),
+                                 detail=point["label"] + (" · " + point["detail"] if point.get("detail") else ""))
+                            for point in data["points"]])
+
+    def exhibit_chart(self, exhibit: Exhibit, data: dict[str, Any]) -> str:
+        bars = data["bars"]
+        peak = max(bar["value"] for bar in bars) or 1
+        rows = []
+        for bar in bars:
+            value = bar["value"]
+            rows.append(
+                f'<li data-value="{value}"><span>{self.inline(str(bar["label"]))}{self.refs(bar.get("refs"))}</span>'
+                f'<i style="--value:{100 * (value / peak):.5f}%"></i>'
+                f'<b>{value}{esc(str(data.get("unit", "")))}</b></li>'
             )
-        return f'<ol class="timeline">{"".join(points)}</ol>'
+        return ('<div class="bar-tools"><input type="search" placeholder="Filter bars" aria-label="Filter bars">'
+                '<button type="button" class="tool" data-sort aria-pressed="false">Largest first</button></div>'
+                f'<ul class="bars">{"".join(rows)}</ul><p hidden class="no-bars">No matching labels</p>')
+
+    def exhibit_compare(self, exhibit: Exhibit, data: dict[str, Any]) -> str:
+        before = esc(str(data.get("before") or "Before"))
+        after = esc(str(data.get("after") or "After"))
+        rows = "".join(
+            f'<tr><th scope="row">{self.inline(str(row["label"]))}{self.refs(row.get("refs"))}</th>'
+            f'<td>{self.inline(str(row["before"]))}</td><td>{self.inline(str(row["after"]))}</td></tr>'
+            for row in data["rows"]
+        )
+        return (f'<div class="seg compare-controls"><button data-side="both" aria-pressed="true">Both</button>'
+                f'<button data-side="before" aria-pressed="false">{before}</button>'
+                f'<button data-side="after" aria-pressed="false">{after}</button></div>'
+                f'<div class="tbl"><table><thead><tr><th>Aspect</th><th>{before}</th><th>{after}</th></tr></thead>'
+                f'<tbody>{rows}</tbody></table></div>')
+
+    def exhibit_scenario(self, exhibit: Exhibit, data: dict[str, Any]) -> str:
+        options, cases = [], []
+        for i, case in enumerate(data["cases"]):
+            label = esc(str(case["label"]))
+            options.append(f'<option value="{i}">{label}</option>')
+            cases.append(f'<li><b>{label}</b><span>→</span><span>{self.inline(str(case["result"]))}'
+                         f'{self.refs(case.get("refs"))}</span></li>')
+        return (f'<label class="scenario">{esc(str(data.get("input") or "Try a case"))} '
+                f'<select>{"".join(options)}</select></label><ul class="cases">{"".join(cases)}</ul>')
+
+    def exhibit_wireframe(self, exhibit: Exhibit, data: dict[str, Any]) -> str:
+        screens = []
+        start = str(data.get("initial") or data["screens"][0]["id"])
+        for screen in data["screens"]:
+            actions = "".join(f'<button class="btn" type="button" data-screen-to="{esc(str(a["to"]))}">'
+                              f'{esc(str(a["label"]))}</button>' for a in screen.get("actions", []))
+            screens.append(f'<div class="screen" data-screen="{esc(str(screen["id"]))}">'
+                           f'<b>{esc(str(screen["title"]))}</b><p>{self.inline(str(screen.get("body", "")))}</p>'
+                           f'{actions}{self.refs(screen.get("refs"))}</div>')
+        return (f'<div class="mock" data-start="{esc(start)}"><button type="button" class="tool" '
+                f'data-screen-to="{esc(start)}">Reset preview</button>{"".join(screens)}</div>')
 
     def exhibit_decision(self, exhibit: Exhibit, data: dict[str, Any]) -> str:
         raise ViewError("a decision exhibit answers an item of the round's table, not a premise")
@@ -2357,6 +2582,8 @@ class Renderer:
                 '<span class="tag warn" data-premise-flag hidden>Rests on a premise marked for correction</span></dd>'
             )
         fields_html = f'<dl class="c-fields">{"".join(rows)}</dl>' if rows else ""
+        if fields_html and data.get("headline") and decision and decision.status != "stale" and not uses:
+            fields_html = self.source_block(fields_html)
         walk_html = self.exhibit_walk(decision, data["walk"]) if decision and isinstance(data.get("walk"), dict) else ""
         drawn = "".join(self.exhibit(exhibit) for exhibit in others)
         recorded = ""
@@ -2518,6 +2745,38 @@ class Renderer:
         listed = "".join(f"<li>{item}</li>" for item in items)
         return f'<details class="dg-text"><summary>As text</summary><ul>{listed}</ul></details>'
 
+    def inspector(self, nodes: list[dict], edges: list[dict], initial: str = "") -> str:
+        labels = {str(node["id"]): str(node.get("label") or node["id"]) for node in nodes}
+        panels = []
+        for node in nodes:
+            ident = str(node["id"])
+            links = []
+            for edge in edges:
+                a, b = str(edge["from"]), str(edge["to"])
+                if ident != a and (initial or ident != b):
+                    continue
+                other = b if ident == a else a
+                event = str(edge.get("label") or edge.get("event") or "")
+                direction = "→" if a == ident else "←"
+                links.append(f'<button class="tool" type="button" data-follow="{esc(other)}">'
+                             f'{esc(event)} {direction} {esc(labels[other])}</button>')
+            if initial and node.get("final"):
+                links.append('<span class="tag">Final</span>')
+            if node.get("exhibit"):
+                ref = next((e for e in self.exhibits if e.id == node["exhibit"]
+                            and e.doc and e.status not in ("invalid", "orphan") and e.kind != "decision"), None)
+                if ref:
+                    links.append(f'<a href="#{esc(ref.doc.id)}__figure-{esc(ref.id)}">'
+                                 f'{esc(str(ref.data.get("title") or ref.id))}</a>')
+                else:
+                    self.lint["unresolved refs"].add(f'{self.doc.file}: exhibit {node["exhibit"]}')
+            panels.append(f'<div data-inspect="{esc(ident)}" hidden><b>{esc(labels[ident])}</b> '
+                          f'{self.inline(str(node.get("detail") or ""))}{self.refs(node.get("refs"))}'
+                          f'<div class="connections">{"".join(links)}</div></div>')
+        prompt = "Choose an event or select a state" if initial else "Select a node to inspect its connections"
+        return (f'<div class="inspector" data-initial="{esc(initial)}"><button class="tool" data-reset-node>Reset</button>'
+                f'<span class="hint">{prompt}</span><div aria-live="polite">{"".join(panels)}</div></div>')
+
     def exhibit_states(self, exhibit: Exhibit, data: dict[str, Any]) -> str:
         uid = "dg-" + re.sub(r"[^\w-]", "-", exhibit.id)
         states = [state for state in data.get("states") or [] if state.get("id")]
@@ -2594,7 +2853,7 @@ class Renderer:
             for state in states if state.get("detail")
         )
         notes = f'<dl class="dg-notes">{details}</dl>' if details else ""
-        return svg + notes + self.text_list(text_items)
+        return svg + self.inspector(states, transitions, start) + notes + self.text_list(text_items)
 
     def exhibit_graph(self, exhibit: Exhibit, data: dict[str, Any]) -> str:
         uid = "dg-" + re.sub(r"[^\w-]", "-", exhibit.id)
@@ -2673,7 +2932,8 @@ class Renderer:
             svg_open("graph", uid, width, height, "Diagram: " + ", ".join(str(info[i].get("label") or i) for i in ids))
             + "".join(edges) + "".join(boxes) + "".join(edge_labels) + "</svg></div>"
         )
-        return svg + (f'<div class="dg-legend">{legend}</div>' if legend else "") + self.text_list(text_items)
+        return (svg + (f'<div class="dg-legend">{legend}</div>' if legend else "")
+                + self.inspector(nodes, data.get("edges", [])) + self.text_list(text_items))
 
     def exhibit_sequence(self, exhibit: Exhibit, data: dict[str, Any]) -> str:
         uid = "dg-" + re.sub(r"[^\w-]", "-", exhibit.id)
@@ -2681,14 +2941,14 @@ class Renderer:
         ids = [str(part["id"]) for part in parts]
         labels = {str(part["id"]): str(part.get("label") or part["id"]) for part in parts}
         lane_w = max([150.0] + [text_width(labels[i], 14) + 40 for i in ids])
-        pad = 14
+        pad = 44
         xs = {ident: pad + index * lane_w + lane_w / 2 for index, ident in enumerate(ids)}
         steps = data.get("steps") or []
         fail_w = max([text_width("↳ " + str(step["fail"]), 12.5) for step in steps if step.get("fail")] or [0])
         lanes_right = pad + len(ids) * lane_w
         width = lanes_right + (fail_w + 18 if fail_w else 0) + pad
         y = 68.0
-        body, text_items = [], []
+        body, playable = [], []
         for step in steps:
             fail = str(step.get("fail") or "")
             fail_svg = f'<text class="fail" x="{lanes_right + 10:.1f}" y="{y + 4:.1f}">↳ {esc(fail)}</text>' if fail else ""
@@ -2696,9 +2956,12 @@ class Renderer:
                 text = str(step["divider"])
                 body.append(f'<g class="divider"><line x1="{pad}" y1="{y:.1f}" x2="{lanes_right:.1f}" y2="{y:.1f}"/></g>'
                             + label_box((pad + lanes_right) / 2, y, text, css="dlabel"))
-                text_items.append(f"<i>{esc(text)}</i>")
                 y += 32
                 continue
+            index = len(playable)
+            marker = (f'<g data-jump="{index}" role="button" tabindex="0" aria-label="Step {index + 1}">'
+                      f'<circle cx="18" cy="{y}" r="12"/><text x="18" y="{y + 4}" '
+                      f'text-anchor="middle">{index + 1}</text>')
             if step.get("note") is not None:
                 text = str(step["note"])
                 over = [str(item) for item in step.get("over") or [] if str(item) in xs] or ids[:1]
@@ -2706,10 +2969,10 @@ class Renderer:
                 box_w = max(text_width(text, 12.5) + 24, right - left + 80)
                 cx = (left + right) / 2
                 body.append(
-                    f'<g class="note"><rect x="{cx - box_w / 2:.1f}" y="{y - 13:.1f}" width="{box_w:.1f}" height="26" rx="6"/>'
-                    f'<text x="{cx:.1f}" y="{y + 4:.1f}" text-anchor="middle">{esc(text)}</text></g>' + fail_svg
+                    marker + f'<g class="note"><rect x="{cx - box_w / 2:.1f}" y="{y - 13:.1f}" width="{box_w:.1f}" height="26" rx="6"/>'
+                    f'<text x="{cx:.1f}" y="{y + 4:.1f}" text-anchor="middle">{esc(text)}</text></g>' + fail_svg + "</g>"
                 )
-                text_items.append(f"note: {esc(text)}" + (f" — {esc(fail)}" if fail else ""))
+                playable.append({"label": "Note", "text": step.get("detail") or text, "exit": fail, "refs": step.get("refs")})
                 y += 38
                 continue
             source, target = str(step.get("from")), str(step.get("to"))
@@ -2737,10 +3000,11 @@ class Renderer:
                              f'marker-end="url(#{uid}-head{head})"/>')
                 shape += f'<text x="{(x1 + x2) / 2:.1f}" y="{y - 7:.1f}" text-anchor="middle">{esc(text)}</text>'
                 y_step = 42
-            body.append(f'<g class="{css}">{shape}</g>' + fail_svg)
-            arrow = "→" + (f" ({esc(kind)})" if kind != "call" else "")
-            text_items.append(f"{esc(labels[source])} {arrow} {esc(labels[target])}: {esc(raw)}"
-                              + (f" ({esc(mark)})" if mark else "") + (f" — {esc(fail)}" if fail else ""))
+            body.append(marker + f'<g class="{css}">{shape}</g>' + fail_svg + "</g>")
+            flags = ", ".join(v for v in (kind if kind != "call" else "", mark) if v)
+            playable.append({"label": f"{labels[source]} → {labels[target]}",
+                             "text": (f"({flags}) " if flags else "") + (step.get("detail") or raw),
+                             "exit": fail, "refs": step.get("refs")})
             y += y_step
         height = y + 6
         heads = "".join(
@@ -2751,7 +3015,7 @@ class Renderer:
         )
         svg = (svg_open("sequence", uid, width, height, "Sequence: " + ", ".join(labels[i] for i in ids))
                + heads + "".join(body) + "</svg></div>")
-        return svg + self.text_list(text_items)
+        return self.player(playable, diagram=svg)
 
 
 # ---------------------------------------------------------------- page
@@ -2832,7 +3096,8 @@ def build_page(spec_dir: Path, docs: list[Doc], exhibits: list[Exhibit], repo: R
         "docs": [{"id": doc.id, "file": doc.file, "sha": doc.sha, "title": doc.title} for doc in docs],
         "exhibits": [
             {"id": exhibit.id, "doc": exhibit.doc.file if exhibit.doc else None, "anchor": exhibit.anchor,
-             "status": exhibit.status, "stamp": exhibit.data.get("stamp")}
+             "status": exhibit.status, "stamp": exhibit.data.get("stamp"),
+             "hash": short_hash(json.dumps(exhibit.data, sort_keys=True))}
             for exhibit in exhibits
         ],
         "defs": renderer.index.defs,
@@ -2853,10 +3118,16 @@ def build_page(spec_dir: Path, docs: list[Doc], exhibits: list[Exhibit], repo: R
 <script>try{{var t=localStorage.getItem('rv-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}}catch(e){{}}</script>
 <style>{read_asset("fonts.css")}</style>
 <style>{read_asset("view.css")}</style>
+<style>{read_asset("explore.css")}</style>
 </head>
-<body>
+<body data-mode="explore">
 <header class="topbar">
   <div class="spec"><b>{esc(spec_dir.name)}</b><span class="muted">{len(docs)} documents</span></div>
+  <nav class="seg modes" aria-label="View mode">
+    <button type="button" data-mode="explore" aria-pressed="true">Explore</button>
+    <button type="button" data-mode="read" aria-pressed="false">Read</button>
+    <button type="button" data-mode="review" aria-pressed="false">Review</button>
+  </nav>
   <details class="menu"><summary class="btn">Contents</summary>
     <div class="menu-body">
       {docs_html}
@@ -2877,7 +3148,9 @@ def build_page(spec_dir: Path, docs: list[Doc], exhibits: list[Exhibit], repo: R
     <div class="nav-title">Documents</div>
     {docs_html}
   </nav>
-  <main id="main">{"".join(articles)}
+  <main id="main">
+    <nav class="review-list" aria-label="Review queue" hidden></nav>
+    {"".join(articles)}
     <footer class="doc-foot">
       <p>Generated from <code>{esc(spec_dir.name)}/</code> on {esc(built_text)} · {len(docs)} documents{git_text}. This page is build output: edit the markdown, then rebuild.</p>
       {report_html}
@@ -2901,7 +3174,9 @@ def build_page(spec_dir: Path, docs: list[Doc], exhibits: list[Exhibit], repo: R
   </aside>
 </div>
 <div class="popover" id="popover" role="tooltip" hidden></div>
+<dialog class="stage" aria-label="Expanded illustration"><button class="btn" type="button" data-close>Close</button></dialog>
 <script type="application/json" id="view-manifest">{manifest_json}</script>
+<script>{read_asset("explore.js")}</script>
 <script>{read_asset("view.js")}</script>
 </body>
 </html>
@@ -3097,7 +3372,14 @@ def command_check(args: argparse.Namespace) -> int:
         print(f"Code changed since the build (tour {entry}): re-read the steps that cite it")
     for exhibit in stale:
         print(f"Exhibit {exhibit.id}: {exhibit.status}" + (f" ({'; '.join(exhibit.problems)})" if exhibit.problems else ""))
-    if changed or added or removed or stale or code_changed:
+    rebuilt = manifest.get("version") != MANIFEST_VERSION
+    if rebuilt:
+        print("View format changed since the build.")
+    built_exhibits = {entry["id"]: entry.get("hash") for entry in manifest.get("exhibits", [])}
+    exhibit_changes = built_exhibits != {e.id: short_hash(json.dumps(e.data, sort_keys=True)) for e in exhibits}
+    if exhibit_changes:
+        print("Exhibit files changed since the build.")
+    if changed or added or removed or stale or code_changed or rebuilt or exhibit_changes:
         print("Stale: rebuild (and redraw the exhibits listed above).")
         return EXIT_STALE
     print("Fresh: the view matches its sources.")

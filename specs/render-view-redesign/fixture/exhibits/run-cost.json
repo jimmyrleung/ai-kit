@@ -1,0 +1,28 @@
+{
+  "id": "run-cost",
+  "doc": "techspec.md",
+  "anchor": "data-flow",
+  "type": "chart",
+  "title": "Time per operation",
+  "data": {
+    "unit": " ms",
+    "bars": [
+      {
+        "label": "Read batch",
+        "value": 420
+      },
+      {
+        "label": "Re-read status",
+        "value": 1260
+      },
+      {
+        "label": "Send email",
+        "value": 1230
+      },
+      {
+        "label": "Write log",
+        "value": 590
+      }
+    ]
+  }
+}

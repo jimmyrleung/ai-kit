@@ -1,13 +1,13 @@
 {
   "id": "claims",
   "doc": "techspec.md",
-  "anchor": "top",
+  "anchor": "requirements",
   "sources": [
     "context",
     "key-decisions"
   ],
   "type": "claims",
-  "title": "What the design promises",
+  "title": "Behavior checklist",
   "data": {
     "items": [
       {

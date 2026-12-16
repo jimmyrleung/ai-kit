@@ -54,6 +54,7 @@
       }
     });
     current = id;
+    explorer.update(article);
     observeHeadings(article);
     setPanel();
     updatePanel();
@@ -61,6 +62,7 @@
   }
 
   function go(hash) {
+    explorer.closeStage();
     var target = decodeURIComponent((hash || "").replace(/^#/, "")) || manifest.mainDoc;
     var docId = target.split("__")[0];
     if (!showDoc(docId)) {
@@ -68,12 +70,14 @@
       return;
     }
     if (target === docId) {
+      explorer.clearRelated();
       window.scrollTo(0, 0);
       return;
     }
     var element = document.getElementById(target);
     if (!element) return;
     reveal(element);
+    explorer.related(element);
     element.scrollIntoView({ block: "start" });
     flash(element);
     markOutline(target);
@@ -90,8 +94,9 @@
       details.open = true;
       details = details.parentElement ? details.parentElement.closest("details") : null;
     }
-    if (element.classList.contains("card") && element.hidden) {
-      var round = element.closest(".round");
+    var card = element.closest(".card");
+    if (card && card.hidden) {
+      var round = card.closest(".round");
       round.dataset.filter = "all";
       round.dataset.topic = "";
       applyFilter(round);
@@ -123,6 +128,13 @@
   }
 
   window.addEventListener("hashchange", function () { go(window.location.hash); });
+  document.addEventListener("click", function (event) {
+    var link = event.target.closest("a[href^='#']");
+    if (link && link.hash === window.location.hash) {
+      event.preventDefault();
+      go(link.hash);
+    }
+  });
 
   // ---- sections and comments (a comment belongs to a section, or to a round card or premise)
 
@@ -597,6 +609,7 @@
     all("[data-count]").forEach(function (badge) { badge.textContent = String(count); });
     refreshTours();
     all(".round").forEach(refreshRound);
+    if (current) explorer.update(document.getElementById(current));
     updatePanel();
   }
 
@@ -830,7 +843,7 @@
   });
 
   document.addEventListener("keydown", function (event) {
-    if (event.key === "Escape") {
+    if (event.key === "Escape" && !event.target.closest("dialog")) {
       hidePopover();
       closeRespond();
       closeMenu();
@@ -851,6 +864,7 @@
     } catch (error) { }
   });
 
+  var explorer = setupExplorer({ all, defs, state, reveal, flash, go, isOpenUnanswered });
   all(".round").forEach(applyFilter);
   refresh();
   go(window.location.hash);

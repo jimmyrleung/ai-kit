@@ -81,8 +81,10 @@ other docs' sections (`"techspec.md#lifecycle"`) so the drawing goes stale when 
   under 85%. These open by default and fill the "Need you" filter.
 - `uses`: the premises the item rests on. Marking one of them for correction flags the card.
 - `tags`: one or two short filter words shared across the round (`money`, `timing`, `hygiene`).
-- `walk`: the 3-step failure walk the walkthrough skill requires for blocker-grade items (same shape as a
-  `walk` exhibit).
+- `walk` uses the [numbered walk format](exhibits.md#other-types) for blocker-grade items. Name each
+  event in `label` and describe its consequence in `text`. All three explanations stay visible below
+  the replay. For a race, use aligned `lanes` for what changed, what the system saw and what the
+  proposed fix would do. Use only supported events. Trying a step never selects a decision.
 - `options`: exactly one `suggested`, with the recommendation's `confidence` (%).
 
 ## What comes back

@@ -1,0 +1,37 @@
+{
+  "id": "eligibility",
+  "doc": "techspec.md",
+  "anchor": "key-decisions",
+  "type": "scenario",
+  "title": "Who gets a reminder?",
+  "sources": [
+    "requirements",
+    "key-decisions"
+  ],
+  "data": {
+    "input": "Invoice on day 7",
+    "cases": [
+      {
+        "label": "Unpaid",
+        "result": "Send reminder",
+        "refs": [
+          "R1"
+        ]
+      },
+      {
+        "label": "Paid",
+        "result": "Skip",
+        "refs": [
+          "R2"
+        ]
+      },
+      {
+        "label": "Void",
+        "result": "Skip",
+        "refs": [
+          "R2"
+        ]
+      }
+    ]
+  }
+}

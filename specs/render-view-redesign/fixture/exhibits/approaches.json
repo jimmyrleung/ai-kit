@@ -1,0 +1,34 @@
+{
+  "id": "approaches",
+  "doc": "techspec.md",
+  "anchor": "key-decisions",
+  "type": "compare",
+  "title": "Payment during a run",
+  "sources": [
+    "key-decisions",
+    "requirements",
+    "decisions_walkthrough.md#walkthrough--2026-11-14-round-1"
+  ],
+  "data": {
+    "before": "As built",
+    "after": "Recheck",
+    "rows": [
+      {
+        "label": "Status used",
+        "before": "Batch snapshot",
+        "after": "Current status",
+        "refs": [
+          "D1"
+        ]
+      },
+      {
+        "label": "Paid after batch, before recheck",
+        "before": "Email sent",
+        "after": "Email skipped",
+        "refs": [
+          "R2"
+        ]
+      }
+    ]
+  }
+}

@@ -6,20 +6,25 @@ sections and, for `code` and `diff`, of the code it shows. You write data, never
 
 ## Choose what to draw
 
-Draw only where a picture beats the text it sits next to. Typical count: 3–7 per spec, at most one per
-section.
+Choose the format that answers the reader's question fastest. Start at `top` with the central
+flow, dependency map or failure if one spans the document. Give each additional exhibit a distinct
+purpose. Prefer an existing table when it already answers the question.
 
 | The section has… | Draw | Type |
 |---|---|---|
-| The whole doc (always worth one) | 3–6 behaviour claims a reader can judge without code | `claims` at `top` |
-| Parts that call or contain each other, with new / changed / shared parts | A node graph on a grid | `graph` |
+| Alternatives or behavior before and after | Toggle between aligned differences | `compare` |
+| Measurements in one unit | Filterable, sortable bars | `chart` |
+| Input-dependent rules | Try the documented cases | `scenario` |
+| Screens and actions | Click through a local preview | `wireframe` |
+| Independent testable promises with no useful visual structure | Short checklist with evidence | `claims` |
+| Parts that call or contain each other, with new / changed / shared parts | A selectable dependency map on a grid | `graph` |
 | An ordered exchange between parts (save flow, request, job tick) | A sequence diagram, failure exits in the right column | `sequence` |
 | A lifecycle or mode table whose transitions are spread through prose | A drawn state machine | `states` |
-| Things that happen at set times (day 7, 24 h, a nightly run) | Points on a line | `timeline` |
+| Things that happen at set times (day 7, 24 h, a nightly run) | Numbered milestones | `timeline` |
 | A claim that rests on existing code | The real lines from the repo, with pins | `code` |
 | A change that already exists in git, or a proposed edit | A git-style diff | `diff` |
 | A High risk, or a decision whose reason is non-obvious | A 3-step concrete failure walk (or a `sequence` with a struck line) | `walk` |
-| A short ordered checklist with failure exits beside steps | Steps in a column | `flow` |
+| A short ordered checklist with failure exits beside steps | Numbered steps and exits | `flow` |
 | Files or components as a plain hierarchy | An indented tree with marks | `tree` |
 | Questions the doc itself lists as open, with options | Decision forms with the doc's recommendation suggested | `decisions` |
 
@@ -64,6 +69,18 @@ Do not:
 - `refs` (inside items): IDs defined in the spec set (`RF1`, `UT-57`, `T6`), `#anchor` in the same doc,
   or `file.md#anchor`. Unresolved refs show in the build report.
 
+## Disclosure and navigation
+
+Explore folds the direct markdown under a heading with a current visual. The next heading starts its
+own scope. At `top`, only the introduction folds. Review the source for material readers must see
+before acting. Set top-level `"fold": false` to keep it visible. A lone checklist, code excerpt or diff
+keeps its accompanying prose by default (`"fold": true` opts in). Read expands these disclosures.
+Existing section links, comments and Respond still use the same markdown anchors.
+
+Use short titles that name different questions. The page creates an overview of multiple visuals,
+a jump menu on longer pages, and an Expand control for focused inspection. Keep detailed source
+locations in `sources` and `refs` instead of copying them into titles or captions.
+
 ## Diagrams
 
 Diagrams are laid out on a grid you give: `grid` is a list of rows, each a list of ids or `null` for an
@@ -71,7 +88,10 @@ empty cell. Put the main path on the top row and branches below it; ids missing 
 after it. Keep labels short (a few words) and diagrams small (about 8 states or 12 nodes).
 
 `states`: `initial` is the start state (default: the first); `final` marks a state with no way out. Each
-`detail` shows in a list under the drawing. Hovering a state lights up its outgoing transitions.
+`detail` shows in a list under the drawing. Select a state or follow its outgoing event buttons. Reset returns to
+`initial`. Every transition must name existing states. In both diagrams a node can carry `detail`,
+`refs`, and `exhibit` (the ID of a separate exhibit, e.g. a real diff). They appear in its inspector.
+Include the sections supporting those details in `sources` as well.
 
 ```json
 { "initial": "queued", "grid": [["queued", "sending", "sent"], [null, "failed", null]],
@@ -90,7 +110,8 @@ after it. Keep labels short (a few words) and diagrams small (about 8 states or 
 
 `graph`: `mark` is `new`, `changed`, `shared` (changed and used elsewhere), `removed`, or `same`; `sub` is a
 second line under the label. Edges from a row to a lower row draw as elbows, so a top-down grid reads as a
-tree. `dashed: true` for optional or async links.
+tree. `dashed: true` for optional or async links. Use
+prerequisite → dependent edges for task roadmaps, include task IDs as refs and put status in `sub`.
 
 ```json
 { "grid": [[null, "job", null], ["store", "mailer", "log"]],
@@ -106,7 +127,9 @@ tree. `dashed: true` for optional or async links.
 `sequence`: a step is a message (`from`, `to`, `text`), a `note` (with `over`: participant ids), or a
 `divider`. Message `kind` is `call` (default), `reply` (dashed) or `lost` (ends in ✕). `mark` is `new`
 (green, and its text starts with "+") or `removed` (red, struck). `fail` on a message or note writes its
-failure exit in the right column.
+failure exit in the right column. Each message or note gets a numbered marker and a permanent
+row. Add a short `detail` for the consequence and `refs` for evidence. Dividers group steps without
+taking a number. Use separate walks for mutually exclusive branches.
 
 ```json
 { "participants": [ { "id": "job", "label": "ReminderJob" }, { "id": "db", "label": "Invoices" }, { "id": "mail", "label": "Mailer" } ],
@@ -155,13 +178,27 @@ its first parent (`abc123^1` → `abc123`). `lines` keeps only the rows around t
 { "items": [ { "text": "A customer with an unpaid invoice gets an email on day 7 and day 14.", "refs": ["RF1", "UT-02"] } ] }
 ```
 
-`walk`: 3 steps; mark the wrong outcome; `outcome` says what the design does about it.
+`walk` is a failure replay, typically three steps. Mark the wrong outcome and explain the
+mitigation in `outcome`. The same contract works in a decision card's `walk`.
+
+Walks, sequences, flows and timelines keep **every numbered step visible**. Clicking a marker or row
+seeks and pauses. The page opens on the complete picture. Write labels and details so a reader can
+learn everything without pressing Play. A walk's optional `lanes` compare events at the same instant.
+Use one short label or null per step in every lane. An event can also be an object with `label`,
+`icon` (dot, document, read, check, stop, clock, mail) and optional `tone` (ok, risk).
+When the source gives elapsed times, supply `when` and numeric `seconds` at each step starting at
+zero and strictly increasing. The player scales the total playback to 1–30 seconds. Omit `seconds`
+for equal spacing or events too close together to label.
 
 ```json
 { "steps": [
-  { "when": "09:00:00", "text": "The job reads invoice #1042 as Sent." },
-  { "when": "09:00:02", "text": "The customer pays; #1042 is Paid." },
-  { "when": "09:00:05", "text": "The job emails \"Your invoice is unpaid\".", "wrong": true }
+  { "label": "Batch read", "seconds": 0, "when": "09:00:00", "text": "The job reads invoice #1042 as Sent." },
+  { "label": "Payment", "seconds": 2, "when": "09:00:02", "text": "The customer pays; #1042 is Paid." },
+  { "label": "Send", "seconds": 5, "when": "09:00:05", "text": "The job emails \"Your invoice is unpaid\".", "wrong": true }
+], "lanes": [
+  { "label": "Invoice", "events": ["Unpaid", {"label": "Paid", "icon": "check", "tone": "ok"}, null] },
+  { "label": "As built", "events": ["Read", null, {"label": "Email sent", "icon": "mail", "tone": "risk"}] },
+  { "label": "Proposed", "events": ["Read", null, "Skip email"] }
 ], "outcome": "The job re-reads the status before each send (D4)." }
 ```
 
@@ -194,6 +231,48 @@ its first parent (`abc123^1` → `abc123`). `lines` keeps only the rows around t
 
 The reader's choices come back in the Respond block as `→ **Label** \`value\`` with "kept as suggested",
 "changed", or "not touched; default kept". Treat "not touched" as no answer for anything that matters.
+
+## Comparisons, data and interactive examples
+
+These controls only change the illustration. They never select a decision or change Respond.
+Use the following shapes inside `data`. Supply only documented cases and screen transitions.
+Any illustrative assumptions must be clearly labeled. Do not include scripts, expressions, remote
+resources or working forms.
+
+**compare** aligns alternatives by aspect. Both sides are visible initially.
+
+```json
+{ "before": "Batch", "after": "Recheck", "rows": [
+  { "label": "Payment after batch read", "before": "Email sent", "after": "Skip", "refs": ["D1"] }
+] }
+```
+
+**chart** draws horizontal bars from zero. Use finite nonnegative numbers with one unit.
+Supply measured values, without normalizing or inventing missing data.
+
+```json
+{ "unit": " ms", "bars": [{"label": "Batch read", "value": 420}, {"label": "Status checks", "value": 1260}] }
+```
+
+**scenario** lets readers try a discrete input and highlights its result while keeping the alternatives
+visible. Use a short list of explicit cases. No rules are evaluated or extrapolated.
+
+```json
+{ "input": "Day 7 status", "cases": [
+  { "label": "Unpaid", "result": "Send reminder", "refs": ["R1"] },
+  { "label": "Paid", "result": "Skip", "refs": ["R2"] }
+] }
+```
+
+**wireframe** previews UI navigation. The optional `initial` defaults to the first screen. Each action
+names a target screen in the same exhibit. Reset returns to the start. Each screen can have refs.
+
+```json
+{ "screens": [
+  { "id": "preview", "title": "Reminder preview", "body": "Day 7", "actions": [{"label": "Check status", "to": "paid"}] },
+  { "id": "paid", "title": "Payment received", "body": "No reminder will be sent." }
+] }
+```
 
 ## Redraw
 

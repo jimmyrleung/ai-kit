@@ -108,3 +108,9 @@ A new job class holds the loop. See `D1` and `R2`.
 | Similar patterns found | 25% | 22 | A nightly job exists | |
 | Data flow understood | 20% | 18 | One writer per table | |
 | Total | 100% | 91 | | 91% |
+
+## Preview interaction
+
+Synthetic UI example for this fixture only. The “Reminder preview” screen shows “Day 7 · Invoice #1042”
+and a “Check status” button. For this paid invoice, checking opens “Payment received” with “No reminder
+will be sent.” and a “Back” button that returns to the preview.

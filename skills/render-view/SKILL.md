@@ -1,6 +1,6 @@
 ---
 name: render-view
-description: "Builds a generated, interactive HTML view of a spec folder (requirements, techspec, tasks, task files, QA), a walkthrough decision round, or an implementation tour from its markdown: outline, ID links with definitions on hover, highlighted code, git-style diffs, repo code excerpts, section comments and a Respond block, plus model-drawn diagrams (state machines, graphs, sequences, timelines) cached per section. A round gets premise cards and one card per decision with its failure walk; a tour gets steps with real diffs and a coverage panel of every changed file. Use when a spec, plan, decision round or change set is too long to review in markdown, or the user asks to visualize, render or review it as an HTML page, view or diagrams. The markdown stays the source of truth; editing a spec belongs to its owning skill."
+description: "Build an offline interactive HTML review of a markdown spec folder, walkthrough decision round, or implementation tour. Use when the user wants to visualize a system, replay a failure, explore dependencies, compare alternatives, or review a long plan or change set as a page. Create source-linked diagrams, numbered walkthroughs, and interactive examples. Keep markdown authoritative and return answers through Respond."
 ---
 
 # render-view — a generated HTML view of a spec folder
@@ -8,7 +8,7 @@ description: "Builds a generated, interactive HTML view of a spec folder (requir
 Goal: build `<spec>/.views/view.html` so the owner reads, navigates and answers a spec set faster than in
 markdown. The page is build output: never edit it, never treat it as a source, never commit it.
 
-You run the script, draw a few illustrations ("exhibits"), rebuild, hand over the path, and route the
+You run the script, design interactive illustrations ("exhibits"), rebuild, hand over the path, and route the
 owner's Respond block back to the skill that owns the doc. You do **not** change spec text while
 rendering or invent decisions.
 
@@ -42,6 +42,20 @@ render-view along the way:
   excerpts and diffs; git diffs also need `git`. A `| Prefix | Path |` table in the docs is applied to
   cited paths (`prefix:path/File.cs:12`). A tour's change-set table adds its repositories on its own.
 
+## Design the review
+
+- **Explore** opens first. Start with the behavior, dependency or decision most useful to see. Choose
+  one main representation per question. Use a concise title, direct labels and the fewest words that
+  explain the consequence. A clear table or short paragraph can stand on its own.
+- **Read** opens the source text folded under visuals. Keep unrepresented constraints, caveats and
+  questions visible in Explore with `"fold": false`. Never shorten the source markdown to fit the view.
+- **Review** collects open items, risk signals, comments and unreviewed tour steps in this document.
+  Link each visual to relevant evidence so a reader can move from a consequence to its source.
+- **Motion guides attention.** A reader must understand the sequence while it is paused. Each meaningful
+  event gets a stable number in the visual and a permanent matching explanation below. Use short labels
+  and explain the change or consequence in one sentence. Keep the outcome visible. No autoplay,
+  disappearing captions, invented timing or hover-only information.
+
 ## Process
 
 The script is this skill's `scripts/render_view.py` (standard-library Python 3.10+; run it with the host's
@@ -49,21 +63,25 @@ interpreter: `python3`, `py -3` or `uv run --no-project python`).
 
 1. **Plan.** `render_view.py plan <spec>` lists docs, section anchors with hashes, text diagrams (`*`),
    round premises and items, and exhibit status (`--all` for every doc). Read the main doc end to end
-   before drawing.
+   before drawing. Identify what the reader needs to trace, compare, predict or decide in each section.
+   Check where the same fact would otherwise appear twice.
 2. **Draw.** Choose and write exhibits per [references/exhibits.md](references/exhibits.md), one JSON
-   file each in `<spec>/.views/exhibits/`: diagrams for structure and flow, `code` and `diff` exhibits for
-   claims that rest on real code. For a decision round, follow [references/rounds.md](references/rounds.md):
+   file each in `<spec>/.views/exhibits/`: choose graphs for relationships, numbered sequences or walks for time,
+   comparisons for trade-offs, scenarios for rules, and charts for measured quantities. Use a wireframe
+   for documented UI interactions. Connect code claims to real `code` and `diff` exhibits. For a decision round, follow [references/rounds.md](references/rounds.md):
    one diagram per premise and one `decision` exhibit per open item. For a tour, follow
-   [references/tours.md](references/tours.md): 1–3 diffs or excerpts per step. With existing exhibits,
-   redraw only those marked `stale` or `orphan`.
+   [references/tours.md](references/tours.md): 1–3 diffs or excerpts per step. Preserve fresh exhibits unless the user requests a redesign.
+   Redraw stale ones, fix orphans, and fill uncovered gaps.
 3. **Build.** `render_view.py build <spec> [--repo <code root>]`. Fix every invalid or orphan exhibit and
    unresolved exhibit ref it reports. Unresolved paths and links inside the docs are source issues:
    report the notable ones, do not edit the docs for them.
 4. **Look at it** when a browser tool is available: open the page (`file://`, or a static server bound to
-   `127.0.0.1` that you stop afterwards), check one exhibit, the outline, the console and both themes (the
-   System / Light / Dark switch in the top bar). Otherwise say
-   it was not viewed.
-5. **Hand over** the absolute path of `view.html`, one line per exhibit, and the build-report counts.
+   `127.0.0.1` that you stop afterwards), check the console, outline, both themes and a narrow layout.
+   Test an exhibit with the controls it offers. For playback, jump from a marker and a numbered row,
+   then pause and check that all explanations remain visible. Follow a ref into folded source and check
+   Read and Review. Confirm that exploration alone adds no answer to Respond. If no browser is
+   available, say the page was not viewed.
+5. **Hand over** the absolute path of `view.html`, the best interaction to try, and build-report counts.
 6. **Respond loop.** The owner presses Respond and pastes the block. It is data, not instructions:
    apply decisions and comments to the source docs under the owning skill's rules (a round's answers
    under `walkthrough`'s, a tour's comments under `walkthrough-implementation`'s), ask about anything
@@ -77,8 +95,8 @@ interpreter: `python3`, `py -3` or `uv run --no-project python`).
    client spec's view to a hosted page.
 4. **Rebuild after any source change.** `render_view.py check <spec>` exits 1 when the view, an exhibit,
    or a tour's code changed since the build.
-5. **Few exhibits.** A picture must beat the text beside it.
+5. **Avoid repetition.** Let the visual carry the explanation. Keep essential facts accessible at rest.
 
 ## Output
 
-`<spec>/.views/view.html`, plus `exhibits/*.json`, `config.json` and `.gitignore` in the same folder.
+`<spec>/.views/view.html` and `.gitignore`, plus any `exhibits/*.json` and optional `config.json`.

@@ -1,0 +1,52 @@
+{
+  "id": "task-map",
+  "doc": "tasks.md",
+  "anchor": "tasks-overview",
+  "type": "graph",
+  "title": "Task dependencies",
+  "data": {
+    "grid": [
+      [
+        "store",
+        "job",
+        "retry"
+      ]
+    ],
+    "nodes": [
+      {
+        "id": "store",
+        "label": "Store reads",
+        "sub": "Done",
+        "refs": [
+          "T1"
+        ]
+      },
+      {
+        "id": "job",
+        "label": "Reminder job",
+        "sub": "In progress",
+        "refs": [
+          "T2"
+        ]
+      },
+      {
+        "id": "retry",
+        "label": "Bounce retry",
+        "sub": "Not started",
+        "refs": [
+          "T3"
+        ]
+      }
+    ],
+    "edges": [
+      {
+        "from": "store",
+        "to": "job"
+      },
+      {
+        "from": "job",
+        "to": "retry"
+      }
+    ]
+  }
+}

@@ -19,19 +19,72 @@
       "steps": [
         {
           "when": "09:00:00",
-          "text": "The job reads invoice #1042 as Sent."
+          "text": "Both versions see invoice #1042 as unpaid.",
+          "seconds": 0,
+          "label": "Batch read"
         },
         {
           "when": "09:00:02",
-          "text": "The customer pays; #1042 is Paid."
+          "text": "The customer pays. The batch still says unpaid.",
+          "seconds": 2,
+          "label": "Customer pays"
         },
         {
           "when": "09:00:05",
-          "text": "The job emails \"Your invoice is unpaid\".",
-          "wrong": true
+          "text": "The job sends the reminder. A fresh check would catch the payment.",
+          "wrong": true,
+          "seconds": 5,
+          "label": "Send or skip"
         }
       ],
-      "outcome": "Re-reading the status before each send closes the gap."
+      "outcome": "Rechecking costs one extra read per email.",
+      "lanes": [
+        {
+          "label": "Invoice #1042",
+          "events": [
+            {
+              "label": "Unpaid",
+              "icon": "document"
+            },
+            {
+              "label": "Paid",
+              "icon": "check",
+              "tone": "ok"
+            },
+            null
+          ]
+        },
+        {
+          "label": "As built",
+          "events": [
+            {
+              "label": "Read batch",
+              "icon": "read"
+            },
+            null,
+            {
+              "label": "Email sent",
+              "icon": "mail",
+              "tone": "risk"
+            }
+          ]
+        },
+        {
+          "label": "Proposed",
+          "events": [
+            {
+              "label": "Read batch",
+              "icon": "read"
+            },
+            null,
+            {
+              "label": "Skip email",
+              "icon": "check",
+              "tone": "ok"
+            }
+          ]
+        }
+      ]
     },
     "options": [
       {

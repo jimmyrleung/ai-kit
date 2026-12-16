@@ -1,0 +1,33 @@
+{
+  "id": "preview",
+  "doc": "techspec.md",
+  "anchor": "preview-interaction",
+  "type": "wireframe",
+  "title": "Try the reminder preview",
+  "data": {
+    "screens": [
+      {
+        "id": "start",
+        "title": "Reminder preview",
+        "body": "Day 7 · Invoice #1042",
+        "actions": [
+          {
+            "label": "Check status",
+            "to": "paid"
+          }
+        ]
+      },
+      {
+        "id": "paid",
+        "title": "Payment received",
+        "body": "No reminder will be sent.",
+        "actions": [
+          {
+            "label": "Back",
+            "to": "start"
+          }
+        ]
+      }
+    ]
+  }
+}
