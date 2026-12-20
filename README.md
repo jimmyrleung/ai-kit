@@ -2,10 +2,9 @@
 
 A skill-centric kit for AI-assisted engineering across Claude Code, OpenAI Codex CLI,
 Cursor CLI, and Antigravity (`agy`). The live catalog covers discovery, requirements, design,
-implementation, review, QA, documentation, learning, walkthroughs, orchestration, and session
-improvement.
+implementation, review, QA, documentation, learning, review views, and session improvement.
 
-This is the current **v3** skill set. Its source of truth is the 27 tracked skills under
+This is the current **v3** skill set. Its source of truth is the 21 tracked skills under
 [`skills/`](skills/); each skill owns its process and any bundled templates or references.
 The complete v1 kit and material retired during the v3 review remain under
 [`archive/`](archive/).
@@ -14,7 +13,7 @@ The complete v1 kit and material retired during the v3 review remain under
 
 ```
 ai-kit/
-├── skills/          27 live skills, each rooted at skills/<name>/SKILL.md
+├── skills/          21 live skills, each rooted at skills/<name>/SKILL.md
 ├── root/            Global agent instructions (AGENTS.md) synced into the user home
 ├── adapters/        Codex and Cursor compatibility guidance and sync wrappers
 ├── loops/           Small reusable goal prompts
@@ -37,7 +36,6 @@ lay-of-the-land (optional reconnaissance)
   → implement-task (one task at a time)
   → review-implementation
   → qa-execution
-  → qa-gates
 ```
 
 Small, already-defined work can enter later in the chain. Each skill resolves its own target
@@ -52,18 +50,16 @@ bug-investigation
   → implement-task
   → review-implementation
   → qa-execution
-  → qa-gates
 ```
 
-Documentation has its own related set: `docs-tasks-creator` inventories handlers, `document-workflow` traces one operation, and `update-workflow-docs` refreshes stale workflow docs. `document-terraform` documents Terraform estates, while `guides-and-sensors` proposes repository guidance and feedback mechanisms.
+Documentation has its own related set: `docs-tasks-creator` inventories handlers, `document-workflow` traces one operation, and `update-workflow-docs` refreshes stale workflow docs. `document-terraform` documents Terraform estates.
 
 ## Other live capabilities
 
 - **UI design:** `ui-process` takes a new UI or redesign through context, research, branding, a design system, and a components library before any prototype is built.
 - **Learning:** `breakout-session` and `triage-learning-content`.
-- **Guided decisions:** `walkthrough` and `walkthrough-implementation`. Both run in chat by default and offer a `render-view` page when a round or change set is large.
 - **Review views** guide readers through a spec, techspec, decision round or implementation tour in a single offline HTML file. `render-view` follows a concrete example through interactive experiments, trade-offs and questions to challenge before approval. Read opens the full source. Review collects pending items. The reader pastes a Respond block back to the owning skill, which updates the Markdown.
-- **Orchestration and maintenance:** `orchestrate`, `close`, `consolidate-sessions`, `improve`, `write-skills`, and `find-skills`.
+- **Maintenance and lifecycle:** `close`, `consolidate-sessions`, `improve`, and `write-skills`.
 
 Third-party skills installed locally—including `grill-me`, `grill-with-docs`,
 `improve-codebase-architecture`, and `teach` from
@@ -76,7 +72,7 @@ portability checks. See [`INVENTORY.md`](INVENTORY.md) for remaining external ha
 - **One skill, one job.** Each live folder has one `SKILL.md`; supporting templates and rules stay beside the skill that consumes them.
 - **Loose inputs, explicit resolution.** Most workflows accept a description, path, task number, or existing artifact and resolve the concrete target before acting.
 - **Evidence before confidence.** Source reads, executed checks, runtime observations, and external documentation support conclusions; a score never replaces evidence.
-- **Separate stages.** Reconnaissance, requirements, design, implementation, review, live QA, and final release gates have different owners.
+- **Separate stages.** Reconnaissance, requirements, design, implementation, review, and QA/release readiness have different owners.
 - **Bounded writes.** Documentation skills separate source roots from documentation roots; review and improvement workflows stage or request approval before broader changes.
 - **Proportional orchestration.** Skills use focused subagents where independent coverage is valuable, while small scopes stay inline.
 - **Markdown is the source; views are build output.** Generated pages are rebuilt from the docs, git-ignored, and never edited or committed.
@@ -155,8 +151,9 @@ remain separate from the live skill inventory.
   and skill kit.
 - [`archive/v2/`](archive/v2/) contains retired v2 skills and the former top-level shared
   documentation sources.
+- [`archive/v3/`](archive/v3/) contains skills retired during v3 consolidation.
 
-Archived material and locally linked third-party skills are not part of the 27 live skills.
+Archived material and locally linked third-party skills are not part of the 21 live skills.
 
 ## License
 

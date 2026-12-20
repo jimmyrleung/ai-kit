@@ -1,8 +1,8 @@
 # ai-kit Inventory (v3)
 
-The live catalog contains 27 skills, with one row per tracked `skills/<name>/SKILL.md`
+The live catalog contains 21 skills, with one row per tracked `skills/<name>/SKILL.md`
 file. The live directory tree is the source of truth. Historical material is preserved under
-[`archive/v1/`](archive/v1/) and [`archive/v2/`](archive/v2/).
+[`archive/v1/`](archive/v1/), [`archive/v2/`](archive/v2/), and [`archive/v3/`](archive/v3/).
 
 ## Skills
 
@@ -29,14 +29,12 @@ file. The live directory tree is the source of truth. Historical material is pre
 | --- | --- | --- |
 | `implement-task` | Normal | Resolves and implements one ad-hoc or documented task end to end, runs relevant verification, and records completion evidence. |
 | `review-implementation` | Normal | Reviews a completed task or task set for correctness, repository fit, simplicity, and regressions before QA execution. |
-| `qa-execution` | Normal | Executes acceptance checks, automated tests, and live validation; records evidence in `specs/<slug>/qa.md` and fixes verified defects within the approved design. |
-| `qa-gates` | Normal | Runs the final readiness gates over a reviewed and QA-tested implementation, records evidence, and produces the GO/NO-GO decision path. |
+| `qa-execution` | Normal | Verifies a finished implementation end-to-end (build, automated tests, live validation, accessibility, spec/task alignment, docs consistency, and release readiness), fixes verified defects with regression tests, and records evidence and the GO/NO-GO decision in `specs/<slug>/qa.md`. |
 
 ### Repository and workflow documentation
 
 | Skill | Invocation | Current role |
 | --- | --- | --- |
-| `guides-and-sensors` | Normal | Scans a repository and proposes project guides, feedback sensors, rules, and local skills for later user review and authoring. |
 | `docs-tasks-creator` | Normal | Inventories supported HTTP, message, GRPC, function, and background-job entry points; creates or refreshes `_docs-tasks.md`, `project-overview.md`, and a `workflows/` scaffold. |
 | `document-workflow` | Normal | Traces one backend or explicitly full-stack operation through real source and writes its canonical workflow document. |
 | `update-workflow-docs` | Normal | Classifies existing workflow docs as Current, Stale, or Unverifiable and updates only stale sections in place. |
@@ -49,29 +47,20 @@ file. The live directory tree is the source of truth. Historical material is pre
 | `triage-learning-content` | Normal | Recommends `TTS`, `TTS_PLUS_REVIEW`, or `READ` for supplied learning content, with scores, review targets, and a 1× listening estimate. |
 | `breakout-session` | Normal | Runs a short Socratic checkpoint in which the user demonstrates previously studied material and receives a scoped go/no-go assessment. |
 
-### Guided decisions
-
-| Skill | Invocation | Current role |
-| --- | --- | --- |
-| `walkthrough` | Normal | Takes an existing list of questions or findings, presents one item per turn by default, and records each disposition in the owning artifact. For a large round it first asks whether to answer on a `render-view` decision page instead. |
-| `walkthrough-implementation` | Normal | Explains recently completed owned work in dependency order, including code, rationale, and verification, before commit or shipping. For a large change set it offers a tour doc rendered as a `render-view` page. |
-
 ### Review views
 
 | Skill | Invocation | Current role |
 | --- | --- | --- |
 | `render-view` | Normal | Builds a guided offline HTML review of specs, techspecs, decision rounds and implementation tours, optionally in English and Brazilian Portuguese. Follow a concrete example, test outcomes, inspect source evidence and review open decisions. Answers, comments and tour progress return through Respond. |
 
-### Orchestration, lifecycle, and skill ecosystem
+### Lifecycle and skill ecosystem
 
 | Skill | Invocation | Current role |
 | --- | --- | --- |
-| `orchestrate` | Normal | Coordinates an ad-hoc multi-agent fan-out, persists worker outputs as they arrive, and consolidates an evidence-backed result. |
 | `close` | Normal | Distills a session into continuation state plus optional durable decisions, learnings, observations, and skill candidates; asks before commits or pushes. |
 | `consolidate-sessions` | Normal | Moves `close` session logs older than the current Sunday-to-Saturday week into weekly folders after the user approves the plan, and keeps current-week sessions and links into `sessions/` intact. |
 | `improve` | Normal | Reviews recorded workflow friction and the improvement backlog, then stages supported proposals for owner disposition instead of directly editing live skills. |
 | `write-skills` | Normal | Authors a focused global or repository-local skill, or refactors a skill that does not trigger reliably. |
-| `find-skills` | Normal | Searches for installable third-party skills, inspects candidates before recommending them, and installs only with authorized scope and destination. |
 
 ## Bundled support files
 
@@ -97,5 +86,6 @@ synchronized as ai-kit skills.
 - `ui-process` recommends the external `taste-skill` and `impeccable` skills for its design
   system and components library steps, but ai-kit does not bundle or install them.
 - Some live handoffs still name retired or absent skills: `triage`, `compile-kb`,
-  `onboard-me`, `audit-skills`, and `implement-fix`. These names are not live skills and are
-  not included in the count above.
+  `onboard-me`, `audit-skills`, `implement-fix`, `find-skills`, `walkthrough`, and
+  `walkthrough-implementation`. These names are not live skills and are not included in the
+  count above.

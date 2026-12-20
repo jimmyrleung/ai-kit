@@ -23,7 +23,7 @@ the [Codex skill documentation](https://learn.chatgpt.com/docs/build-skills).
 Skill selection depends on the host catalog and active metadata policy. Work chains by invoking
 the next skill, not by running an orchestrator: `$lay-of-the-land` (optional) → `$define-reqs`
 → `$techspec` → `$tasks-breakdown` → `$implement-task` → `$review-implementation` →
-`$qa-execution` → `$qa-gates`. Bugs and incidents start with `$bug-investigation`, then
+`$qa-execution`. Bugs and incidents start with `$bug-investigation`, then
 rejoin the same delivery path.
 
 ## Runtime capabilities and feedback

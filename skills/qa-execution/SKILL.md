@@ -1,129 +1,171 @@
 ---
 name: qa-execution
-description: "Verifies a finished implementation against its requirements, spec, implementation plan, and/or tasks. Includes build, tests (unit/integration/e2e), and live validation when applicable with available tools. Apply any corrections or improvements found during the process, and provide a final report with evidences. Use when the user asks for executing QA for a given implementation. Task implementation belongs to implement-task; code-quality review to review-implementation."
+description: "Verifies a finished implementation end-to-end against requirements, specs, tasks, and release readiness, fixes verified defects with regression tests, and produces a GO/NO-GO decision in specs/[slug]/qa.md. Use when executing QA, running build/tests and live validation, checking acceptance criteria, docs consistency, or release readiness, or doing final verification and GO/NO-GO on completed work. Task implementation belongs to implement-task; code-quality review belongs to review-implementation."
 ---
 
 # QA execution
 
-This is a focused QA execution to:
+Verify a finished implementation end-to-end, fix verified defects within the approved design, record evidence in `specs/[slug]/qa.md`, and reach an explicit **GO / NO-GO** decision.
 
-- Confirm a given implementation has the intended behavior with live validation
-- Ensure all acceptance criteria are verified and passes
-- When available, confirm the goals from the requirements doc are met (usually produced with the `define-reqs` skill)
-- Find the root cause of issues that arise during the validation and fix them, hardening the regression tests by adding new test cases to cover them
-- Record evidence of the validation
+Goals:
 
-**IMPORTANT**: you should NOT review code, you should verify the outcome.
+- Confirm the build and automated tests pass before spending time on live validation
+- Verify intended behavior with real-world live validation when applicable
+- Verify every acceptance criterion (AC) with appropriate evidence and confirm requirements goals are met
+- Root-cause and fix defects found during QA, hardening regression tests to cover them
+- Confirm observable spec/task alignment, docs consistency, and release readiness
+- Record all evidence and produce a final **GO / NO-GO** decision
+
+**IMPORTANT**: Do **not** review code style, conventions, or internal architecture — that belongs to `review-implementation`. Verify outcomes, observable contracts, and release readiness. (Any bug fix you make during QA must still follow the repository's `AGENTS.md` and referenced rules.)
 
 ## Real-world testing
 
-The idea is for that QA execution to be as close as possible to a QA engineer or similar validating a given implementation, so it is expected that you use appropriate tools to simulate that behavior, for instance:
+Simulate how a QA engineer validates the feature using the available tools:
 
-- For UI/front-end, it is expected that you use browser tools like playwright MCP, devtools MCP, agent browsers tools or similar.
-- For back-end implementation it is expected that you use appropriate tools to validate the implementation too:
-  - For API calls, it is expected that you use tools to perform requests and analyze responses
-  - For database it is expected that you use MCPs like toolbox or cli tools (`sqlcmd`, `psql`, etc.) to validate how the data lande
-  - For workers, it is expected that you analyze available execution logs
-- And so on
+- **UI / front-end:** Use browser tools (Playwright MCP, DevTools MCP, agent browser tools, or similar) to verify behavior, layout, responsiveness, and accessibility.
+- **APIs / back-end:** Send real requests and inspect responses (status, headers, payloads).
+- **Data stores:** Use database MCPs or CLI tools (`sqlcmd`, `psql`, etc.) to confirm how data landed.
+- **Workers / background jobs:** Inspect execution logs, queues, and side effects.
 
 ## Approach
 
-**The approach should follow each subsection below sequentially.**
+**Follow each section below sequentially.**
 
-### Initial context
+### 1. Resolve target and initial context
 
-1. Read all available references for the implementation you are going to QA: specs (PRD/requirements/techspec/tasks docs/implementation plan/etc.), files, past implementation history, etc.
+1. Accept a loose target: a feature/specs folder, implementation plan, prefix, doc path, or inline description. If you cannot lock down the target implementation, stop and ask the user for details.
 
-2. Read the AGENTS.md file(s) and any referenced documents in it (especially rules) to gather context from each project involved in the implementation to be reviewed.
+2. Read all available artifacts for the target: requirements/PRD, techspec, tasks docs, investigation, implementation plan, and relevant history.
 
-3. Build a list with one verification item per acceptance criteria, and if the implementation includes test scenarios (unit/integration/e2e), associate the verification items with the test scenarios too. This step is completed when each acceptance criteria item have at least one verification item and at least one test scenario (when available) associated.
+3. Read the project `AGENTS.md` file(s) and any referenced rules to know required build/test commands, environment constraints, and standards for any QA-time fixes.
 
-4. Write the initial QA report following the template `skills\qa-execution\references\TEMPLATE.md` under `./specs/[slug]/qa.md`. It is the final outcome that should have all details of the QA execution. Sections that will still be ran (automated tests, accessibility tests, conclusion, etc. can be blank for now).
+4. Check for `review-implementation` evidence. If none is found, record a warning in the QA report and notify the user, then continue (do not hard-block).
 
-### Prepare
+5. When a tasks document exists, verify that every task marked complete has an associated implementation, tracked acceptance criteria, and tests. Record any gap as a finding to resolve or block on.
 
-1. List everything you need up and running for doing the live validation of the implemented feature, making sure you have everything you need. Go back to the user with anything you need them to launch that you can't do by yourself.
+6. Build a verification list with one or more verification items per acceptance criterion, linked to automated test scenarios when available. Match each AC to its required evidence type:
+   - **Testable AC** — automated test reference (test ID and `file:line`)
+   - **Observable runtime/UI AC** — live evidence (screenshot, request/response, logs, DB query output)
+   - **Code-level / non-UI AC** — `file:line` evidence confirming the behavior
+   - **Subjective / manual AC** — ask the user and record their actual confirmation
 
-2. Launch everything and confirm it is up and running and healthy. This step is complete when you have evidence that each element you need for the live validation is running as expected.
+7. Write the initial QA report following [references/TEMPLATE.md](./references/TEMPLATE.md) at `./specs/[slug]/qa.md` (alongside the target spec docs when a spec folder exists). Leave sections not yet run blank for now.
 
-- For APIs, it can be a successful response on the /health endpoint or similar
-- For UI, launch the browser using an available browser tool and confirm you can see the app
-- For database (usually running on docker on local), ensure it is listening on the port it should listen and that you can do a no-op query or similar
-- etc.
+### 2. Build and automated tests
 
-### Execute
+Run cheap automated checks first so broken builds or failing tests are caught before spinning up live services.
 
-Validate each verification item according to their acceptance criteria using the available tools to perform the validation and verify the outcome, including:
+1. Verify that every testable acceptance criterion is covered by automated tests.
 
-- If the application had the intended behavior
-- If the application is in the expected state
-- If any relevant data is in the expected state (applicable when interacting with data stores)
-- If the UI matches the expected design (applicable when interacting with UI/front-end) and responsiveness looks good as well
-- etc.
+2. Run the build (when applicable) and all automated test suites that do not require manually started services (unit, integration, self-contained E2E). Check the repository's coverage target if one is defined.
 
-For each verification item:
+3. If the repository has E2E tests that require services started in **Prepare**, mark them as deferred and run them right after **Prepare**, before interactive live validation.
 
-- Update it in the QA report, marking it as PASS or FAIL and adding any relevant details
-- Capture evidences of the QA execution regardless if they passed or failed, and persist to `.specs/[slug]/evidences/`. Link the evidence to the respective verification item in the QA report
-  - Example of evidences: logs (application logs, browser logs, etc.), request/response (url, header, payload), screenshots, UI state, detailed description and/or workflow tracing, etc.
-- For failed items, add a new bug to the [Bugs found and fixed] section, and reference it in the [Acceptance criteria verified] section
+4. Record every build and test command in `specs/[slug]/qa.md` with an explicit status:
+   - `PASS` — command exited 0 (record exact command and brief result)
+   - `FAIL` — command exited non-zero (record command, 2–3 line failure digest, and resolution)
+   - `BLOCKED` — could not execute due to sandbox/permission/missing toolchain (record command, reason, and resolution)
 
-This step is completed when each verification item is marked as PASS or FAIL with their respective evidences collected and referenced.
+5. **Fail-fast fix rule:** If the build or any automated test fails, fix the root cause inline before moving to **Prepare** (do not mask symptoms; log the defect in `Bugs found and fixed`; add or update a regression test as needed; re-run until green). **Pause and request user approval** if a fix requires changing the techspec or implementation plan.
 
-### Automated tests
+This step is complete when the build and all non-deferred automated test suites pass (or any `BLOCKED` check is recorded with its reason and resolution).
 
-1. Verify that each acceptance criteria is covered by automated tests.
+### 3. Prepare
 
-2. Execute the existing test suites to confirm everything passes (e2e/integration/unit tests).
+1. If live validation is not applicable or cannot run in this environment, record the concrete justification in `specs/[slug]/qa.md`, confirm any subjective/manual ACs with the user, and skip **Execute live validation** and **Accessibility testing** (proceed to **Fix and revalidate** if open bugs exist, otherwise go to **Final readiness checks**).
 
-3. If the repo has a test coverage target, ensure it is met.
+2. Otherwise, list every service, database, browser, or process needed for live validation. Ask the user to start anything you cannot launch yourself.
 
-4. Register the verification and execution results in the QA report
+3. Launch and health-check every required dependency before testing:
+   - APIs: healthy response from `/health` or an equivalent endpoint
+   - UI: launch the app in the browser tool and confirm it renders
+   - Databases / containers: listening on the expected port and answering a no-op query
 
-This step is completed when all test suites have been executed.
+This step is complete when every required dependency is confirmed healthy.
 
-### Accessibility testing
+### 4. Execute live validation
 
-**Only applicable for UI work**: on each screen, use the available browser tool to test keyboard navigation and verify labels and semantics:
+1. If any environment-dependent E2E test suites were deferred from **Build and automated tests**, run them first and record their `PASS` / `FAIL` / `BLOCKED` results.
+
+2. Validate each verification item against its acceptance criterion using real tools, checking:
+   - Intended application behavior and edge flows
+   - Expected application and persisted data state
+   - Expected UI design and responsiveness (for UI work)
+
+3. For any subjective or manual AC, ask the user and record their actual confirmation in the report.
+
+4. For every verification item:
+   - Mark it `PASS`, `FAIL`, or `BLOCKED` in `specs/[slug]/qa.md` with concise details.
+   - Save evidence (screenshots, logs, request/response payloads, DB outputs, workflow traces) under `./specs/[slug]/evidences/` and link it from the verification item — do not paste raw dumps into `qa.md`.
+   - For failed items, log a bug in `Bugs found and fixed` and link the bug ID from `Acceptance criteria verified`.
+
+This step is complete when every verification item is marked `PASS`, `FAIL`, or `BLOCKED` with linked evidence or user confirmation.
+
+### 5. Accessibility testing
+
+**Only applicable for UI work** (skip when there is no UI or live validation was skipped): on each affected screen, use browser tools to verify:
 
 - [ ] Keyboard navigation (Tab, Enter, Esc)
-- [ ] Interactive elements with descriptive labels
-- [ ] Images with appropriate alternative text (`alt`)
+- [ ] Interactive elements have descriptive labels
+- [ ] Images have appropriate alternative text (`alt`)
 - [ ] Adequate color contrast
-- [ ] Forms with labels associated with their fields
+- [ ] Form controls have associated labels
 - [ ] Clear and accessible error messages
 - [ ] Appropriately sized fonts
 
-### Fix and revalidate
+Record results in `specs/[slug]/qa.md` and log any failures in `Bugs found and fixed`.
 
-For each registered bug in the [Bugs found and fixed] section:
+### 6. Fix and revalidate
 
-- Provide a root cause fix. Do not mask the symptoms
-- Add/update a regression test that fails without the fix
-- Revalidate to confirm it passes
-- When it passes, update the status in both the [Bugs found and fixed] and [Acceptance criteria verified] sections of the QA report and add details for the fix, including new collected evidence to confirm it is working.
+Skip this step if no open bugs were found in Steps 4–5.
 
-**IMPORTANT**: if the fix requires a change in the implementation plan or techspec, pause and request approval for the user providing details (why is it needed, what will be done, etc.)
+For each open bug in `Bugs found and fixed`:
 
-This step is completed when each failed item of the QA report passes and has associated tests covering it, or when the failed item is explicitly blocked by the user.
+1. Apply a root-cause fix following the repository's `AGENTS.md` rules. Do not mask symptoms.
+2. Add or update a regression test that fails without the fix.
+3. Revalidate the affected flow and capture new evidence under `./specs/[slug]/evidences/` confirming it passes.
+4. Update both `Bugs found and fixed` and `Acceptance criteria verified` in `specs/[slug]/qa.md` with the fix details, regression test reference, and new evidence link.
 
-### Post-execution
+**IMPORTANT**: If a fix requires changing the implementation plan or techspec, pause and request user approval with details on why it is needed and what will change.
 
-1. Calculate and record the confidence score for the QA execution in the QA report, according to the following guidance:
+**Final green re-run:** Whenever any code or test changed in this step, re-run the full build and automated test suites (including any deferred E2E tests) to confirm zero regressions, and update `Build and automated tests` in `specs/[slug]/qa.md`.
 
-- Use an explicit 0–100% assessment for the scoped conclusion or next workflow step. This is a structured judgment of evidence and remaining uncertainty, not a calibrated probability of correctness, success, or safety. A score never supplies facts, turns worker agreement into proof, passes an unrun/failed check, or grants authorization.
+This step is complete when every failed item passes with covering tests, or is explicitly blocked or accepted by the user.
 
-- Confidence score factors and weights:
-  - Requirement/AC and changed-scope coverage 30%
-  - Direct source and executed-check evidence for the claimed stage 35%
-  - Data-flow, dependency and environment understanding 20%
-  - Risk and regressions 15%. 
+### 7. Final readiness checks
 
-2. Gracefully stop running any services or background processes you've launched (only the ones you launched, do not touch processes that belong to other worktrees or the user)
+1. **Observable spec and task alignment:** Confirm that shipped observable contracts match the spec (endpoints/APIs, request/response shapes, data models, integrations) and that every completed task in the tasks document has implementation, AC coverage, and executed tests.
 
-3. Provide a concise and brief final review summary for this whole process with a summary of the confidence score at the end. The confidence score you be in the following format:
+2. **Docs consistency:** Confirm specs and repository docs align with what actually shipped (including any QA-time fixes):
+   - Did implementation or QA fixes reveal a gap a doc should record?
+   - Are file paths, function names, and API signatures in docs consistent with what shipped?
+   - Are there stale docs or outdated decisions?
+   Update docs when in scope, or record remaining doc follow-ups clearly.
 
-```
+3. **Release readiness checklist:** Build a concise checklist of everything required to release safely (migrations, env vars, configuration, feature flags, infra changes, rollout/manual steps) and verify each item. Every item must either be checked `[x]` or carry an explicit justification (e.g., `"user must apply migration manually before deploy"`, `"cannot verify from local environment"`).
+
+Record all three subsections in `specs/[slug]/qa.md`.
+
+### 8. Post-execution and GO/NO-GO
+
+1. Gracefully stop any services or background processes you launched during this run (only the ones you launched; never touch processes belonging to the user or other worktrees).
+
+2. Calculate and record the confidence score in `specs/[slug]/qa.md`:
+   - Use an explicit 0–100% assessment for the scoped conclusion or next workflow step. This is a structured judgment of evidence and remaining uncertainty, not a calibrated probability of correctness, success, or safety. A score never supplies facts, turns worker agreement into proof, passes an unrun/failed check, or grants authorization.
+   - Factors and weights:
+     - Requirement/AC and changed-scope coverage: 30%
+     - Direct source and executed-check evidence for the claimed stage: 35%
+     - Data-flow, dependency, and environment understanding: 20%
+     - Risk and regressions: 15%
+
+3. Determine and record the final **GO / NO-GO** decision in `specs/[slug]/qa.md`:
+   - If any build, automated test, acceptance criterion, task closure, or critical readiness check is `FAIL` or unaccepted `BLOCKED`, the decision is **NO-GO** with explicit reasons.
+   - If all checks pass (and any skipped live validation or manual release items have valid justifications or user confirmations), recommend **GO** and ask the user for final **GO / NO-GO** sign-off.
+
+4. Present a concise final summary ending with the decision and confidence score in this format:
+
+```text
+Decision: GO (pending your sign-off) | NO-GO — {reason}
 Confidence: X% - {justification}
 Remaining uncertainty: {justification}
 ```
