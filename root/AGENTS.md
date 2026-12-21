@@ -72,6 +72,7 @@ Confirm with the user what to keep and what to remove.
 
 - Read a file end-to-end before proposing edits to it or agreeing with claims about its contents.
 - Never edit before reading, and never assert facts about a file you have not opened in the current session.
+- When a file may contain credentials, inspect it without echoing values. For searches and diffs, return paths, key names or explicitly selected non-sensitive fields. Apply the same limit to delegated work. If an edit requires reading the whole file, inspect all fields with sensitive values suppressed.
 
 ## Spec & doc updates
 

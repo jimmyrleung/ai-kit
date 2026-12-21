@@ -28,7 +28,7 @@ Close out a working session:
 - **Dead ends — what did NOT work**: approaches tried and abandoned, so they're not re-attempted.
 - **Open tasks / next step**: what's unfinished and the _concrete_ next action. Pull from the active task list if one exists.
 - **References**: external URLs, tickets, dashboards, doc links mentioned this session.
-- **Files touched**: run `git status --short` and `git diff --stat HEAD` (read-only; safe).
+- **Files touched** — Start from files touched in this session. In a Git worktree, check `git status --short --untracked-files=all`. Use `git diff --stat HEAD` only when HEAD exists. Include known session commits separately. Outside Git, use the session record and flag any gaps.
 
 3. Document session findings, categorizing each one into:
 

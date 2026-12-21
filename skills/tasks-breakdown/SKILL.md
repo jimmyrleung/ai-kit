@@ -34,7 +34,7 @@ Ensure you have enough information to get started on the tasks breakdown. It is 
 
 1. Inventory the work: requirements, acceptance criteria, technical decisions, components, test scenarios, migrations, config. change, infrastructure, DI registration, etc. and group by logical boundary.
 
-2. Size each candidate to the grain using Sizing; keep an atomic L task only with the stated reason rather than applying a conflicting fixed time cutoff.
+2. Use S for a small change with one clear check, M for a complete, independently testable change, and L for a change that spans several components or checkpoints. Split L where each part can be verified separately. If the parts must land together, state why. Estimate time separately.
 
 ### Define the order
 
@@ -45,7 +45,7 @@ Ensure you have enough information to get started on the tasks breakdown. It is 
 - good: work on repo 1 → work on repo 2 (which depends on repo 1 work) → work on repo 3 → complete work
 - bad: work on repo 1 → work on repo 2 → work on repo 1 again → work on repo 3 → work on repo 2 again → ...
 
-3. Order the work by dependencies and resource conflicts, identifying which ones could run in parallel.
+3. Order the work by dependencies and resource conflicts, identifying which ones could run in parallel. Before proposing parallel tasks, trace each build and test using only the starting tree and declared prerequisites. Check for shared files, fixtures and build resources. If a task needs a sibling’s changes, add the dependency. For a resource conflict, state how to isolate it or run the tasks in sequence.
 
 - Ideally, we should follow an order that makes sense: infra → config → database → backend → frontend → tests
 - For multi-repo work, follow the previous structure, but within each repo: repo 1 (infra → config → database → backend → frontend → tests), then repo 2 (infra → config → database → backend → frontend → tests), then repo 3 (infra → config → database → backend → frontend → tests)

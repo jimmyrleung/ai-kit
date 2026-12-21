@@ -21,6 +21,7 @@ Consolidate sessions older than the current week (Sunday to Saturday) into a wee
   - Sessions already consolidated into weekly folders should stay the same
 
 4. Build a consolidation plan following the [Consolidation guidance] below, and confirm it with the user before starting.
+   Build the plan from a file listing. Count the sessions and files, flag repeated draft names across the selected weeks and agree on merge scope in the existing plan review. Keep every source version and its companion files until the owner accepts the merge. Preserve the skill name, description and working links.
 
 5. Once approved, execute the consolidation.
 

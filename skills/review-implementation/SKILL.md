@@ -128,6 +128,8 @@ Proceed with applying all review findings and refactors approved by the user.
 
 **IMPORTANT**: You must re-run any checks, build, tests, and live validations recorded on the task to confirm its behavior and document its results, indicating it was done in the review phase.
 
+For a concurrency fix, repeat the failing operation order or workload in an authorized test environment. Compare with the pre-fix evidence. If a partial fix is known, verify that the check catches it. If the conditions cannot be reproduced, state exactly what remains unverified.
+
 ### Post-review
 
 1. Re-compute the confidence score using the same guidance, weights, and factors of the [Verify findings steps], now with the review findings applied.

@@ -97,7 +97,8 @@ This step is complete when every required dependency is confirmed healthy.
 4. For every verification item:
    - Mark it `PASS`, `FAIL`, or `BLOCKED` in `specs/[slug]/qa.md` with concise details.
    - Save evidence (screenshots, logs, request/response payloads, DB outputs, workflow traces) under `./specs/[slug]/evidences/` and link it from the verification item — do not paste raw dumps into `qa.md`.
-   - For failed items, log a bug in `Bugs found and fixed` and link the bug ID from `Acceptance criteria verified`.
+   - Before logging a product bug, check the expected result against the acceptance criterion and verify the actual starting state and target. If the script was wrong, keep the original evidence, explain the correction and link the rerun. Leave the item unresolved until verified.
+   - For confirmed product defects, log a bug in `Bugs found and fixed` and link the bug ID from `Acceptance criteria verified`.
 
 This step is complete when every verification item is marked `PASS`, `FAIL`, or `BLOCKED` with linked evidence or user confirmation.
 
@@ -124,6 +125,7 @@ For each open bug in `Bugs found and fixed`:
 1. Apply a root-cause fix following the repository's `AGENTS.md` rules. Do not mask symptoms.
 2. Add or update a regression test that fails without the fix.
 3. Revalidate the affected flow and capture new evidence under `./specs/[slug]/evidences/` confirming it passes.
+   For a concurrency fix, repeat the failing operation order or workload in an authorized test environment. Compare with the pre-fix evidence. If a partial fix is known, verify that the check catches it. If the conditions cannot be reproduced, state exactly what remains unverified.
 4. Update both `Bugs found and fixed` and `Acceptance criteria verified` in `specs/[slug]/qa.md` with the fix details, regression test reference, and new evidence link.
 
 **IMPORTANT**: If a fix requires changing the implementation plan or techspec, pause and request user approval with details on why it is needed and what will change.
