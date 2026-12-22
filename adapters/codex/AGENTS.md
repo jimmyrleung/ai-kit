@@ -1,11 +1,8 @@
 # ai-kit — Codex instruction layer (v3)
 
-This file is the Codex-side counterpart of the kit's Claude conventions. It is **additive
-instruction only** — it changes nothing in the canonical ai-kit skills. Codex consumes it
-when it sits at an instruction-cascade location: paste it below the include point of your
-private `~/.codex/AGENTS.md`, or copy it to the root of a project you run Codex in
-(`AGENTS.override.md` in the home dir takes precedence; combined cap
-`project_doc_max_bytes` = 32 KiB).
+These notes provide optional Codex mechanics for projects. The common sync links
+[`root/AGENTS.md`](../../root/AGENTS.md) to `~/.codex/AGENTS.md` for global conventions.
+Use a project's instruction file if you want to include specific adapter guidance.
 
 > Originated in the v2 skill-centric refactor and refreshed for the **v3 kit**. Provider mechanics are
 > checked against the [Codex Agent Skills documentation](https://learn.chatgpt.com/docs/build-skills)
@@ -22,9 +19,10 @@ the [Codex skill documentation](https://learn.chatgpt.com/docs/build-skills).
 
 Skill selection depends on the host catalog and active metadata policy. Work chains by invoking
 the next skill, not by running an orchestrator: `$lay-of-the-land` (optional) → `$define-reqs`
-→ `$techspec` → `$tasks-breakdown` → `$implement-task` → `$review-implementation` →
+→ `$create-implementation-plan` → `$implement-task` → `$review-implementation` →
 `$qa-execution`. Bugs and incidents start with `$bug-investigation`, then
-rejoin the same delivery path.
+rejoin the same delivery path. Ask for a spec only to stop after technical design and
+test scenarios. Use `$tasks-breakdown` for tasks from an already approved design.
 
 ## Runtime capabilities and feedback
 
@@ -50,11 +48,11 @@ records. Each consuming skill owns its workflow artifact names and output locati
 
 ## Private instruction refresh
 
-This file is a public mechanics layer, not a copy of private conventions. If it is copied
-into `~/.codex/AGENTS.md` or a project instruction file, manually refresh the copied
-`kit-mechanics` block after adapter edits. No repository script or sync wrapper may overwrite
-that private file. Compare only the delimited block with this public adapter; never print or
-overwrite private text during the check.
+Edits through the global symlink change the public checkout. Keep private text separate.
+Sync leaves `~/.codex/AGENTS.override.md` untouched and warns that it may take precedence.
+If you copied these notes into a project instruction file, manually refresh the delimited
+`kit-mechanics` block after adapter edits. Compare only that block with this public
+adapter. Never print or overwrite private text during the check.
 
 ## Common sync posture
 

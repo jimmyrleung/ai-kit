@@ -125,8 +125,8 @@ Before asserting "no event / no error / not used / nobody sets this":
 - Summary of the confidence score in the following format:
 
   ```
-  Confidence: X% - {justification}
-  Remaining uncertainty: {justification}
+  Confidence: X% - {diagnosis, hypothesis or mitigation and supporting evidence}
+  Remaining uncertainty: {unverified assumption or gap and how it could change the diagnosis or fix}
   ```
 
 So the user can make a decision: choose one of the proposals or iterate on the investigation.

@@ -1,13 +1,17 @@
 ---
-name: create-implementation-tasks
-description: "Designs the implementation blueprint for a defined feature, greenfield, refactor / tech-debt, bug-fix, hotfix, or incident-remediation work already broken down in tasks. Use to write a technical specification, design doc, implementation/refactor plan, or impact analysis from an analysis, reviewed investigation, requirements, or high-level plan, including task decomposition; Produces all implementation tasks required to complete that implementation;"
+name: create-implementation-plan
+description: "Creates a technical implementation plan with a design specification (techspec.md) and ordered, testable tasks. Use when asked to write a techspec, design a solution, plan implementation, assess the impact of a fix, or turn requirements or a reviewed investigation into a plan. Covers features, greenfield projects, refactors, technical debt, bug fixes, hotfixes and incident remediation. Supports spec-only requests. For tasks from an already approved design, use tasks-breakdown."
 ---
 
-# create-implementation-tasks
+# Create an implementation plan
 
 ## Goal
 
-Produce the committed technical specification for defined work broken down in tasks: a developer can complete the implementation by following each task of the designed blueprint. You DECIDE and SPECIFY — one approach, file-by-file, with the tests that lock each behavior.
+Turn defined work into a technical design a developer can implement and verify. Keep implementation outside this planning step.
+
+- **Full plan (default).** Write `techspec.md`, propose ordered tasks and dependencies, then wait for approval before writing `tasks.md` and `task_NN.md`.
+- **Spec only.** When the user asks only for a technical specification, design or impact analysis, finish after the spec and its test plan. Leave task files untouched.
+- **Tasks only.** For a breakdown of an already approved design, use `tasks-breakdown`. Preserve the existing design.
 
 ## Approach
 
@@ -32,10 +36,9 @@ Inspect the input(s) end-to-end and confirm its understanding.
 - feature integration: implement a new feature or updating an existing feature in an existing codebase
 - greenfield: new implementation on an empty or non-existing repo (or an existing repo but no codebase detected)
 - refactor or techdebt: reestructuring, consolidating, eliminating tech-debt, etc. - any work that indicates no new capability
-- bugfix:
-- if you detect it is an initial analysis/scope definition, an investigation, or an exploration, suggest the following skills:
-  - initial analysis / scope definition → `define-reqs`
-  - investigation/exploration → `lay-of-the-land` or simply fan-out of explore agents
+- bug fix, hotfix or incident remediation: design a correction from a reviewed diagnosis.
+
+For an undefined change use `define-reqs`. For a failure with an unknown cause use `bug-investigation`. For a map of current behavior use `lay-of-the-land`.
 
 2. If you can't infer from the input, confirm with the user the detected mode.
 
@@ -75,8 +78,6 @@ Read the `AGENTS.md` / `CLAUDE.md` and any associated rules and architectural gu
 Ask any questions to the user that the previous exploration couldn't answer or any decisions that the user needs to make. Examples are: domain questions, workflows and data flows, expected behavior, external dependencies, interfaces, critical path, testing, etc.
 
 ### Consolidate and design
-
-With full context gathered and questions answered, consolidate everything and proceed to consolidating everything.
 
 Plan file-by-file. API contracts, data models, components — only what this work actually needs. Key algorithms, error paths, edge cases, and the tests that lock each behavior.
 
@@ -130,22 +131,25 @@ Factors and weights:
 You should include the breakdown in the final techspec document, but also report a summary of it to the user at the end after writing the document in the following format:
 
 ```
-Confidence: X% - {justification}
-Remaining uncertainty: {justification}
+Confidence: X% - {design decision and supporting evidence}
+Remaining uncertainty: {unverified assumption or gap and how it could change the design}
 ```
 
-### Write the techspech
+### Draft the technical specification
 
-1. With the exploration, consolidation and design done:
+Read `./references/TEMPLATE.md` and apply the selected mode's guidance. Use the existing requirements folder or `specs/<slug>/` for all outputs. Draft the design, observable acceptance criteria and implementation map before reviewing test coverage.
 
-- Read `./references/TEMPLATE.md` thoroughly
-- According to the detected mode additional guidance, define the final template structure
-- Write the techspec document following the final template structure defined
-- This step can be considered done when every section of the template is filled out
+### QA-scenario pass
 
-2. Write the techspec doc: write it within `./specs/[slug]/techspec.md` where slug is a given task/user story identifier (an id, a snake_case_meaningful_name, etc.). If the input was a requirements doc, put the techspec alongside it.
+Review the draft independently with one authorized worker when available. Otherwise make a separate pass and state that it lacked an independent reviewer.
 
-### Break it down in tasks
+- Map every promised behavior to an acceptance criterion and at least one scenario with an expected result. Mark priority and whether the check is automated or manual.
+- Cover normal behavior, failure modes, relevant edge cases and changed integration boundaries. Include broader accessibility, device or security checks when the risk warrants them.
+- For performance-sensitive work, use the repository's regression checks and baselines when available. Otherwise record the risk and a manual check. Never invent thresholds.
+
+Resolve uncovered behavior or flag the open question. Write `techspec.md` with the reviewed test plan. For a spec-only request, go directly to Review.
+
+### Propose implementation tasks
 
 1. Inventory the work: requirements, acceptance criteria, technical decisions, components, test scenarios, migrations, config. change, infrastructure, DI registration, etc. and group by logical boundary.
 
@@ -163,7 +167,7 @@ Remaining uncertainty: {justification}
 - Ideally, we should follow an order that makes sense: infra → config → database → backend → frontend → tests
 - For multi-repo work, follow the previous structure, but within each repo: repo 1 (infra → config → database → backend → frontend → tests), then repo 2 (infra → config → database → backend → frontend → tests), then repo 3 (infra → config → database → backend → frontend → tests)
 
-6. Ensure every task contains tests or explicitly says "tests for this task are covered in Task X" - none should be silently uncovered.
+6. Assign each scenario to a task. Each task names its own checks or points to the task that owns them. Explain any unavailable verification.
 
 7. Propose the implementation order: Build a list of tasks and also the dependency graph according to the following guidance:
 
@@ -172,10 +176,9 @@ Remaining uncertainty: {justification}
 
 8. Present the list and the dependency graph to the user and ask for confirmation. Include the confidence score summary according to the following guidance:
 
-    ````markdown
     ```
-    Confidence: X% - {justification}
-    Remaining uncertainty: {justification}
+    Confidence: X% - {task order and evidence for its dependencies}
+    Remaining uncertainty: {unverified assumption or gap and which work it could block or reorder}
     ```
 
     and for getting these numbers, you should follow the following confidence score guidance:
@@ -191,8 +194,7 @@ Remaining uncertainty: {justification}
     - Test/AC ownership and executable checks 25%
     - Task boundaries, sizing and path grounding 15%
 
-    **IMPORTANT**: You should include the breakdown details in the final tasks-breakdown document.
-    ````
+    Include the breakdown in `tasks.md`.
 
 9. Once approved, write the tasks document:
 
@@ -203,4 +205,4 @@ Remaining uncertainty: {justification}
 
 ### Review
 
-At the end, provide a copy-paste prompt to launch a separate agent for an adversarial review for the written techspec doc and tasks breakdown according to this whole process.
+Provide a copy-paste prompt for an adversarial review of the technical design, scenario coverage and, if written, the task breakdown. When feedback comes back through `render-view`, apply confirmed decisions to the source plan, keep unresolved questions open and refresh affected views.

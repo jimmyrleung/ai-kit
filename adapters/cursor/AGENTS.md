@@ -24,9 +24,10 @@ shared `SKILL.md` body receives no provider transform.
 
 Skill selection depends on the host catalog and active metadata policy. Work chains by invoking
 the next skill, not by running an orchestrator: `/lay-of-the-land` (optional) → `/define-reqs`
-→ `/techspec` → `/tasks-breakdown` → `/implement-task` → `/review-implementation` →
+→ `/create-implementation-plan` → `/implement-task` → `/review-implementation` →
 `/qa-execution`. Bugs and incidents start with `/bug-investigation`, then
-rejoin the same delivery path.
+rejoin the same delivery path. Ask for a spec only to stop after technical design and
+test scenarios. Use `/tasks-breakdown` for tasks from an already approved design.
 
 ## Runtime capabilities and feedback
 

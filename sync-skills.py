@@ -32,7 +32,7 @@ ACTION_PROGRESS_PENDING = "pending"
 ACTION_PROGRESS_REPLACEMENT_AUTHORIZED = "replacement-authorized"
 # Files under root/, each symlinked to these paths relative to the user home.
 ROOT_FILES = {
-    "AGENTS.md": (Path(".agents", "AGENTS.md"), Path(".claude", "CLAUDE.md")),
+    "AGENTS.md": (Path(".agents", "AGENTS.md"), Path(".claude", "CLAUDE.md"), Path(".codex", "AGENTS.md")),
 }
 ROOT_COPIES = {
     "AGENTS.md": (Path(".gemini", "config", "AGENTS.md"),),
@@ -678,7 +678,7 @@ class SyncEngine:
             elif live["state"] == "file" and path.read_bytes() == source.read_bytes():
                 action = "replace"
             elif live["state"] == "file":
-                conflicts.append(f"root-file-conflict: {path} differs from {source}; merge it into the repository file, then move it away")
+                conflicts.append(f"root-file-conflict: {path} differs from {source}. Preserve private instructions separately before enabling the shared link.")
                 continue
             elif live["state"] == "link":
                 conflicts.append(f"root-file-conflict: {path} points to {live['resolved_target']}")
@@ -1339,7 +1339,8 @@ def parser() -> argparse.ArgumentParser:
         description=(
             "Synchronize canonical ai-kit skills into ~/.claude/skills and ~/.agents/skills, "
             "register skills/ in ~/.gemini/config/skills.json for Antigravity, symlink root/AGENTS.md "
-            "to ~/.agents/AGENTS.md and ~/.claude/CLAUDE.md, and copy it to ~/.gemini/config/AGENTS.md."
+            "to ~/.agents/AGENTS.md, ~/.claude/CLAUDE.md and ~/.codex/AGENTS.md, "
+            "and copy it to ~/.gemini/config/AGENTS.md."
         )
     )
     result.add_argument("--dry-run", action="store_true", help="print the complete plan without changing state")
@@ -1377,6 +1378,9 @@ def main(argv: list[str] | None = None) -> int:
         repo_root = Path(__file__).resolve().parent
         engine = SyncEngine(repo_root, args.home, args.preserve)
         engine.load()
+        override = engine.home / ".codex" / "AGENTS.override.md"
+        if not (args.uninstall or args.prune) and entry_exists(override):
+            print(f"WARNING — {override} may take precedence over the shared Codex instructions.", file=sys.stderr)
         if args.check:
             if engine.manifest is not None and engine.manifest["transaction"] is not None:
                 raise SyncError("incomplete: prepared transaction exists; rerun apply/uninstall to recover it")

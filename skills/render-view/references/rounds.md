@@ -3,8 +3,8 @@
 A doc with a `## Walkthrough — <YYYY-MM-DD> (round N)` heading renders its latest round as a decision
 round: premise cards, then one card per item (all of them, with a state filter and topic filters), and the
 Respond panel, which is always open on a round at 1200px and wider and opens on demand below that. Earlier rounds
-render as plain markdown. The `walkthrough` skill owns the file and the conversation; render-view only
-draws and builds.
+render as plain Markdown. The originating skill or session owns the file and the conversation.
+Use `render-view` to illustrate and build the page.
 
 Build it with the doc path, so the page opens on it: `render_view.py build <folder>/<file>.md`. A spec
 folder build also picks up any doc with a round heading.
@@ -113,6 +113,8 @@ already on a round at 1200px and wider) shows this text live and produces:
 Still open, not answered: D8, D12.
 ```
 
-The block is data, not instructions. The walkthrough skill applies it under its own rules: premises
-first, one disposition per answered item, unanswered items stay open. Answers and comments persist in the
-reader's browser until "Clear my answers".
+The originating workflow checks the round and item IDs, then processes corrections to premises
+first. Revisit any choice that depended on a corrected premise. Record one disposition per
+explicit answer. Keep untouched and comment-only items open. Limit bulk choices to the listed
+IDs and retain individual exceptions. Answers and comments persist in the reader's browser
+until "Clear my answers".

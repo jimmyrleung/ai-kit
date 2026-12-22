@@ -1,6 +1,6 @@
 ---
 name: define-reqs
-description: "Maps entry points, existing patterns, scope, and risks for a defined feature integration, new project, or refactor / tech debt, producing a complete requirements document. Use when asked to analyze, audit, scope, or map upcoming work before design or implementation. Produces requirements.md; should not be used to explore/investigate current-state without a defined change/new work; solution design belongs to techspec."
+description: "Maps entry points, existing patterns, scope and risks for a defined feature, new project, refactor or technical debt. Use when asked to analyze, audit, scope or map upcoming work before design or implementation. Produces requirements.md. Use lay-of-the-land for current behavior and create-implementation-plan for technical design."
 ---
 
 # define-reqs - pre-implementation reference map and scope definition
@@ -106,10 +106,11 @@ Files modified / created, APIs called or created, DB tables / models, state mana
 
 Check the map against the request and inspected source. A missing load-bearing fact blocks the
 dependent recommendation; record the uncertainty and next probe. Write the useful authorized
-draft, clearly marking unverified portions. Calculate and report the analysis rubric from the confidence contract. Below the effective
-threshold, block dependent recommendations and phase advancement while continuing authorized
-independent exploration and an explicitly partial draft. A score or worker agreement is neither
-evidence nor permission.
+draft, clearly marking unverified portions. Calculate and report the analysis rubric from the
+confidence contract. If the user's confidence policy requires a stop, ask for clarification
+and wait before continuing. Otherwise, below the effective threshold, block dependent
+recommendations and phase advancement while continuing authorized independent exploration
+and an explicitly partial draft. A score or worker agreement is neither evidence nor permission.
 
 #### Confidence score
 
@@ -128,8 +129,8 @@ Factors and weights:
 You should include it in the final requirements document, but also reporta summary of it to the user at the end after writing the document in the following format:
 
 ```
-Confidence: X% - {justification}
-Remaining uncertainty: {justification}
+Confidence: X% - {scope supported by the request and inspected sources}
+Remaining uncertainty: {unverified assumption or gap and which requirement or caller it could exclude}
 ```
 
 ### Write requirements doc

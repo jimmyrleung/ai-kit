@@ -19,8 +19,8 @@ summarize the content, generate audio, or manage a reading queue.
 - **Orchestrated:** another workflow needs a consumption recommendation — return only the JSON block.
 
 ## When NOT to use (handoffs)
-- Routing an engineering request → the triage skill (unrelated despite the name).
-- Synthesizing already-consumed content into a KB → the compile-kb skill.
+- Routing an engineering request → identify the requested outcome and choose the corresponding engineering workflow directly.
+- Synthesizing already-consumed content into a KB → follow the repository's knowledge workflow. If none exists, provide a synthesis in chat unless the user specified a destination.
 - "Summarize this article" → not this skill; a summary is what this skill refuses to be.
 - Generating audio or a TTS narration script → downstream workflow (a future prepare-for-tts).
 - Post-consumption "what is worth remembering" (DONE / REVISIT / STUDY) → future sibling skill.

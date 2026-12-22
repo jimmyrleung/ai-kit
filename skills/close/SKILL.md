@@ -44,7 +44,10 @@ Close out a working session:
   - a hard-won fact about _this_ codebase that any agent (or teammate) should know next session
   - anything that would improve an agent experience in a future session in this repo?
 
-- **(b) → local skills candidates**: situational things that could be extracted to local skills, like: "where-to-find-X" or "how-to-do-Y"
+- **(b) → local skill candidates**: reusable project workflows. Before proposing a draft, search the project's active skills and earlier drafts in both session and weekly folders under `sessions/`. Read likely matches and compare the trigger and intended outcome. Keep one candidate per project and purpose.
+  - If a live skill already covers the workflow, record only new evidence or a gap as an observation.
+  - If a draft already covers it, link the draft in this session's `SUMMARY.md` and record any new evidence, proposed change or conflict there. Preserve prior drafts. If several versions match, link them for consolidation.
+  - Draft a new candidate only for a distinct purpose. Similar names alone do not establish a match. If uncertain, flag the possible overlap in the retrospective before drafting.
 - **(c) → decisions**: important decisions made that are candidates to be ingested into a knowledge base, llm wiki, etc.
 - **(d) → observations**: evidence of how a skill/workflow performed (friction, a missing capability, a workflow step that drifted). _Ambiguous_ stuff that needs batch review later, not a snap memory write. These are intended to be used as evidence for the `improve` skill
 - **(d) → logs**: continuation state only: the concrete next step, blockers, dead ends, artifact links. State, not knowledge — if it would still be true in a month, it's `long-term memory` and not `logs`
@@ -60,7 +63,7 @@ Close out a working session:
 
 In the private repo, you should persist:
 
-- `observations`, under `~/.agents/observations/`
+- Save each new observation as a separate Markdown file under `~/.agents/observations/` with a unique, stable filename. For follow-up evidence, reference the earlier note so `improve` can group them.
 
 ### Local repo
 
@@ -69,7 +72,7 @@ In the local repo, you should create a new `./sessions/yyyyMMddhhmmss_[slug]/` f
 - `SUMMARY.md` → the session summary
 - `LOGS.md` → continuation logs following [Session logs guidance] below
 - `long_term_memory.md` → `long-term memory` what should be added to either `AGENTS.md` or `rules/`
-- `skills/[skill_draft].md` → one `skill draft` md document for each `local skills candidates`
+- `skills/[skill_draft].md` → one draft for each new local skill candidate approved in the retrospective. For an existing candidate, keep the link and new evidence in `SUMMARY.md` instead.
 - `decisions/[decision].md` → one `decision` md document for the most important decisions, ADR style
 
 > Important: the user is responsible for reviewing and deciding if something goes into `AGENTS.md` `rules/` or `skills` - you should just write the drafts within the sessions folder

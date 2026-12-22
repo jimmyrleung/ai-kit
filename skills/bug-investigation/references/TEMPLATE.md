@@ -10,7 +10,7 @@
 
 ## Confidence score
 
-[Detailed breakdown of the confidence score]
+[Break down the score for the diagnosis, hypothesis or mitigation. Name the supporting evidence, any unverified assumption and how it could change the proposed fix or next probe.]
 
 ## Bug understanding
 

@@ -4,7 +4,7 @@ A skill-centric kit for AI-assisted engineering across Claude Code, OpenAI Codex
 Cursor CLI, and Antigravity (`agy`). The live catalog covers discovery, requirements, design,
 implementation, review, QA, documentation, learning, review views, and session improvement.
 
-This is the current **v3** skill set. Its source of truth is the 21 tracked skills under
+This is the current **v3** skill set. Its source of truth is the 20 tracked skills under
 [`skills/`](skills/); each skill owns its process and any bundled templates or references.
 The complete v1 kit and material retired during the v3 review remain under
 [`archive/`](archive/).
@@ -13,12 +13,12 @@ The complete v1 kit and material retired during the v3 review remain under
 
 ```
 ai-kit/
-├── skills/          21 live skills, each rooted at skills/<name>/SKILL.md
+├── skills/          20 live skills, each rooted at skills/<name>/SKILL.md
 ├── root/            Global agent instructions (AGENTS.md) synced into the user home
 ├── adapters/        Codex and Cursor compatibility guidance and sync wrappers
 ├── loops/           Small reusable goal prompts
 ├── sync-skills.py   Common skill-link synchronization engine
-└── archive/         The deprecated v1 kit and material retired from v2
+└── archive/         The v1 kit and material retired from v2 and v3
 ```
 
 See [`INVENTORY.md`](INVENTORY.md) for every live skill, its invocation mode, current role,
@@ -31,22 +31,41 @@ For a defined feature, greenfield project, or refactor, the live end-to-end path
 ```text
 lay-of-the-land (optional reconnaissance)
   → define-reqs
-  → techspec
-  → tasks-breakdown
+  → create-implementation-plan
   → implement-task (one task at a time)
   → review-implementation
   → qa-execution
 ```
 
 Small, already-defined work can enter later in the chain. Each skill resolves its own target
-and prerequisites. `create-implementation-tasks` can replace the `techspec` → `tasks-breakdown`
-pair with one pass that writes the techspec and the task files together.
+and prerequisites. [Create an implementation plan](skills/create-implementation-plan/SKILL.md)
+turns requirements into a technical design, test scenarios and an ordered proposal. You
+approve the task breakdown before the skill writes task files.
+
+Use **Review only** for findings without project edits. **Review and fix** lets the
+agent correct confirmed defects within the authorized scope. **Review and improve**
+also covers specifically approved refactors or improvements.
+The [implementation loop examples](loops/task-implementation.md) explicitly authorize
+in-scope fixes. Starting a loop on its own grants no extra permissions.
+
+Implementation and review can reuse a passing deterministic check when its scope,
+inputs and environment still match. Cite the original run in the task notes.
+[Final QA](skills/qa-execution/SKILL.md) runs the full applicable checks independently.
+Use **Verification only** for findings without repairs. **QA and repair** diagnoses
+failures before making authorized fixes. A required check that cannot run stays
+`BLOCKED` and prevents a GO recommendation unless the owner accepts that specific risk.
+
+| What you need | Skill | Output |
+| --- | --- | --- |
+| Design and tasks from requirements | `create-implementation-plan` | `techspec.md`, then `tasks.md` and `task_NN.md` after approval |
+| Only the design or impact analysis | `create-implementation-plan` with a spec-only request | `techspec.md` with the test plan |
+| Tasks for an approved design | `tasks-breakdown` | `tasks.md` and `task_NN.md` after approval |
 
 Bugs and incidents start with evidence-based diagnosis, then join the same delivery path:
 
 ```text
 bug-investigation
-  → techspec (fix or hotfix mode)
+  → create-implementation-plan (fix or hotfix mode)
   → implement-task
   → review-implementation
   → qa-execution
@@ -58,7 +77,7 @@ Documentation has its own related set: `docs-tasks-creator` inventories handlers
 
 - **UI design:** `ui-process` takes a new UI or redesign through context, research, branding, a design system, and a components library before any prototype is built.
 - **Learning:** `breakout-session` and `triage-learning-content`.
-- **Review views** guide readers through a spec, techspec, decision round or implementation tour in a single offline HTML file. `render-view` follows a concrete example through interactive experiments, trade-offs and questions to challenge before approval. Read opens the full source. Review collects pending items. The reader pastes a Respond block back to the owning skill, which updates the Markdown.
+- **Review views** guide readers through a spec, techspec, decision round or implementation tour in a single offline HTML file. `render-view` follows a concrete example through interactive experiments, trade-offs and questions to challenge before approval. Read opens the full source. Review collects pending items. Return the Respond block to the originating skill or session for source updates. Comments and reading progress never imply approval.
 - **Maintenance and lifecycle:** `close`, `consolidate-sessions`, `improve`, and `write-skills`.
 
 Third-party skills installed locally—including `grill-me`, `grill-with-docs`,
@@ -74,16 +93,20 @@ portability checks. See [`INVENTORY.md`](INVENTORY.md) for remaining external ha
 - **Evidence before confidence.** Source reads, executed checks, runtime observations, and external documentation support conclusions; a score never replaces evidence.
 - **Separate stages.** Reconnaissance, requirements, design, implementation, review, and QA/release readiness have different owners.
 - **Bounded writes.** Documentation skills separate source roots from documentation roots; review and improvement workflows stage or request approval before broader changes.
-- **Proportional orchestration.** Skills use focused subagents where independent coverage is valuable, while small scopes stay inline.
+- **Review depth follows risk.** Implementation and review handle low-risk changes inline, use one independent reviewer for medium risk and split high-risk checks by failure mode. Even a one-line change can affect authorization.
 - **Markdown is the source; views are build output.** Generated pages are rebuilt from the docs, git-ignored, and never edited or committed.
 - **Archive-first evolution.** Retired material remains under `archive/` rather than being presented as live.
 
 ## The self-improving loop
 
-1. `close` distills session state, durable learnings, open work, and workflow friction.
-2. `improve` reviews recorded observations and unresolved proposals, then stages a backlog for owner review.
-3. `write-skills` creates or refactors focused skills from approved needs.
-4. The portability workflow validates the reviewed skill population before distribution.
+1. `close` records session state and workflow friction. It links new evidence to an existing
+   skill candidate when the project and purpose match.
+2. `improve` compares observation filenames with prior CSV indexes, reviews a batch and
+   keeps unresolved proposals in the owner’s backlog.
+3. The owner reviews proposed wording and authorizes live edits separately. Use
+   `write-skills` to create or refine focused skills.
+4. Track applied changes until verification is complete. Check portability, installation
+   and relevant host behavior separately.
 
 ## Install and synchronize
 
@@ -108,14 +131,24 @@ On Windows, use `py -3` in place of `python3`. To rehearse against an isolated h
 `--home <isolated-home>` to each command. `--check` is read-only. Other recovery or exception
 switches are documented by `python3 sync-skills.py --help` and require deliberate use.
 
-The same run symlinks [`root/AGENTS.md`](root/AGENTS.md), the owner's global agent
-instructions, to `~/.agents/AGENTS.md` and `~/.claude/CLAUDE.md`, and copies it to
-`~/.gemini/config/AGENTS.md` for Antigravity (`agy`). Edits or pulls in the checkout take effect
-at once for the symlinked targets; rerun with `--force` to update the `~/.gemini/config/AGENTS.md`
-copy after editing `root/AGENTS.md`. If you fork the kit, replace that file with your own first.
-Sync replaces an existing file at a symlink path only when its bytes match `root/AGENTS.md`;
-any differing file at a link or copy target is a conflict until merged and either moved away or
-updated with `--force`. `--uninstall` turns the symlinks into plain copies, leaves
+The same run installs [`root/AGENTS.md`](root/AGENTS.md) as the shared global instructions.
+Review this file before installing. If you fork the kit, replace it with your own first.
+
+| Destination | Installation |
+| --- | --- |
+| `~/.agents/AGENTS.md` | Shared compatibility symlink |
+| `~/.claude/CLAUDE.md` | Claude Code symlink |
+| `~/.codex/AGENTS.md` | Codex symlink in the default Codex home |
+| `~/.gemini/config/AGENTS.md` | Antigravity copy |
+
+Edits through any of the three symlinks change the same tracked file. Keep private
+instructions outside the public checkout. Sync converts an existing regular file to a
+symlink only if the bytes match. A different file or unrelated link blocks installation
+even with `--force`. Use `--force` to refresh the Antigravity copy after reviewing its differences.
+Sync warns if `~/.codex/AGENTS.override.md` exists and leaves it untouched. See the
+[Codex adapter](adapters/codex/README.md#global-instructions) for the startup check.
+
+`--uninstall` turns the symlinks into plain copies, leaves
 `~/.gemini/config/AGENTS.md` in place, and removes this checkout's entry from
 `~/.gemini/config/skills.json`. Windows needs Developer Mode (Settings > System > For developers)
 to create file symlinks.
@@ -131,9 +164,17 @@ target host.
 
 ## Portability check
 
-The GitHub Actions workflow validates the live skill names and frontmatter, local Markdown
-links, Python and adapter syntax, and synchronization dry runs on Linux, macOS, and Windows.
-It uses only Python's standard library and does not define or run skill evaluations.
+The [Portability workflow](.github/workflows/portability.yml) runs on pushes, pull requests
+and manual dispatches for Linux, macOS and Windows. It checks skill names and frontmatter,
+inventory membership, catalog counts, local Markdown links and inline Markdown reference
+paths in skill instructions. It also checks Python and adapter syntax, previews adapter
+syncs in an isolated home and tests Codex instruction conflicts and override warnings.
+
+For a local installation, run `python3 sync-skills.py --check`. Verify discovery and
+behavior separately in each host you use. CI does not start agent sessions.
+
+Run the offline render-view tests separately from the repository root with
+`python3 specs/render-view-redesign/fixture/test_render_view.py`.
 
 ## Provider adapters
 
@@ -153,7 +194,9 @@ remain separate from the live skill inventory.
   documentation sources.
 - [`archive/v3/`](archive/v3/) contains skills retired during v3 consolidation.
 
-Archived material and locally linked third-party skills are not part of the 21 live skills.
+The former `create-implementation-tasks` workflow is now `create-implementation-plan`.
+It also covers the archived `techspec` skill's design-only use case. Existing `techspec.md`
+files remain valid. Archived material and locally linked third-party skills are outside the 20 live skills.
 
 ## License
 

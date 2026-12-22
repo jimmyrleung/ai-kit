@@ -121,6 +121,7 @@ jobs:
               errors.append(f"INVENTORY.md does not state the live count: {expected_count}")
 
           link_pattern = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
+          reference_pattern = re.compile(r"`((?:\./)?references/[^\s`]+\.md)`")
           full_link_files = {root / "README.md", root / "INVENTORY.md"}
           full_link_files.update((root / "adapters").rglob("*.md"))
           markdown_files = list(full_link_files)
@@ -128,12 +129,15 @@ jobs:
               markdown_files.extend(skill_dir.rglob("*.md"))
           for source in markdown_files:
               text = source.read_text(encoding="utf-8")
-              for raw_target in link_pattern.findall(text):
+              targets = link_pattern.findall(text)
+              if source.name == "SKILL.md":
+                  targets.extend(reference_pattern.findall(text))
+              for raw_target in targets:
                   target = raw_target.strip().strip("<>").split("#", 1)[0]
                   if not target or re.match(r"^[a-z][a-z0-9+.-]*:", target, re.I):
                       continue
                   if source not in full_link_files:
-                      if not target.startswith(("./", "../")):
+                      if not target.startswith(("./", "../", "references/")):
                           continue
                   resolved = Path(os.path.abspath(source.parent / target))
                   try:
@@ -152,6 +156,29 @@ jobs:
 
       - name: Check Python syntax
         run: python -m py_compile sync-skills.py skills/render-view/scripts/render_view.py
+
+      - name: Check Codex instruction discovery paths and conflicts
+        shell: python
+        run: |
+          import subprocess
+          import sys
+          import tempfile
+          from pathlib import Path
+
+          with tempfile.TemporaryDirectory() as home:
+              target = Path(home) / ".codex" / "AGENTS.md"
+              target.parent.mkdir()
+              override = target.with_name("AGENTS.override.md")
+              override.write_bytes(b"local override")
+              cmd = [sys.executable, "-X", "utf8", "sync-skills.py", "--home", home]
+              preview = subprocess.run([*cmd, "--dry-run"], capture_output=True, encoding="utf-8", check=True)
+              assert str(target) in preview.stdout and not target.exists()
+              assert str(override) in preview.stderr
+              target.write_bytes(b"private instructions")
+              conflict = subprocess.run([*cmd, "--force"], capture_output=True, encoding="utf-8")
+              assert conflict.returncode == 1 and "root-file-conflict" in conflict.stderr
+              assert target.read_bytes() == b"private instructions"
+              assert override.read_bytes() == b"local override"
 
       - name: Check POSIX adapter syntax
         if: runner.os != 'Windows'

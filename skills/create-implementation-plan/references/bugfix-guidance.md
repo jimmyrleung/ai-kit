@@ -6,7 +6,7 @@ Follow these instructions when working on a bugfix.
 
 - Design the fix supported by the current reviewed investigation; route new contradictory causal evidence back to investigation and avoid drifting into a refactor plan.
 - Emit a designated **Acceptance criteria** section with stable IDs for the fix's observable
-  outcomes, mapped to the investigation's expected behavior and §6 test scenarios. This is
+  outcomes, mapped to the investigation's expected behavior and the Test plan scenarios. This is
   the AC source for a tasks-doc-less implementation/verification handoff; deduplicate repeated
   obligations while preserving their source locators.
 - The impact half is required, not optional: **direct dependencies** (who imports / calls / instantiates the changed code — grep, don't assume), **indirect** (shared state, side effects, events, config), **test coverage** of the changed paths and — explicitly — the gaps, plus the risk lens below.

@@ -82,13 +82,16 @@ With the initial context resolved, ensure all items from the following list are 
 - **Nice-to-haves** ("while we're here" improvements not required by the task) → capture
   them as named follow-ups in the prefix's reference files; do not implement them now.
 
-3. Execute the implementation plan
+4. Execute the implementation plan. A loop such as `/goal` keeps work moving within the authorized scope. Preserve the user's confidence thresholds, approval requirements, risky-command restrictions and Git rules throughout.
 
 ### Verify implementation
 
-1. Build with no errors when the repository/change requires a build.
+1. Identify the build, tests and other checks required by the change, acceptance criteria and repository rules.
 
-2. Run tests and required checks to confirm nothing is broken.
+2. Run each required check unless a prior result qualifies for reuse.
+
+   - Reuse only a deterministic pass for the same command and scope. Inspect the original result and compare the relevant source, tests, fixtures, dependencies, configuration, build inputs and environment with the current working tree and execution context. Include staged, unstaged and untracked inputs. A matching commit alone is insufficient.
+   - Rerun affected checks if inputs changed, evidence is incomplete or a later run failed. If the impact is uncertain, run the full relevant suite. A subset covers only that subset. Always execute checks requiring a fresh run, defect reproductions and checks sensitive to timing, concurrency or live state.
 
 3. Ensure every item from the task's acceptance criteria is met.
 
@@ -96,13 +99,19 @@ With the initial context resolved, ensure all items from the following list are 
 
 5. When applicable, execute a live validation using any tools, skills, and/or AGENTS.md instructions available to confirm the expected behavior is solid.
 
-- **Non-blocker step**: Do not mark the task as blocked or failed if you couldn't run the live validation. Add a note with the reason why it was skipped so the user can review later.
+- If live validation is unavailable, record it as `Not run` with the reason. This alone does not block task completion. Flag any required live check for final QA.
 
-#### Subagent recommendation
+#### Review depth for steps 3–5
 
-For steps 3 to 5, launch a separate agent so the adversarial review is done from a clean perspective.
+Choose review depth by the consequences of a missed defect, even for a one-line change.
 
-Model recommendation per harness:
+- **Low risk** — Verify a local, well-tested change inline. Honor an explicit request for independent review.
+- **Medium risk** — Ask one independent reviewer to test the highest-risk assumption, such as a changed contract between components or a path with weak coverage.
+- **High risk** — Assign independent reviewers distinct failure modes. For example, check both unauthorized access and unintended denial after an authorization change. Consider payments, migrations, infrastructure and concurrency.
+
+Use subagents only when authorized and available. Give each reviewer a focused question and ask for evidence without edits. If independent review is unavailable, run focused passes inline and disclose the missing independence. Leave any explicit independence requirement open. The lead verifies findings and owns authorized changes.
+
+Model recommendations when delegating, subject to the user's preferences and host capabilities:
 
 - Claude code: Fable high
 - Codex: Astra high
@@ -111,7 +120,10 @@ Model recommendation per harness:
 
 ### Post-implementation
 
-1. Document the task progress and verification in the tasks files and update its status marking as complete. Ensure the the tasks document are consistent with the implementation.
+1. Update task progress and verification in the task notes, or in the handoff for ad hoc work. Mark completed work in both the task and its summary.
+
+   - Mark checks `Executed` or `Reused` separately from the result. For each run, record the command or procedure, scope, result, relevant input versions or snapshot, and execution context. Group checks that share context.
+   - For reuse, cite the original run and explain how you confirmed its inputs still match. Record unavailable checks as `Not run` with the reason. Distinguish executed and reused checks in the final summary.
 
 2. When the task is completed and not blocked/interrupted, re-calculate the confidence score using the same guidance, factors, and weights.
 
@@ -119,8 +131,8 @@ Model recommendation per harness:
 - Once this process is complete, it is expected that you present the confidence summary to the user in the following format:
 
   ```
-  Confidence: X% - {justification}
-  Remaining uncertainty: {justification}
+  Confidence: X% - {behavior verified and the checks that established it}
+  Remaining uncertainty: {unverified assumption or gap and the behavior it could affect}
   ```
 
 3. Add task notes in a specific task notes section for any implementation gaps or decisions made during the implementation.
@@ -134,10 +146,12 @@ Model recommendation per harness:
 
 #### Finish boundary
 
-Suggest a prompt for launching an adversarial review using the `review-implementation` skill when:
+Carry the task scope and the user's authorization into `review-implementation`. If review was requested, follow that instruction at the agreed boundary. Otherwise suggest a review prompt when:
 
 - This is the last task of a set of implementation tasks
 - This is the last task being implemented in a given boundary
+
+Default to **Review only** for a standalone review or unclear repair authority. Use **Review and fix** when the user authorized in-scope corrections. Use **Review and improve** only for explicitly authorized improvements. A review-only request takes precedence over prior implementation authority. Keep exclusions and pending decisions in the handoff.
 
 Example 1 - given we are implementing a set of 6 tasks, where 4 are backend and 2 are frontend tasks:
 

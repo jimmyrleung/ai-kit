@@ -1,6 +1,6 @@
 ---
 name: write-skills
-description: "Authors a focused, portable skill or fixes one that does not trigger reliably. Use when creating, writing, building, or authoring a skill / SKILL.md, or when an existing skill will not fire. Finding installable skills belongs to find-skills."
+description: "Authors a focused, portable skill or fixes one that does not trigger reliably. Use when creating, writing, building, or authoring a skill / SKILL.md, or when an existing skill will not fire. Search the host's skill catalog for existing skills."
 ---
 
 # write-skills — author a skill that triggers and passes the lint

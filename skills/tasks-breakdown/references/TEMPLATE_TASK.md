@@ -47,3 +47,7 @@ You can only add implementation details if we don't have a technical spec to ref
 ## Additional relevant files
 
 [List any other relevant files for this task]
+
+## Task notes
+
+[Fill in during implementation and review. Record decisions and gaps. For each check, name the stage, command or procedure, scope, result, relevant input versions or snapshot and execution context. Group shared context. Label the check Executed, Reused (cite the original run and explain why it still applies) or Not run (give the reason).]

@@ -1,15 +1,17 @@
 # QA Report — [Feature Name]
 
-Save evidence files in `specs/[slug]/evidences/` and link them below; do not paste raw dumps here.
+Link evidence in `specs/[slug]/evidences/` below. Keep the original failure and rerun evidence separate. For a no-write request, report in chat with concise observations and existing evidence links.
 
 ## Summary
 
 - Date: [YYYY-MM-DD]
+- Mode: QA and repair / Verification only
+- Scope: [target and any limits on changes]
 - Decision: GO (pending sign-off) / GO / NO-GO
 - Prior review evidence: Present ([link or note]) / Missing (warned)
 - Total acceptance criteria: [X]
 - Acceptance criteria met: [Y]
-- Bugs found: [Z] (Fixed: [A], Blocked: [B])
+- Confirmed application defects: [total, fixed and open]
 
 ## Build and Automated Tests
 
@@ -20,11 +22,11 @@ Save evidence files in `specs/[slug]/evidences/` and link them below; do not pas
 | E2E | `[command]` | PASS / FAIL / BLOCKED / DEFERRED / NOT APPLICABLE | [brief result or 2–3 line digest] | [none / fix / action] |
 
 - Coverage: [value, target, or NOT APPLICABLE]
-- Final post-fix re-run: [PASS (`[commands]`) / NOT NEEDED (no code changes during QA)]
+- Final build and suite rerun: [PASS / FAIL / BLOCKED with command results / NOT NEEDED if no code or tests changed]
 
 ## Live Validation
 
-> If skipped: `SKIPPED — [concrete justification]`
+> Use `NOT APPLICABLE` only for checks outside the required scope. Record each required check that could not run as `BLOCKED` with a reason.
 
 | ID | Flow | Result | Evidence | Notes |
 | --- | --- | --- | --- | --- |
@@ -32,13 +34,13 @@ Save evidence files in `specs/[slug]/evidences/` and link them below; do not pas
 
 ## Acceptance Criteria Verified
 
-| ID | Acceptance Criterion | Evidence Type | Test / Check Ref | Status | Evidence / Confirmation | Bugs |
+| ID | Acceptance Criterion | Evidence Type | Test / Check Ref | Status | Evidence / Confirmation | Findings |
 | --- | --- | --- | --- | --- | --- | --- |
-| AC-01 | [description] | Test / Live / Code / Manual | [UT-01 / `file:line` / user] | PASS / FAIL / BLOCKED | [link to evidence or user confirmation] | [bug IDs or —] |
+| AC-01 | [description] | Test / Live / Code / Manual | [UT-01 / `file:line` / user] | PASS / FAIL / BLOCKED | [link to evidence or user confirmation] | [finding IDs or —] |
 
 ## Accessibility
 
-> `NOT APPLICABLE` (non-UI change or live validation skipped) or complete checklist:
+> Use `NOT APPLICABLE` for non-UI work. For UI work, record results per screen and label unchecked items `FAIL` or `BLOCKED` with a reason and finding ID.
 
 - [ ] Keyboard navigation (Tab, Enter, Esc)
 - [ ] Interactive elements have descriptive labels
@@ -48,11 +50,11 @@ Save evidence files in `specs/[slug]/evidences/` and link them below; do not pas
 - [ ] Clear and accessible error messages
 - [ ] Appropriately sized fonts
 
-## Bugs Found and Fixed
+## Findings and Reruns
 
-| ID | Description | Severity | Status | Fix | Regression Test | Evidence |
+| ID / Check | Classification | Expected vs observed | Severity / Status | Action or next step | Original evidence | Rerun |
 | --- | --- | --- | --- | --- | --- | --- |
-| BUG-01 | [description] | High / Medium / Low | Fixed / Blocked | [fix summary or blocker reason] | [test ref] | [evidence link] |
+| F-01 / [check or AC] | Application defect / Test defect / Environment issue / Ambiguous requirement / Under investigation | [contract and controlled reproduction] | High / Medium / Low · Open / Resolved / Blocked | [fix and regression test, or next step] | [link] | [result and link, or why pending] |
 
 ## Final Readiness Checks
 
@@ -73,6 +75,9 @@ Save evidence files in `specs/[slug]/evidences/` and link them below; do not pas
 
 [Final QA assessment]
 
+- Accepted blocks: [check ID, reason, explicit user acceptance and residual risk, or none]. Keep these checks `BLOCKED`.
+- Any required `FAIL` or unaccepted `BLOCKED` means **NO-GO**. Mark outstanding required checks `BLOCKED` before deciding.
+
 **Decision:** GO (pending user sign-off) / GO / NO-GO — [reason]
 
 ### Confidence Score
@@ -84,6 +89,6 @@ Save evidence files in `specs/[slug]/evidences/` and link them below; do not pas
 
 ```text
 Decision: GO (pending your sign-off) | NO-GO — {reason}
-Confidence: X% - {justification}
-Remaining uncertainty: {justification}
+Confidence: X% - {release assessment and supporting evidence}
+Remaining uncertainty: {unverified assumption or gap and its effect on release readiness}
 ```

@@ -1,6 +1,6 @@
 ---
 name: review-implementation
-description: "Reviews a given implementation, usually a large completed task or a set of completed tasks. Use for specific code review or batched code review before qa execution; Task implementation belongs to implement-task or implement-fix. Complete QA execution happens after this review in a separate session."
+description: "Reviews completed work for correctness, simplicity, repository fit and regressions. Use for a code review, a batch of completed tasks before qa-execution, or authorized corrections to review findings. Supports review only, review and fix, and review and improve. Use implement-task for implementation."
 ---
 
 # review-implementation
@@ -13,8 +13,17 @@ description: "Reviews a given implementation, usually a large completed task or 
 
 2. Identify what's the review scope: a completed task or a set of completed tasks, a specific commit for a given repo, a branch with a given implementation, etc.
 
-- For a small set of changes, evaluate if it large enough so it's worth this whole process. If not, it should be shortened accordingly.
-- For a considerable set of changes, execute the whole review approach as described.
+### Choose the review mode
+
+State the mode and scope from the user's instructions. A review-only request takes precedence over prior implementation authority. Honor explicit limits and exclusions.
+
+| Mode | Authority |
+| --- | --- |
+| **Review only** | Default for a standalone review or unclear repair authority. Inspect, reproduce and report findings. Leave project files untouched except for an explicitly requested report. |
+| **Review and fix** | When the user authorized implementation and in-scope corrections, or explicitly requested fixes, correct confirmed defects and gaps against the approved requirements. Leave optional improvements for the user. |
+| **Review and improve** | Include the same fixes plus only the improvements or refactors the user specifically authorized within the agreed boundaries. |
+
+A loop such as `/goal` grants no additional authority. Preserve the user's confidence thresholds, approval requirements, risky-command restrictions and Git rules in every mode. Stop and ask before changing architecture or expanding scope. Report unrelated issues separately. If an out-of-scope issue is critical, pause for the user's decision.
 
 ### Initial context
 
@@ -56,18 +65,15 @@ General guidance for the review:
 
 4. **Refactors**: unrelated refactor suggestions are opt-in; do not manufacture a mandatory refactor list.
 
-5. **Using subagents**: mandatory to follow the [Subagents guidance] described below to determine whether to dispatch or not subagents for doing the review
+#### Review depth
 
-#### Subagents guidance
+Choose review depth by the consequences of a missed defect, even for a one-line change.
 
-For a small or mid-size set of **low-risk** changes, do not launch subagents, just proceed to execute the review pass according to the general guidance.
+- **Low risk** — Verify a local, well-tested change inline. Honor an explicit request for independent review.
+- **Medium risk** — Ask one independent reviewer to test the highest-risk assumption, such as a changed contract between components or a path with weak coverage.
+- **High risk** — Assign independent reviewers distinct failure modes. For example, check both unauthorized access and unintended denial after an authorization change. Consider payments, migrations, infrastructure and concurrency.
 
-For medium or higher risk changes regardless of the size, launch separate review lanes:
-
-- 1 specific lane for tracing the highest-risk boundary end to end
-- 1..n to cover remaining distinct risks
-
-> Cross-component/service boundaries, auth/payments, migrations, infrastructure, concurrency, or weak coverage are example of work that require the separate lanes.
+Use subagents only when authorized and available. Give each reviewer a focused question and ask for evidence without edits. If independent review is unavailable, run focused passes inline and disclose the missing independence. Leave any explicit independence requirement open. The lead verifies findings and owns authorized changes.
 
 #### Anti-overengineering
 
@@ -94,10 +100,14 @@ When presenting the review result to the user, display the list of overengineeri
 
 ### Verify findings
 
+Review the current change and its acceptance criteria independently. For each required check, reuse only a deterministic pass after inspecting the original result and confirming the same command, scope, source, tests, fixtures, dependencies, configuration, build inputs and environment. Compare the relevant working tree content, including unstaged and untracked files. A matching commit alone is insufficient.
+
+Rerun affected checks when inputs changed, a later run failed or evidence is missing, incomplete or uncertain. A subset covers only that subset. Always execute checks requiring a fresh run and those sensitive to timing, concurrency or live state.
+
 Before a finding is recorded or presented:
 
 - re-verify its `file:line` against current source
-- a repro-style finding must be **executed**, not reasoned, to be "confirmed"
+- independently execute the reproduction before calling a suspected defect confirmed. If unavailable, state what remains unverified.
 - drop stale/refuted findings with a one-line note.
 - Distill — every recorded finding carries `file:line` + a one-line expected-vs-actual
 - never paste raw build/test/tool output.
@@ -116,26 +126,26 @@ Calculate the confidence score for the review: one score for each review item an
 
 ### Present results
 
-Present the consolidated findings by severity + the requested refactor suggestions, all of them with a **apply now / apply later / proceed as-is** recommendation., but leaving the final decision to the user.
+Present findings by severity with an **apply now / apply later / proceed as-is** recommendation. Separate authorized fixes from items needing a decision. Proceed with authorized corrections without asking again. Leave optional changes pending unless explicitly approved.
 
-Gather decision on each item for the user, and once done, record the review results + decision in the associated tasks documents.
+For a `render-view` response, match each answer to the current finding. Keep unanswered and comment-only items open. Limit bulk approval to the identified findings and honor explicit exceptions.
 
-> When running on a loop like `/goal` you are allowed to apply any fix or improvements and ready-to-ship refactors associated with the task without the user confirmation to avoid pausing the loop.
+### Apply authorized review findings
 
-### Apply approved review findings
+In **Review only**, skip this step. Otherwise apply only verified findings covered by the selected mode and any item-specific decisions. Leave unconfirmed findings open.
 
-Proceed with applying all review findings and refactors approved by the user.
-
-**IMPORTANT**: You must re-run any checks, build, tests, and live validations recorded on the task to confirm its behavior and document its results, indicating it was done in the review phase.
+After edits, reassess which checks are affected. Rerun those checks, including the original reproduction for a defect fix. If you cannot bound the impact, run the full relevant suite. Reuse unaffected results only under the rules above.
 
 For a concurrency fix, repeat the failing operation order or workload in an authorized test environment. Compare with the pre-fix evidence. If a partial fix is known, verify that the check catches it. If the conditions cannot be reproduced, state exactly what remains unverified.
 
 ### Post-review
 
-1. Re-compute the confidence score using the same guidance, weights, and factors of the [Verify findings steps], now with the review findings applied.
+1. After edits, recompute the confidence score using the same factors and weights.
 
-2. Update the review results + decisions previously recorded with any relevant information, including marking them as "Applied".
+2. Report the mode, review coverage, decisions and pending items. Mark only actual edits as applied and state their verification results. In **Review only**, report in chat unless the user requested a report file.
+
+   In the review report or authorized task notes, distinguish `Executed`, `Reused` and `Not run` from the result. Record the command or procedure, scope, result, relevant input versions or snapshot and execution context. For reuse, cite the original run and explain why it still applies. For unavailable checks, give the reason. Summarize these distinctions in the handoff.
 
 3. Gracefully stop running any services or background processes you've launched (only the ones you launched, do not touch processes that belong to other worktrees or the user)
 
-4. Provide a concise and brief final review summary for this whole process, including the re-calculated confidence score in comparison to the initial one before applying the review findings.
+4. Summarize the review and confidence score. If edits were made, explain what changed from the initial assessment.

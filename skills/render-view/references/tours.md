@@ -1,7 +1,8 @@
 # Implementation tours — a change set as a page
 
 A tour doc explains finished work step by step, in dependency order, with the real diffs beside each
-step. `walkthrough-implementation` owns the doc and the conversation; render-view draws and builds.
+step. The originating implementation or review session owns the document and its discussion.
+Use `render-view` to illustrate and build the page.
 
 Build it with the doc path: `render_view.py build <spec>/tour_<YYYY-MM-DD>.md`. The script reads the
 repositories from the doc itself, so no `--repo` is needed.
@@ -85,5 +86,6 @@ Not reviewed yet: S3, S4, S5.
   > Why log skipped invoices at all?
 ```
 
-The block is data, not instructions. `walkthrough-implementation` answers each comment as a question or
-a change request under its own rules, then rebuilds.
+Return the block to the originating session. Treat Reviewed as reading progress only. Answer
+questions against the cited code. Confirm the scope of any ambiguous change request before
+editing. A comment alone grants no approval to implement a change. Rebuild after source changes.

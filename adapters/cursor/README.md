@@ -44,10 +44,11 @@ This adapter makes **no precedence claim** and does not attempt provider-root de
 
 ## Deployment
 The root [`README.md`](../../README.md) is the canonical installation guide. Run the common
-engine from the repository root, previewing the normal home before applying:
+engine from the repository root. Review the preview before running the second command.
 
 ```bash
 python3 sync-skills.py --dry-run
+python3 sync-skills.py
 python3 sync-skills.py --check
 ```
 
@@ -97,10 +98,9 @@ may overwrite a private conventions file.
 
 ## Optional personal conventions
 
-The kit's public contracts are sufficient for a fresh-user workflow. Personal conventions
-can add user preferences, but are not a setup prerequisite. The sync engine links
-`root/AGENTS.md` to `~/.agents/AGENTS.md` and `~/.claude/CLAUDE.md` (see the root
-[`README.md`](../../README.md)); it writes no other instruction file.
+The common sync installs shared instructions for Claude Code, Codex and Antigravity
+and keeps the `~/.agents/AGENTS.md` compatibility link. See the
+[installation guide](../../README.md#install-and-synchronize) for all destinations.
 See [provider capabilities](../../skills/document-workflow/references/shared/provider-capabilities.md)
 for runtime checks and read-only copied-mechanics drift detection, and
 [feedback](../../skills/document-workflow/references/shared/feedback.md)
@@ -112,11 +112,9 @@ Use the shared provider reference for current capability checks. Record unavaila
 native discovery, authentication, or execution separately from installation checks.
 Duplicate catalog entries need source-equivalence verification, not a guessed precedence.
 
-## Two-/three-consumer test debt
-
-The junction means "edit the canonical file once," but **verification is now
-3×**: any change to a canonical skill must be sanity-checked from Claude Code,
-Codex, *and* the Cursor CLI.
+Check discovery and behavior in each affected host. See
+[Portability check](../../README.md#portability-check) for the separate repository
+and installation checks.
 
 ## Commit vs. gitignore
 

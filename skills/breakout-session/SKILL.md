@@ -1,6 +1,6 @@
 ---
 name: breakout-session
-description: "Tests understanding of material the user has already studied through an oral checkpoint: the user explains and the coach probes. Use for “quiz me,” “check my understanding,” concept-explanation practice, a learning drill, or readiness for the next topic. New lessons belong to teach; guided explanation of unfamiliar code belongs to onboard-me."
+description: "Tests understanding of material the user has already studied through an oral checkpoint. Use for “quiz me,” “check my understanding,” concept-explanation practice, a learning drill, or readiness for the next topic. The user explains and the coach probes."
 ---
 
 # breakout-session — a 15-minute demonstrate-don't-consume checkpoint
@@ -20,9 +20,8 @@ or introduce material the user hasn't studied yet.
   `learning-records/` and `NOTES.md` first so questions land in the zone of proximal development.
 
 ## When NOT to use
-- **Learning new material** → the teach skill owns lessons and knowledge acquisition.
-- **Understanding unfamiliar code** → the onboard-me skill (there the AI explains and the user
-  predicts; here the user explains and the AI evaluates).
+- **Learning new material** → teach directly or use the external `teach` skill if available.
+- **Understanding unfamiliar code** → explain it directly or use `lay-of-the-land` for a sourced map.
 
 ## Input contract
 - **Topic** — from the invocation arguments; ask if missing.
@@ -66,7 +65,6 @@ or introduce material the user hasn't studied yet.
 5. **Time-box.** ~15 minutes; if big gaps surface early, narrow scope rather than overrun.
 
 ## What this skill does NOT do
-- **Teach new material or produce lessons** — the teach skill.
-- **Walk through unfamiliar code** — the onboard-me skill.
+- **Teach new material or walk through unfamiliar code** — use the alternatives above.
 - **Decide the curriculum** — the go/no-go informs the next step; the user (or their teach
   mission) chooses it.

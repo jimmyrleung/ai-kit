@@ -193,12 +193,16 @@ If there are JSON contracts between the backend and UI, they should be ready for
 - Authentication, Authorization, or any other Infrastructure requirements
 - Error handling strategy]
 
+## Acceptance criteria
+
+[Reuse existing IDs where available. Give each behavior an observable outcome and a source. For a fix, trace each outcome to the reviewed investigation.]
+
 ## Test plan
 
 According to the QA-scenario pass, document the testing approach for this functionality.
 
 - Conventions: prefix unit tests with `UT-`, integration test with `IT-`, and e2e tests with `E2E-`
-- Each test scenario should have an associated acceptance criteria
+- Map every acceptance criterion to one or more scenarios. Include the expected result, priority and automated or manual verification method for each scenario.
 - Also register as `not applicable` any layer that doesn't make sense for the solution
 
 ### Unit Tests (if applicable)

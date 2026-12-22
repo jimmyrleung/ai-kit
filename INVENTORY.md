@@ -1,6 +1,6 @@
 # ai-kit Inventory (v3)
 
-The live catalog contains 21 skills, with one row per tracked `skills/<name>/SKILL.md`
+The live catalog contains 20 skills, with one row per tracked `skills/<name>/SKILL.md`
 file. The live directory tree is the source of truth. Historical material is preserved under
 [`archive/v1/`](archive/v1/), [`archive/v2/`](archive/v2/), and [`archive/v3/`](archive/v3/).
 
@@ -13,9 +13,8 @@ file. The live directory tree is the source of truth. Historical material is pre
 | `lay-of-the-land` | Normal | Maps the sourced current state of an unfamiliar code area before requirements or change design. |
 | `define-reqs` | Normal | Maps scope, entry points, existing patterns, risks, and acceptance context for feature, greenfield, or refactor work. Produces `specs/<slug>/requirements.md`. |
 | `bug-investigation` | Normal | Diagnoses a bug or incident from source and runtime evidence, then records the chosen minimal fix or next probe in `investigations/<slug>/investigation.md`. |
-| `techspec` | Normal | Designs the implementation blueprint for feature, greenfield, refactor, bug-fix, hotfix, or incident-remediation work. Produces `specs/<slug>/techspec.md`. |
-| `tasks-breakdown` | Normal | Converts an approved spec or plan into ordered `tasks.md` and `task_NN.md` files with dependencies, tests, and acceptance criteria. |
-| `create-implementation-tasks` | Normal | Designs the techspec and breaks it into ordered tasks in one pass, with a user checkpoint before the task files are written. Produces `specs/<slug>/techspec.md`, `tasks.md`, and `task_NN.md` files. |
+| `create-implementation-plan` | Normal | Designs a feature, greenfield project, refactor or fix. Writes `techspec.md` with scenarios, then `tasks.md` and `task_NN.md` after approval. A spec-only request stops after the technical design and test plan. |
+| `tasks-breakdown` | Normal | Converts an already approved design into ordered `tasks.md` and `task_NN.md` files with dependencies, tests and acceptance criteria. |
 
 ### UI design
 
@@ -27,9 +26,9 @@ file. The live directory tree is the source of truth. Historical material is pre
 
 | Skill | Invocation | Current role |
 | --- | --- | --- |
-| `implement-task` | Normal | Resolves and implements one ad-hoc or documented task end to end, runs relevant verification, and records completion evidence. |
-| `review-implementation` | Normal | Reviews a completed task or task set for correctness, repository fit, simplicity, and regressions before QA execution. |
-| `qa-execution` | Normal | Verifies a finished implementation end-to-end (build, automated tests, live validation, accessibility, spec/task alignment, docs consistency, and release readiness), fixes verified defects with regression tests, and records evidence and the GO/NO-GO decision in `specs/<slug>/qa.md`. |
+| `implement-task` | Normal | Implements one task, chooses independent verification by risk and records completion evidence. |
+| `review-implementation` | Normal | Reviews completed work for correctness, repository fit, simplicity and regressions. Reports findings by default and applies only authorized fixes or improvements. |
+| `qa-execution` | Normal | Verifies a finished implementation end-to-end, diagnoses failures before in-scope repairs and supports verification-only requests. Records evidence, accepted blocks and the GO/NO-GO decision in `specs/<slug>/qa.md`. |
 
 ### Repository and workflow documentation
 
@@ -57,9 +56,9 @@ file. The live directory tree is the source of truth. Historical material is pre
 
 | Skill | Invocation | Current role |
 | --- | --- | --- |
-| `close` | Normal | Distills a session into continuation state plus optional durable decisions, learnings, observations, and skill candidates; asks before commits or pushes. |
+| `close` | Normal | Records continuation state, decisions, learnings and observations. Reuses skill candidates by project and purpose. |
 | `consolidate-sessions` | Normal | Moves `close` session logs older than the current Sunday-to-Saturday week into weekly folders after the user approves the plan, and keeps current-week sessions and links into `sessions/` intact. |
-| `improve` | Normal | Reviews recorded workflow friction and the improvement backlog, then stages supported proposals for owner disposition instead of directly editing live skills. |
+| `improve` | Normal | Reviews observations in batches using dated CSV indexes and tracks owner decisions, application and verification in the improvement backlog. |
 | `write-skills` | Normal | Authors a focused global or repository-local skill, or refactors a skill that does not trigger reliably. |
 
 ## Bundled support files
@@ -85,7 +84,7 @@ synchronized as ai-kit skills.
 - `document-workflow` names `document-workflow-loop` as a cc-looper-owned external fork.
 - `ui-process` recommends the external `taste-skill` and `impeccable` skills for its design
   system and components library steps, but ai-kit does not bundle or install them.
-- Some live handoffs still name retired or absent skills: `triage`, `compile-kb`,
-  `onboard-me`, `audit-skills`, `implement-fix`, `find-skills`, `walkthrough`, and
-  `walkthrough-implementation`. These names are not live skills and are not included in the
-  count above.
+- The originating skill or session handles decision rounds and implementation tour feedback.
+  `render-view` builds the view and returns responses to that owner.
+- `create-implementation-plan` combines the former planning routes. See the
+  [workflow guide](README.md#main-engineering-workflow) for the current entry points.

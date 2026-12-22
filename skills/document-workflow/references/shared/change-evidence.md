@@ -79,7 +79,10 @@ records and identify which earlier record they supersede.
 
 ## Reusing executed checks
 
-A passing check may be reused across implementation, verification and QA only when its record
+Final QA runs all applicable checks independently. Always repeat defect reproductions and
+checks sensitive to timing, concurrency or live state. Respect explicit fresh-run requirements.
+
+Implementation and review may reuse a deterministic pass only when its record
 names the actually executed command, exit/result, full required suite/tier scope and output
 locator, plus matching source, test, configuration, environment and build identities. Compare
 these inputs immediately before reuse and cite the original run; do not claim a new execution.

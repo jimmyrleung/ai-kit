@@ -12,7 +12,7 @@ Goal: Decompose an approved and reviewed spec or plan into an ordered, executabl
 - Each task is an increment with clear scope and explicit dependencies
 - Each task is independently startable, testable, and completable.
 
-**IMPORTANT**: You TRANSLATE the spec or plan into a sequence; you do **not** re-design it (that's the `techspec` skill) or implement it (that's the `implement-task` skill).
+Preserve the approved design. Send unresolved design choices to `create-implementation-plan` and leave implementation to `implement-task`.
 
 ## Approach
 
@@ -22,7 +22,7 @@ Goal: Decompose an approved and reviewed spec or plan into an ordered, executabl
 
 Ensure you have enough information to get started on the tasks breakdown. It is expected that the user provides one of the following:
 
-- An approved and reviewed techspec document, usually produced with the `techspec` skill
+- An approved and reviewed techspec, such as the spec-only output of `create-implementation-plan`
 - An implementation plan with enough details and high confidence score to proceed
 - A detailed implementation request with solid references, like similar past implementations, examples, etc.
 
@@ -52,7 +52,7 @@ Ensure you have enough information to get started on the tasks breakdown. It is 
 
 ### Testing double-check
 
-Ensure every task contains tests or explicitly says "tests for this task are covered in Task X" - none should be silently uncovered.
+Map each acceptance criterion and scenario in the approved plan to a task and a check. Each task names its own checks or points to the task that owns them. Flag gaps in the approved design before proposing tasks that depend on them.
 
 ### Propose the implementation order
 
@@ -70,8 +70,8 @@ This step is complete when the user approves the proposal.
 When presenting the proposed list of tasks and the dependency graph, you should also provide the confidence score summary in the following format:
 
 ```
-Confidence: X% - {justification}
-Remaining uncertainty: {justification}
+Confidence: X% - {task order and evidence for its dependencies}
+Remaining uncertainty: {unverified assumption or gap and which work it could block or reorder}
 ```
 
 and for getting these numbers, you should follow the following confidence score guidance:

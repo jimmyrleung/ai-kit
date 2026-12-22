@@ -110,16 +110,29 @@ Consider these factors when calculating confidence:
 - 90–94%: Implement but explicitly note uncertainties
 - Below 90%: STOP and ask clarifying questions
 
-### Remaining uncertainty
+### Explain the score
 
-Always provide the confidence score AND a summary of why it is not 100%. For example:
+Always say exactly what the score covers, what evidence supports it and why uncertainty
+remains. Keep routine reports to one short sentence when possible.
 
-```text
-Assuming you calculated the confidence score of 95%, you would display:
+For decisions, make the following clear before acting on a material assumption, even at
+high confidence. Use the skill's existing format when it has one.
 
-- Confidence score: 95% - [summary of why 95%]
-- 5% uncertainty - [summary justifying why 5% uncertainty]
-```
+- **Confident about** — the specific conclusion supported by the evidence. A passing
+  check supports only the behavior it covered.
+- **Assumption** — what you are taking for granted about my goal, scope or the system.
+- **Remaining uncertainty** — what you could not verify.
+- **Consequence if wrong** — what would fail or how the recommendation would change.
+
+Focus on the gap most likely to change my decision. Never invent a risk to fill a field.
+When the stop threshold applies, state the score and gap, ask a focused question and
+wait for my direction before investigating further or implementing.
+
+Example for a design decision
+
+> **Confidence 93%** — The proposed change covers the interactive login flow I traced.
+> I assumed the request covers interactive users only. I haven't checked service accounts.
+> If they are in scope, background jobs could still fail to authenticate.
 
 ## Output
 

@@ -33,10 +33,11 @@ the superseded assessment.
 
 ## Deployment
 The root [`README.md`](../../README.md) is the canonical installation guide. Run the common
-engine from the repository root, previewing the normal home before applying:
+engine from the repository root. Review the preview before running the second command.
 
 ```bash
 python3 sync-skills.py --dry-run
+python3 sync-skills.py
 python3 sync-skills.py --check
 ```
 
@@ -58,31 +59,33 @@ must be repeated for qualified checks; the wrappers only translate and forward t
 They reject `CODEX_HOME` / `-CodexHome` for sync-root selection; use `--home` / `-UserHome`
 only for an isolated common user base. Restart Codex after a sync so it re-reads the skill list.
 
-**Activating the instruction layer:** `adapters/codex/AGENTS.md` (the kit's Codex-mechanics
-layer) must sit at an instruction-cascade location to be read. The verified global location
-is `~/.codex/AGENTS.md` — but that file is typically your **private conventions layer**
-(see below), so do **not** plain-copy over it: paste the kit file's contents at your private
-file's include point (between its `kit-mechanics` markers). Refresh that copied block manually after
-adapter edits; sync never writes `~/.codex/AGENTS.md`. Per-project placement
-(copy into the repo you run Codex from) also works. Combined
-cap `project_doc_max_bytes` = 32 KiB; `AGENTS.override.md` in the home dir takes precedence.
-
 **Non-interactive invocation:** `codex exec` accepts a prompt argument or reads stdin. If a
 prompt argument is supplied while stdin is piped, Codex appends stdin as a `<stdin>` block;
 close stdin for automation (`codex exec … </dev/null` on POSIX or `< NUL` on Windows) unless
 that appended input is intentional. Confirm the installed build's help before scripting.
 
-The common engine is **idempotent** and safety-gated: it never changes a non-kit entry or
-link target (a `root/` link replaces only a byte-identical file), and it records
-ownership/baselines before mutation. The wrappers do not write private instruction files.
-Use `--check` for a read-only completeness and ownership check.
+## Global instructions
 
-## Optional personal conventions
+Sync links [the shared instructions](../../root/AGENTS.md) to `~/.codex/AGENTS.md`.
+The separate `~/.agents/skills/` directory supplies skills. A custom `CODEX_HOME` changes
+where Codex looks for global instructions. The common engine always targets `.codex/`
+under the selected user home. See [Codex instruction discovery](https://developers.openai.com/codex/guides/agents-md/).
 
-The kit's public contracts are sufficient for a fresh-user workflow. Personal conventions
-can add user preferences, but are not a setup prerequisite. The sync engine links
-`root/AGENTS.md` to `~/.agents/AGENTS.md` and `~/.claude/CLAUDE.md` (see the root
-[`README.md`](../../README.md)); it writes no other instruction file.
+If you already have a different global file, sync stops even with `--force`. Preserve it
+outside the checkout before opting into the shared link. Never paste private instructions
+through that link. A nonempty `~/.codex/AGENTS.override.md` takes precedence over the
+linked file. Sync warns when the override exists and leaves it alone.
+
+Run `--check` to verify the installation. For a separate startup check, run
+`codex debug prompt-input` locally in a neutral directory and again in a project.
+Look for one copy of the shared rules and the project's own rules where applicable.
+Keep the prompt output private. If your CLI lacks this command, start a fresh session
+and ask it to identify the active Git rules before using any tools.
+
+The [adapter notes](AGENTS.md) are optional project guidance. Sync leaves them separate
+from the global instructions. See the [installation guide](../../README.md#install-and-synchronize)
+for the other destinations and uninstall behavior.
+
 See [provider capabilities](../../skills/document-workflow/references/shared/provider-capabilities.md)
 for runtime checks and read-only copied-mechanics drift detection, and
 [feedback](../../skills/document-workflow/references/shared/feedback.md)
@@ -106,10 +109,11 @@ Each complete skill folder includes its required references. A detached snapshot
 manual top-level `docs/` copy; update it by replacing the complete folder. Linked installs
 expose checkout edits directly. Sync does not generate references or fetch repository updates.
 
-## Two-consumer test debt
+## Verify shared changes
 
-The junction means "edit the canonical file once," but **verification is now 2×**: any change
-to a canonical skill must be sanity-checked from *both* Claude Code and Codex.
+Check discovery and behavior in each affected host. The Codex startup check above
+covers instruction loading. See [Portability check](../../README.md#portability-check)
+for the separate repository and installation checks.
 
 ## Commit vs. gitignore
 

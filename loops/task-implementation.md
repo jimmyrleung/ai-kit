@@ -1,11 +1,17 @@
-/goal let's implement <<tasks folder>> tasks using $implement-task for each task.
+/goal Implement the tasks in <<tasks folder>> using $implement-task for each task.
 
-Review with $review-implementation once they are completed.
+When they are complete, use $review-implementation in Review and fix mode.
+Fix confirmed defects within the approved tasks and verify the changes.
+Leave optional refactors and changes outside the agreed scope for my decision.
 
 ---
 
-/goal let's implement <<tasks folder>> tasks using $implement-task for each task.
+/goal Implement the tasks in <<tasks folder>> using $implement-task for each task.
 
-Review with $review-implementation once they are completed.
+When they are complete, use $review-implementation in Review and fix mode.
+Fix confirmed defects within the approved tasks and verify the changes.
+Leave optional refactors and changes outside the agreed scope for my decision.
 
-Skip live validation as this process requires <<some process that likely cannot run locally>>, so just automated tests should be enough.
+For implementation and review, skip the live check that requires <<unavailable dependency>>.
+Run the automated checks and record the live check as Not run with the reason.
+Keep it open for final QA.

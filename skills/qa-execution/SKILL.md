@@ -1,22 +1,33 @@
 ---
 name: qa-execution
-description: "Verifies a finished implementation end-to-end against requirements, specs, tasks, and release readiness, fixes verified defects with regression tests, and produces a GO/NO-GO decision in specs/[slug]/qa.md. Use when executing QA, running build/tests and live validation, checking acceptance criteria, docs consistency, or release readiness, or doing final verification and GO/NO-GO on completed work. Task implementation belongs to implement-task; code-quality review belongs to review-implementation."
+description: "Verifies a finished implementation end-to-end and records evidence and a GO/NO-GO decision in specs/[slug]/qa.md. Use for QA execution, build and test runs, live validation, acceptance checks, release readiness, or an independent verification-only assessment. Supports in-scope repairs with regression tests and report-only requests. Use implement-task for implementation and review-implementation for code-quality review."
 ---
 
 # QA execution
 
-Verify a finished implementation end-to-end, fix verified defects within the approved design, record evidence in `specs/[slug]/qa.md`, and reach an explicit **GO / NO-GO** decision.
+Verify observable behavior against the approved design. Record evidence in `specs/[slug]/qa.md` and reach an explicit **GO / NO-GO** decision. Code quality and internal architecture belong to `review-implementation`.
 
-Goals:
+In both modes, execute the full applicable QA cycle on the release candidate. Earlier implementation and review results guide coverage but cannot satisfy a required QA check. Mark unavailable required checks `BLOCKED`.
 
-- Confirm the build and automated tests pass before spending time on live validation
-- Verify intended behavior with real-world live validation when applicable
-- Verify every acceptance criterion (AC) with appropriate evidence and confirm requirements goals are met
-- Root-cause and fix defects found during QA, hardening regression tests to cover them
-- Confirm observable spec/task alignment, docs consistency, and release readiness
-- Record all evidence and produce a final **GO / NO-GO** decision
+## Choose the mode from the request
 
-**IMPORTANT**: Do **not** review code style, conventions, or internal architecture — that belongs to `review-implementation`. Verify outcomes, observable contracts, and release readiness. (Any bug fix you make during QA must still follow the repository's `AGENTS.md` and referenced rules.)
+- **QA and repair (default).** Fix confirmed defects within the authorized scope and repository rules. Ask before changing the design, implementation plan or scope.
+- **Verification only.** For an independent assessment, report-only request or explicit instruction to avoid fixes, investigate and report findings. Limit edits to the QA report and evidence. Leave application code, tests, configuration and other docs untouched until repairs are authorized.
+
+If the user prohibits all writes, use read-only checks and report in chat throughout. Mark required checks that would write files as `BLOCKED`.
+
+## Diagnose failures before editing
+
+Apply this rule to build, automated, live and accessibility checks in both modes. Preserve the original failure. Compare the expected result with the approved acceptance criterion (AC) or build contract. Check the target, starting data, selectors, timing and environment. Reproduce on a controlled input where possible. If the cause is uncertain, leave the finding open and record the next check.
+
+| Finding | Action when repairs are authorized |
+| --- | --- |
+| Application defect | Fix the responsible behavior and cover it with a regression test. |
+| Test defect | Correct the check or fixture against the approved contract. Keep the original requirement intact. |
+| Environment issue | Restore the prerequisite within scope or mark affected checks `BLOCKED` with the reason. |
+| Ambiguous requirement | Mark the affected check `BLOCKED` and ask the user to resolve the expectation before editing. |
+
+Link each finding to the original evidence and any rerun. Only a successful rerun can change a failed check to `PASS`. For example, if a setting must retain its value, compare the parsed value. A change in JSON key order alone does not violate that requirement.
 
 ## Real-world testing
 
@@ -49,7 +60,7 @@ Simulate how a QA engineer validates the feature using the available tools:
    - **Code-level / non-UI AC** — `file:line` evidence confirming the behavior
    - **Subjective / manual AC** — ask the user and record their actual confirmation
 
-7. Write the initial QA report following [references/TEMPLATE.md](./references/TEMPLATE.md) at `./specs/[slug]/qa.md` (alongside the target spec docs when a spec folder exists). Leave sections not yet run blank for now.
+7. Record the mode and scope in the initial QA report following [references/TEMPLATE.md](./references/TEMPLATE.md) at `./specs/[slug]/qa.md` or in chat for a no-write request. Leave sections not yet run blank for now.
 
 ### 2. Build and automated tests
 
@@ -61,27 +72,25 @@ Run cheap automated checks first so broken builds or failing tests are caught be
 
 3. If the repository has E2E tests that require services started in **Prepare**, mark them as deferred and run them right after **Prepare**, before interactive live validation.
 
-4. Record every build and test command in `specs/[slug]/qa.md` with an explicit status:
-   - `PASS` — command exited 0 (record exact command and brief result)
-   - `FAIL` — command exited non-zero (record command, 2–3 line failure digest, and resolution)
-   - `BLOCKED` — could not execute due to sandbox/permission/missing toolchain (record command, reason, and resolution)
+4. Record every build and test command in the QA report with an explicit status:
+   - `PASS` — the check ran and passed (record exact command and brief result)
+   - `FAIL` — the check ran and failed (record command, failure digest and finding)
+   - `BLOCKED` — a prerequisite prevented verification (record command, reason and next action)
 
-5. **Fail-fast fix rule:** If the build or any automated test fails, fix the root cause inline before moving to **Prepare** (do not mask symptoms; log the defect in `Bugs found and fixed`; add or update a regression test as needed; re-run until green). **Pause and request user approval** if a fix requires changing the techspec or implementation plan.
-
-This step is complete when the build and all non-deferred automated test suites pass (or any `BLOCKED` check is recorded with its reason and resolution).
+5. Diagnose failures immediately. For authorized repairs, apply Step 6's fix and targeted rerun before starting dependent work. If a prerequisite still fails or is unavailable, mark dependent checks `BLOCKED`. Continue independent checks and report unresolved findings in either mode.
 
 ### 3. Prepare
 
-1. If live validation is not applicable or cannot run in this environment, record the concrete justification in `specs/[slug]/qa.md`, confirm any subjective/manual ACs with the user, and skip **Execute live validation** and **Accessibility testing** (proceed to **Fix and revalidate** if open bugs exist, otherwise go to **Final readiness checks**).
+1. Use `NOT APPLICABLE` only when the scope has no such requirement. Explain why. Evaluate live, deferred E2E and accessibility checks separately.
 
-2. Otherwise, list every service, database, browser, or process needed for live validation. Ask the user to start anything you cannot launch yourself.
+2. List the services, databases, browsers and processes needed for applicable checks. Ask the user to start anything you cannot launch yourself.
 
 3. Launch and health-check every required dependency before testing:
    - APIs: healthy response from `/health` or an equivalent endpoint
    - UI: launch the app in the browser tool and confirm it renders
    - Databases / containers: listening on the expected port and answering a no-op query
 
-This step is complete when every required dependency is confirmed healthy.
+If a dependency remains unavailable, record each affected required check and AC as `BLOCKED` with the reason. Run the remaining checks, including manual confirmations.
 
 ### 4. Execute live validation
 
@@ -95,16 +104,15 @@ This step is complete when every required dependency is confirmed healthy.
 3. For any subjective or manual AC, ask the user and record their actual confirmation in the report.
 
 4. For every verification item:
-   - Mark it `PASS`, `FAIL`, or `BLOCKED` in `specs/[slug]/qa.md` with concise details.
-   - Save evidence (screenshots, logs, request/response payloads, DB outputs, workflow traces) under `./specs/[slug]/evidences/` and link it from the verification item — do not paste raw dumps into `qa.md`.
-   - Before logging a product bug, check the expected result against the acceptance criterion and verify the actual starting state and target. If the script was wrong, keep the original evidence, explain the correction and link the rerun. Leave the item unresolved until verified.
-   - For confirmed product defects, log a bug in `Bugs found and fixed` and link the bug ID from `Acceptance criteria verified`.
+   - Mark it `PASS`, `FAIL`, or `BLOCKED` in the QA report with concise details.
+   - When writes are allowed, save evidence (screenshots, logs, request/response payloads, DB outputs, workflow traces) under `./specs/[slug]/evidences/` and link it from the verification item. Otherwise summarize observed results in chat.
+   - Diagnose any failure, including deferred E2E failures. Link the finding from the affected check and AC.
 
-This step is complete when every verification item is marked `PASS`, `FAIL`, or `BLOCKED` with linked evidence or user confirmation.
+This step is complete when every applicable item has a status and evidence, a user confirmation or a concrete blocker.
 
 ### 5. Accessibility testing
 
-**Only applicable for UI work** (skip when there is no UI or live validation was skipped): on each affected screen, use browser tools to verify:
+For UI work, use browser tools on each affected screen. Mark required checks on unavailable screens `BLOCKED`. For non-UI work record `NOT APPLICABLE`.
 
 - [ ] Keyboard navigation (Tab, Enter, Esc)
 - [ ] Interactive elements have descriptive labels
@@ -114,25 +122,20 @@ This step is complete when every verification item is marked `PASS`, `FAIL`, or 
 - [ ] Clear and accessible error messages
 - [ ] Appropriately sized fonts
 
-Record results in `specs/[slug]/qa.md` and log any failures in `Bugs found and fixed`.
+Record results in the QA report. Diagnose failures and link the findings.
 
 ### 6. Fix and revalidate
 
-Skip this step if no open bugs were found in Steps 4–5.
+In **verification only**, report unresolved findings and proceed to Step 7 without repairs.
 
-For each open bug in `Bugs found and fixed`:
+For each authorized repair, including early fixes in Step 2, follow the repository's `AGENTS.md` rules.
 
-1. Apply a root-cause fix following the repository's `AGENTS.md` rules. Do not mask symptoms.
-2. Add or update a regression test that fails without the fix.
-3. Revalidate the affected flow and capture new evidence under `./specs/[slug]/evidences/` confirming it passes.
+1. Change only the layer responsible for the failure. For an application defect, add or update a regression test that fails without the fix.
+2. Rerun the affected check and capture fresh evidence under `./specs/[slug]/evidences/`.
    For a concurrency fix, repeat the failing operation order or workload in an authorized test environment. Compare with the pre-fix evidence. If a partial fix is known, verify that the check catches it. If the conditions cannot be reproduced, state exactly what remains unverified.
-4. Update both `Bugs found and fixed` and `Acceptance criteria verified` in `specs/[slug]/qa.md` with the fix details, regression test reference, and new evidence link.
+3. Update the finding and affected checks with the change, regression test where relevant and actual rerun result.
 
-**IMPORTANT**: If a fix requires changing the implementation plan or techspec, pause and request user approval with details on why it is needed and what will change.
-
-**Final green re-run:** Whenever any code or test changed in this step, re-run the full build and automated test suites (including any deferred E2E tests) to confirm zero regressions, and update `Build and automated tests` in `specs/[slug]/qa.md`.
-
-This step is complete when every failed item passes with covering tests, or is explicitly blocked or accepted by the user.
+After the last code or test change anywhere in QA, rerun the full build and automated suites, including deferred E2E. Record all results and diagnose any new failures.
 
 ### 7. Final readiness checks
 
@@ -142,17 +145,17 @@ This step is complete when every failed item passes with covering tests, or is e
    - Did implementation or QA fixes reveal a gap a doc should record?
    - Are file paths, function names, and API signatures in docs consistent with what shipped?
    - Are there stale docs or outdated decisions?
-   Update docs when in scope, or record remaining doc follow-ups clearly.
+   Update docs only in QA and repair mode when authorized. Otherwise record follow-ups.
 
 3. **Release readiness checklist:** Build a concise checklist of everything required to release safely (migrations, env vars, configuration, feature flags, infra changes, rollout/manual steps) and verify each item. Every item must either be checked `[x]` or carry an explicit justification (e.g., `"user must apply migration manually before deploy"`, `"cannot verify from local environment"`).
 
-Record all three subsections in `specs/[slug]/qa.md`.
+Record all three subsections in the QA report.
 
 ### 8. Post-execution and GO/NO-GO
 
 1. Gracefully stop any services or background processes you launched during this run (only the ones you launched; never touch processes belonging to the user or other worktrees).
 
-2. Calculate and record the confidence score in `specs/[slug]/qa.md`:
+2. Calculate and record the confidence score in the QA report:
    - Use an explicit 0–100% assessment for the scoped conclusion or next workflow step. This is a structured judgment of evidence and remaining uncertainty, not a calibrated probability of correctness, success, or safety. A score never supplies facts, turns worker agreement into proof, passes an unrun/failed check, or grants authorization.
    - Factors and weights:
      - Requirement/AC and changed-scope coverage: 30%
@@ -160,14 +163,15 @@ Record all three subsections in `specs/[slug]/qa.md`.
      - Data-flow, dependency, and environment understanding: 20%
      - Risk and regressions: 15%
 
-3. Determine and record the final **GO / NO-GO** decision in `specs/[slug]/qa.md`:
-   - If any build, automated test, acceptance criterion, task closure, or critical readiness check is `FAIL` or unaccepted `BLOCKED`, the decision is **NO-GO** with explicit reasons.
-   - If all checks pass (and any skipped live validation or manual release items have valid justifications or user confirmations), recommend **GO** and ask the user for final **GO / NO-GO** sign-off.
+3. Determine and record the final **GO / NO-GO** decision in the QA report:
+   - Resolve every remaining deferred or unrun required check as `BLOCKED` with a reason. Include build, automated tests, live validation, accessibility, ACs, task closure and critical readiness checks.
+   - Any required `FAIL` or unaccepted `BLOCKED` means **NO-GO**. Only the user can explicitly accept a specific block. Record their decision and residual risk, keeping the status `BLOCKED`.
+   - Recommend **GO** only when all required checks pass or have explicit acceptance for their blocks. Highlight accepted risks and ask for final user sign-off.
 
 4. Present a concise final summary ending with the decision and confidence score in this format:
 
 ```text
 Decision: GO (pending your sign-off) | NO-GO — {reason}
-Confidence: X% - {justification}
-Remaining uncertainty: {justification}
+Confidence: X% - {release assessment and supporting evidence}
+Remaining uncertainty: {unverified assumption or gap and its effect on release readiness}
 ```
