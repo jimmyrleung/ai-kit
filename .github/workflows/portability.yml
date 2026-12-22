@@ -166,7 +166,7 @@ jobs:
           from pathlib import Path
 
           with tempfile.TemporaryDirectory() as home:
-              target = Path(home) / ".codex" / "AGENTS.md"
+              target = Path(home).resolve() / ".codex" / "AGENTS.md"
               target.parent.mkdir()
               override = target.with_name("AGENTS.override.md")
               override.write_bytes(b"local override")
