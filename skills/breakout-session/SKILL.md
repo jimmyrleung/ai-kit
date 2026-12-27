@@ -20,7 +20,7 @@ or introduce material the user hasn't studied yet.
   `learning-records/` and `NOTES.md` first so questions land in the zone of proximal development.
 
 ## When NOT to use
-- **Learning new material** → teach directly or use the external `teach` skill if available.
+- **Learning new material interactively** → `build-interactive-lessons` (or teach directly / use the external `teach` skill if available).
 - **Understanding unfamiliar code** → explain it directly or use `lay-of-the-land` for a sourced map.
 
 ## Input contract

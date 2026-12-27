@@ -1,0 +1,886 @@
+<!doctype html>
+<html lang="en-US">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Put your service on call · pilot A, the line</title>
+<script>
+  try {
+    const { 'visual-doc-theme': theme } = localStorage;
+    if (theme) document.documentElement.dataset.theme = theme;
+  } catch {}
+</script>
+<style>
+  :root {
+    color-scheme: light dark;
+    --page: light-dark(#f3f5fa, #070a13);
+    --surface: light-dark(#ffffff, #0d1322);
+    --raised: light-dark(#e9edf6, #18213a);
+    --edge: light-dark(#c4cde0, #2b3757);
+    --text: light-dark(#101a30, #eef3fe);
+    --soft: light-dark(#47546f, #a6b4d2);
+    --service: light-dark(#1259bd, #6cb4ff);
+    --prometheus: light-dark(#9c4a00, #ffb75c);
+    --alertmanager: light-dark(#7430c4, #caa2ff);
+    --pagerline: light-dark(#08724e, #4ae3a4);
+    --phone: light-dark(#101a30, #ffffff);
+    --bad: light-dark(#bd1f36, #ff8290);
+    --mono: "Cascadia Mono", "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
+  }
+  :root[data-theme="light"] { color-scheme: light; }
+  :root[data-theme="dark"] { color-scheme: dark; }
+  @media print { :root, :root[data-theme] { color-scheme: light; } }
+
+  *, ::before, ::after { box-sizing: border-box; }
+  html { font-size: clamp(16px, 6.4px + .812vw, 26px); scroll-padding-top: 3.4rem; }
+  body {
+    margin: 0; background: var(--page); color: var(--text);
+    font: 400 1rem/1.6 "Segoe UI Variable Text", "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+  }
+  h1, h2, h3 { margin: 0; line-height: 1.12; letter-spacing: -.018em; text-wrap: balance; font-family: "Segoe UI Variable Display", "SF Pro Display", "Segoe UI", system-ui, sans-serif; }
+  p { margin: 0; }
+  code, pre { font-family: var(--mono); font-size: .92em; }
+  pre { margin: 0; }
+  a { color: inherit; }
+  button, input { font: inherit; color: inherit; }
+  :focus-visible { outline: 3px solid var(--service); outline-offset: 3px; }
+  .hidden-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+  .service { --c: var(--service); }
+  .prometheus { --c: var(--prometheus); }
+  .alertmanager { --c: var(--alertmanager); }
+  .pagerline { --c: var(--pagerline); }
+  .phone { --c: var(--phone); }
+  b.service, b.prometheus, b.alertmanager, b.pagerline { color: var(--c); font-weight: 650; }
+  [data-value="service"], [data-value="port"] { color: var(--service); font-weight: 600; }
+  [data-value="key"], [data-value="team"], [data-value="people"], [data-value="zone"], [data-value="first"], [data-value="second"] { color: var(--pagerline); font-weight: 600; }
+
+  .bar {
+    position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 1.5rem;
+    padding: .4rem max(1.5rem, (100vw - 66rem) / 2); background: color-mix(in srgb, var(--page) 88%, transparent); backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--edge); font-size: .85rem;
+  }
+  .bar > a { text-decoration: none; font-weight: 650; }
+  .places { display: flex; align-items: center; gap: .45rem; margin: 0; padding: 0; list-style: none; }
+  .places li > * {
+    display: flex; align-items: center; justify-content: center; gap: .4rem; min-width: 1.6rem; height: 1.6rem; padding: 0 .45rem;
+    border: 1.5px solid var(--edge); border-radius: 1rem; color: var(--soft); text-decoration: none; line-height: 1;
+  }
+  .places .word { display: none; }
+  .places [aria-current] { border-color: var(--text); color: var(--text); }
+  .places [aria-current] .word { display: inline; }
+  .places .is-done { background: var(--text); border-color: var(--text); color: var(--page); }
+  .places .is-waiting { border: 1.5px dashed var(--pagerline); color: var(--pagerline); background: none; }
+
+  .switch { display: flex; margin: 0; padding: 0; border: 1px solid var(--edge); border-radius: .5rem; overflow: hidden; }
+  .switch legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .switch input { position: absolute; opacity: 0; }
+  .switch label > span { display: block; padding: .15rem .6rem; cursor: pointer; }
+  .switch input:checked + span { background: var(--text); color: var(--page); }
+  .switch input:focus-visible + span { outline: 2px solid var(--text); outline-offset: -4px; }
+
+  .wide { width: min(66rem, 100% - 3rem); margin: 0 auto; }
+  .hero { padding: 1.9rem 0 0; }
+  .question { color: var(--soft); font-size: 1.1rem; }
+  h1 { margin: .1rem 0 .7rem; font-size: 3.5rem; font-weight: 750; letter-spacing: -.035em; }
+  h1 span {
+    background: linear-gradient(90deg in oklab, var(--service), var(--prometheus) 30%, var(--alertmanager) 58%, var(--pagerline) 88%);
+    background-clip: text; color: transparent;
+  }
+  .lead { max-width: 47rem; font-size: 1.12rem; line-height: 1.5; }
+  .terms { max-width: 47rem; margin-top: .3rem; color: var(--soft); }
+  .terms b { color: var(--text); }
+
+  .figure { margin: 1.1rem 0 0; padding: 1rem 1.1rem .9rem; background: var(--surface); border: 1px solid var(--edge); border-radius: 1.1rem; }
+    .stage svg { display: block; width: 100%; height: auto; overflow: visible; }
+  .stage text { fill: var(--text); font-size: 15px; }
+  .stage .mono { font-family: var(--mono); font-size: 14px; }
+  .stage .quiet { fill: var(--soft); }
+  .caption { min-height: 3.1em; margin-top: .7rem; padding: 0 .3rem; font-size: 1.04rem; line-height: 1.5; max-width: 54rem; }
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: .5rem; }
+  .controls button, .views button, .copy {
+    padding: .32rem .8rem; background: var(--raised); border: 1px solid var(--edge); border-radius: .55rem; cursor: pointer; line-height: 1.3; font-size: .92rem;
+  }
+  .controls button:hover, .copy:hover { border-color: var(--text); }
+  .controls .play { min-width: 5.6rem; background: var(--text); border-color: var(--text); color: var(--page); font-weight: 600; }
+  .controls .steps { display: flex; gap: .35rem; margin-left: .5rem; }
+  .controls .steps i { width: .6rem; height: .6rem; border-radius: 50%; background: var(--edge); }
+  .controls .steps i.on { background: var(--text); }
+  .controls .speed { margin-left: auto; min-width: 5.8rem; }
+  .views { display: inline-flex; flex-wrap: wrap; gap: .25rem; margin-bottom: .9rem; padding: .25rem; background: var(--raised); border-radius: .8rem; }
+  .views button { background: none; border-color: transparent; }
+  .views button[aria-pressed="true"] { background: var(--surface); border-color: var(--edge); font-weight: 600; }
+
+  .lamp { fill: var(--surface); stroke: var(--edge); stroke-width: 2.5; transition: fill .4s, stroke .4s; }
+  .icon { fill: none; stroke: var(--soft); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; transition: stroke .4s; }
+  .part .title { font-size: 17px; font-weight: 650; text-anchor: middle; transition: fill .4s; }
+  .part .title.mono { font-size: 15.5px; }
+  .part .role { fill: var(--soft); font-size: 14.5px; text-anchor: middle; }
+  .part[data-state="off"] .title { fill: var(--soft); }
+  .part[data-state="on"] .lamp, .part[data-state="active"] .lamp { fill: light-dark(color-mix(in srgb, var(--c) 9%, #fff), color-mix(in srgb, var(--c) 20%, #0d1322)); stroke: var(--c); }
+  .part[data-state="on"] .icon, .part[data-state="active"] .icon, .part[data-state="waiting"] .icon { stroke: var(--c); }
+  .part[data-state="on"] .title, .part[data-state="active"] .title { fill: var(--c); }
+  .part[data-state="active"] .lamp { stroke-width: 4; filter: drop-shadow(0 0 13px light-dark(color-mix(in srgb, var(--c) 45%, transparent), var(--c))); }
+  .part[data-state="waiting"] .lamp { stroke: var(--c); stroke-dasharray: 7 7; }
+  .rings { fill: none; stroke: var(--phone); stroke-width: 3; stroke-linecap: round; opacity: 0; }
+  .part[data-state="active"] .rings, .part[data-state="on"] .rings { opacity: 1; }
+  .wire { stroke: var(--edge); stroke-width: 5; stroke-linecap: round; stroke-dasharray: 1 11; transition: stroke .4s; }
+  .wire[data-state="on"] { stroke: var(--c); stroke-dasharray: none; }
+  .wire[data-state="waiting"] { stroke: var(--c); }
+  .stage .sends { fill: var(--soft); font-size: 14.5px; text-anchor: middle; transition: fill .4s; }
+  .stage .sends[data-state="on"] { fill: var(--c); font-weight: 600; }
+  .ball { fill: light-dark(var(--c), #fff); filter: drop-shadow(0 0 7px var(--c)); visibility: hidden; }
+
+  .step { position: relative; padding: 6.5rem 0 0 5.6rem; scroll-margin-top: -5.3rem; }
+  .step::before { content: ""; position: absolute; left: 1.5rem; top: 0; bottom: 0; width: .24rem; background: var(--edge); }
+  .step.first::before { top: 1.4rem; }
+  .step.is-done + .step::before { background: linear-gradient(var(--text) 6.5rem, var(--edge) 6.5rem); }
+  .step.is-done::before, .step.is-done + .step.is-done::before { background: var(--text); }
+  main { --lane: color-mix(in srgb, var(--pagerline) 50%, var(--page)); --gap: transparent; }
+  main.is-sent { --lane: var(--pagerline); }
+  main.is-ready { --gap: var(--pagerline); }
+  .step.while::after, .waits::after { content: ""; position: absolute; left: 3.3rem; top: 0; bottom: 0; width: .24rem; background: repeating-linear-gradient(var(--lane) 0 .55rem, var(--gap) .55rem 1rem); transition: .4s; }
+  .waits { position: relative; margin-top: 2.6rem; }
+  .waits::before { content: ""; position: absolute; left: -4.63rem; top: .85rem; width: 1.3rem; height: 1.3rem; background: var(--page); border: .18rem solid var(--lane); border-radius: 50%; z-index: 1; }
+  .waits::after { left: -2.3rem; top: 4.3rem; }
+  .curve { position: absolute; width: 1.8rem; overflow: visible; fill: none; stroke: var(--lane); stroke-width: 2.4; stroke-dasharray: 5.5 4.5; transition: .4s; }
+  .is-ready .curve { stroke-dasharray: none; }
+  .split { left: -3.98rem; top: 1.9rem; height: 2.4rem; }
+  .join { left: 1.62rem; top: 0; height: 6.3rem; }
+  .number {
+    position: absolute; left: .42rem; top: 6.35rem; display: grid; place-items: center; width: 2.4rem; height: 2.4rem; z-index: 1;
+    background: var(--page); border: .18rem solid var(--edge); border-radius: 50%; font-size: 1.15rem; font-weight: 700; transition: .4s;
+  }
+  .step.is-done .number { background: var(--text); border-color: var(--text); color: var(--page); box-shadow: 0 0 1.3rem light-dark(#101a3055, #eef3fe88); }
+  .kicker { margin-bottom: .25rem; color: var(--soft); font-weight: 600; }
+  .kicker em { color: var(--pagerline); font-style: normal; }
+  h2 { font-size: 2.35rem; font-weight: 720; margin-bottom: .8rem; }
+  .step > p { max-width: 43rem; font-size: 1.06rem; }
+  .step .figure { margin-top: 1.5rem; }
+
+  .action { position: relative; margin-top: 3.2rem; }
+  .action::before { content: ""; position: absolute; left: -4.63rem; top: .25rem; width: 1.3rem; height: 1.3rem; background: var(--page); border: .18rem solid var(--soft); border-radius: 50%; z-index: 1; }
+  .where { color: var(--soft); font-size: .9rem; }
+  h3 { font-size: 1.4rem; font-weight: 680; margin: .1rem 0 .7rem; }
+  .action > p { max-width: 43rem; margin-bottom: .9rem; }
+
+  .fields { display: grid; grid-template-columns: 1fr 2.4fr 1fr; gap: 1rem; }
+  .field { display: grid; align-content: start; gap: .3rem; }
+  .field > span { font-size: .9rem; font-weight: 600; }
+  .field input { width: 100%; padding: .55rem .75rem; background: var(--surface); border: 1.5px solid var(--edge); border-radius: .55rem; }
+  .field input::placeholder { color: var(--soft); opacity: 1; font-style: italic; }
+  .field input:focus { border-color: var(--text); outline: none; }
+  .field.big { max-width: 26rem; }
+  .field.big input { font: 600 1.5rem/1.3 var(--mono); color: var(--service); }
+  .check { display: flex; gap: .5rem; align-items: baseline; margin-top: .6rem; }
+  .check::before { content: ""; flex: none; width: .9rem; height: .56rem; border: solid var(--text); border-width: 0 0 .16rem .16rem; transform: translateY(-.25rem) rotate(-45deg); }
+  .check[hidden] { display: none; }
+  .check.bad { color: var(--bad); font-weight: 600; }
+  .check.bad::before { width: .8rem; height: .8rem; border: 0; transform: translateY(.05rem); background: linear-gradient(45deg, transparent 43%, var(--bad) 43% 57%, transparent 57%), linear-gradient(-45deg, transparent 43%, var(--bad) 43% 57%, transparent 57%); }
+  .still { margin-top: .6rem; color: var(--soft); font-size: .95rem; }
+  .still b { color: var(--text); }
+
+  .sheet { background: var(--surface); border: 1px solid var(--edge); border-radius: .8rem; overflow: hidden; }
+  .sheet > header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .5rem .6rem .5rem 1.1rem; background: var(--raised); font-size: .9rem; color: var(--soft); }
+  .sheet > .body { padding: 1rem 1.1rem; overflow-x: auto; }
+  .sheet pre, .sheet .body > code { font-size: .95rem; line-height: 1.7; }
+  .sheet .message { white-space: pre-wrap; font-size: 1.02rem; line-height: 1.65; }
+  .command { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .7rem .6rem .7rem 1.1rem; background: var(--raised); }
+  .command code { font-size: 1rem; overflow-wrap: anywhere; }
+  .command code::before { content: "$ "; color: var(--soft); }
+  .see { padding: .8rem 1.1rem 1rem; overflow-x: auto; }
+  .see > span { display: block; margin-bottom: .3rem; color: var(--soft); font-size: .9rem; }
+  .copy { flex: none; background: var(--surface); }
+
+  .answer { margin-top: 1.1rem; max-width: 48rem; }
+  .answer b { font-weight: 650; }
+  .else { margin: 1.1rem 0 0; padding-left: 1rem; border-left: .24rem solid var(--bad); max-width: 50rem; }
+  .else dt { font-weight: 650; }
+  .else dt:not(:first-child) { margin-top: .7rem; }
+  .else dd { margin: 0; }
+
+  .rows { display: block; }
+  .rows > span { display: grid; grid-template-columns: 25rem 1fr; padding: 0 1.1rem; margin: 0 -1.1rem; }
+  .rows > .right { background: color-mix(in srgb, var(--prometheus) 15%, transparent); box-shadow: inset .24rem 0 var(--prometheus); }
+  .rows > .wrong { box-shadow: inset .24rem 0 var(--bad); }
+  .rows small { font: 1rem/1.6 "Segoe UI Variable Text", "SF Pro Text", "Segoe UI", system-ui, sans-serif; white-space: normal; }
+  .rows .right small { color: var(--prometheus); font-weight: 600; }
+  .rows .wrong small { color: var(--bad); font-weight: 600; }
+
+  .done { display: inline-flex; align-items: center; gap: .7rem; padding: .65rem 1.2rem .65rem .9rem; border: 1.5px solid var(--soft); border-radius: .7rem; cursor: pointer; font-weight: 650; }
+  .action + .done { margin-top: 2.6rem; }
+  .done input { width: 1.2rem; height: 1.2rem; margin: 0; accent-color: var(--text); }
+  .done:has(:checked) { border-color: var(--text); background: var(--raised); }
+
+  .now { margin-top: 2.2rem; padding: 1.3rem 0 0; border-top: 1px solid var(--edge); }
+  .now h3 { margin-bottom: .1rem; }
+  .now .stage { margin-top: 1rem; }
+
+  .anatomy { display: grid; grid-template-columns: repeat(3, auto) 1fr; gap: 0 .3rem; }
+  .anatomy > span { display: grid; align-content: start; gap: .5rem; min-width: 0; }
+  .anatomy code { padding-bottom: .5rem; border-bottom: .2rem solid var(--edge); font-size: 1.2rem; font-weight: 600; white-space: nowrap; }
+  .anatomy small { max-width: 15rem; padding-right: .8rem; font-size: .95rem; line-height: 1.45; color: var(--soft); }
+  .anatomy .service code { border-color: var(--service); }
+
+  .thread { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 2rem; padding: .3rem 0 .4rem; }
+  .thread::before { content: ""; position: absolute; z-index: 1; left: 0; right: 0; top: 6.55rem; height: .26rem; background: var(--service); transition: .5s; }
+  .place { position: relative; display: grid; grid-template-rows: 1.7rem 3.4rem 2.8rem 3.4rem; padding: 0 1rem; background: color-mix(in srgb, var(--raised) 65%, transparent); border: 1.5px solid var(--edge); border-radius: .8rem; transition: .5s; }
+  .place > strong { align-self: end; font-size: 1.05rem; }
+  .place > span { align-self: center; line-height: 1.4; }
+  .place > .above { align-self: end; padding-bottom: .4rem; }
+  .place > .below { align-self: start; padding-top: .4rem; }
+  .bead { justify-self: start; position: relative; z-index: 2; padding: .3rem .75rem; background: var(--surface); border: .17rem solid var(--service); border-radius: 2rem; font-family: var(--mono); font-size: .98rem; white-space: nowrap; transition: .5s; }
+  .renamed .thread::before { background: repeating-linear-gradient(90deg, var(--edge) 0 .5rem, transparent .5rem 1rem); }
+  .renamed .place:first-child .bead { border-color: var(--bad); border-style: dashed; transform: translateY(.9rem); }
+  .renamed .place:first-child .bead b { color: var(--bad); }
+  .renamed .place:first-child .below { padding-top: 1rem; }
+  .renamed .place:nth-child(3) { color: var(--soft); border-style: dashed; }
+  .renamed .place:nth-child(3) .bead { border-color: var(--edge); }
+  .renamed .place:nth-child(3) .bead b { color: var(--soft); }
+  .place .then { display: none; color: var(--bad); font-weight: 650; }
+  .renamed .place .then { display: inline; }
+  .renamed .place .before { display: none; }
+
+  .box { fill: color-mix(in srgb, var(--raised) 55%, transparent); stroke: var(--c, var(--edge)); stroke-width: 2.5; }
+  .slot { fill: var(--surface); stroke: var(--edge); stroke-width: 1.5; }
+  .tag-box { fill: light-dark(#fff1de, #3a2810); stroke: var(--prometheus); stroke-width: 2; }
+  .tag text { fill: var(--prometheus); font-family: var(--mono); font-size: 13.5px; }
+  .arrow { fill: none; stroke: var(--soft); stroke-width: 2.5; }
+  .plot { fill: none; stroke: var(--prometheus); stroke-width: 3; }
+  .dot { fill: var(--prometheus); }
+  .axis { stroke: var(--edge); stroke-width: 2; }
+  .cross { stroke: var(--bad); stroke-width: 5; stroke-linecap: round; }
+  .bar-call { fill: url(#hatch); stroke: var(--phone); stroke-width: 2; }
+  .bar-call.last { fill: light-dark(#101a30, #ffffff); }
+  .cursor { stroke: var(--text); stroke-width: 2.5; }
+  .away { visibility: hidden; }
+
+  .next { margin: 1.4rem 0 0; padding: 0; list-style: none; max-width: 46rem; }
+  .next li { display: grid; grid-template-columns: 2rem 1fr; padding: .4rem 0; border-top: 1px solid var(--edge); }
+  .next b { font-weight: 650; }
+  .end { padding: 3rem 0 6rem; }
+  .start { display: inline-flex; align-items: center; gap: .6rem; margin: 1rem 0 0; font-weight: 650; text-underline-offset: .3em; }
+
+  @media (max-width: 60rem) {
+    .fields, .thread { grid-template-columns: 1fr; gap: 1rem; }
+    .thread::before { display: none; }
+    .rows > span { grid-template-columns: 1fr; }
+    h1 { font-size: 2.6rem; }
+    .places { display: none; }
+    .stage { overflow-x: auto; }
+    .stage svg { min-width: 46rem; }
+    .anatomy { grid-template-columns: 1fr; gap: 1rem; }
+  }
+  @media (prefers-reduced-motion: reduce) { *, ::before, ::after { transition: none !important; } }
+</style>
+</head>
+<body id="top">
+
+<header class="bar">
+  <a href="#top">Put your service on call</a>
+  <ol class="places"></ol>
+  <fieldset class="switch"><legend>Theme</legend>
+    <label><input type="radio" name="theme" value="system"><span>System</span></label>
+    <label><input type="radio" name="theme" value="light"><span>Light</span></label>
+    <label><input type="radio" name="theme" value="dark"><span>Dark</span></label></fieldset>
+</header>
+
+<main>
+  <section class="hero wide">
+    <p class="question">How do I put my service on call?</p>
+    <h1>You are done when <span>your phone rings</span></h1>
+    <p class="lead">Write to Ines from the Reliability team today, because her part takes two days. Then connect your service part by part, until a test page calls your phone.</p>
+    <p class="terms"><b>On call</b> means that one person of your team answers when the service fails, also at night. A <b>page</b> is an alert that calls the phone of this person.</p>
+    <div class="figure" id="way">
+      <div class="stage"></div>
+      <p class="caption"></p>
+      <div class="controls"></div>
+    </div>
+    <a class="start" href="#step-1">Start with step 1</a>
+  </section>
+
+  <div class="wide">
+    <section class="step first" id="step-1">
+      <span class="number">1</span>
+      <p class="kicker">Step 1 · do this today</p>
+      <h2>Write to Ines first: the rotation takes two days</h2>
+      <p>A <b class="pagerline">rotation</b> is the list of people in your team who take turns on call. Ines Duarte from the Reliability team creates it. <b class="pagerline">PagerLine</b>, the tool that calls the phones, uses it to know who is next when nobody answers.</p>
+
+      <div class="figure" id="night">
+        <div class="stage"></div>
+        <p class="caption"></p>
+        <div class="controls"></div>
+      </div>
+
+      <div class="action">
+        <p class="where">In this guide</p>
+        <h3>Fill in your team</h3>
+        <div class="fields">
+          <label class="field"><span>Team</span><input data-field="team" autocomplete="off"></label>
+          <label class="field"><span>People on call, with commas between the names</span><input data-field="people" autocomplete="off"></label>
+          <label class="field"><span>Time zone</span><input data-field="zone" autocomplete="off"></label>
+        </div>
+        <p class="check" id="people-check"></p>
+        <p class="still">Empty fields show the example of team Checkout. Your own values appear in every message, file and command of this guide, and this browser remembers them.</p>
+      </div>
+
+      <div class="action" id="send">
+        <p class="where">In the chat channel #reliability</p>
+        <h3>Send this message to Ines</h3>
+        <div class="sheet">
+          <header><span>Message to Ines Duarte</span><button class="copy" data-copy="message">Copy</button></header>
+          <div class="body"><div class="message" id="message">Hi Ines, team <span data-value="team"></span> needs a rotation.
+People: <span data-value="people"></span>
+Time zone: <span data-value="zone"></span>
+Who of us has not installed the PagerLine app yet?</div></div>
+        </div>
+        <p class="still" data-needs="team people zone"></p>
+        <p class="answer"><b>You should get:</b> an answer in about two days, with your <b class="pagerline">rotation key</b>. This is the name of your rotation in the alert tools, for example <code data-value="key"></code>. Step 4 needs it.</p>
+        <dl class="else">
+          <dt>If Ines says no</dt>
+          <dd>Your list has three people or fewer. She needs at least four.</dd>
+          <dt>If somebody has no PagerLine app</dt>
+          <dd>That phone will never ring. Your team cannot see this, only Ines can. So the message asks her.</dd>
+        </dl>
+      </div>
+
+      <div class="waits">
+      <svg class="curve split" viewBox="0 0 18 24" preserveAspectRatio="none"><path d="M0 0C0 14 18 8 18 24"/></svg>
+      <label class="done"><input type="checkbox" data-done="1"><span>I sent the message to Ines</span></label>
+
+      <div class="now" id="after-1">
+        <h3>After step 1: Ines builds the end of the line</h3>
+        <p>In two days, PagerLine can call your phones. You do not have to wait: steps 2 and 3 need no key.</p>
+        <div class="stage"></div>
+      </div>
+      </div>
+    </section>
+
+    <section class="step while" id="step-2">
+      <span class="number">2</span>
+      <p class="kicker">Step 2 · <em>while Ines works</em></p>
+      <h2>Choose a name that you will never change</h2>
+      <p>The name becomes the <b class="service">label</b> <code>service</code>. A label is a small tag on a number or an alert. The tools use it to find what belongs together.</p>
+
+      <div class="figure" id="names">
+        <div class="views">
+          <button aria-pressed="true" data-view="same">One name everywhere</button>
+          <button aria-pressed="false" data-view="renamed">What if you rename it later?</button>
+        </div>
+        <div class="thread">
+          <div class="place"><strong>The number</strong><code class="above">http_requests_total{service=</code><span class="bead">"<b data-value="service" class="before"></b><b class="then">new-name</b>"</span><code class="below">,code="500"} 3</code></div>
+          <div class="place"><strong>The rule</strong><span class="above">Call when more than 5% of the requests fail in</span><span class="bead"><b data-value="service"></b></span><span class="below"><span class="before">for 10 minutes</span><span class="then">finds no numbers</span></span></div>
+          <div class="place"><strong>The page on your phone</strong><span class="above">More than 5% of the requests fail in</span><span class="bead"><b data-value="service"></b></span><span class="below then">never arrives</span></div>
+        </div>
+        <p class="caption"></p>
+      </div>
+
+      <div class="action">
+        <p class="where">In this guide</p>
+        <h3>Type the name of your service</h3>
+        <label class="field big"><span>Service name</span><input data-field="service" autocomplete="off" spellcheck="false"></label>
+        <p class="check" id="letters-check"></p>
+        <p class="check" id="length-check"></p>
+        <p class="check bad" id="own-check">This is still the example. Type the name of your service.</p>
+      </div>
+
+      <label class="done"><input type="checkbox" data-done="2"><span>My team agrees on this name</span></label>
+
+      <div class="now" id="after-2">
+        <h3>After step 2: your service has its name</h3>
+        <p>No tool reads it yet. Step 3 connects the first one.</p>
+        <div class="stage"></div>
+      </div>
+    </section>
+
+    <section class="step while" id="step-3">
+      <span class="number">3</span>
+      <p class="kicker">Step 3 · <em>while Ines works</em></p>
+      <h2>Let Prometheus read your numbers</h2>
+      <p><b class="prometheus">Prometheus</b> collects numbers from every service. Every 30 seconds it reads the path <code>/metrics</code> of each pod that has the annotation <code>prometheus.io/scrape</code>. Your service needs both: the numbers and the annotation.</p>
+
+      <div class="figure" id="reading">
+        <div class="views">
+          <button aria-pressed="true" data-view="template">Annotation on the pod template</button>
+          <button aria-pressed="false" data-view="deployment">What if it is on the Deployment?</button>
+        </div>
+        <div class="stage"></div>
+        <p class="caption"></p>
+        <div class="controls"></div>
+      </div>
+
+      <div class="action">
+        <p class="where">In the code of your service</p>
+        <h3>Count every request</h3>
+        <p>Use the Prometheus library for your language. Create a <b>counter</b>, a number that only goes up, and add 1 for each answer of your service. The path <code>/metrics</code> then shows lines like this:</p>
+        <div class="figure anatomy">
+          <span><code>http_requests_total{</code><small>The name of the counter</small></span>
+          <span class="service"><code>service="<b data-value="service"></b>",</code><small>The name from step 2</small></span>
+          <span><code>code="200"}</code><small>The HTTP status of the answer</small></span>
+          <span><code>27</code><small>The count until now</small></span>
+        </div>
+      </div>
+
+      <div class="action">
+        <p class="where">In the terminal of your laptop</p>
+        <h3>Start the service, send it some requests, then look at the numbers</h3>
+        <label class="field" style="max-width: 15rem; margin-bottom: 1rem"><span>Port of the service on your laptop</span><input data-field="port" autocomplete="off" inputmode="numeric"></label>
+        <div class="sheet">
+          <div class="command"><code id="curl">curl -s localhost:<span data-value="port"></span>/metrics | grep http_requests_total</code><button class="copy" data-copy="curl">Copy</button></div>
+          <div class="see"><span>You should see, with your own counts</span><pre># HELP http_requests_total Requests that the service answered.
+# TYPE http_requests_total counter
+http_requests_total{service="<b data-value="service"></b>",code="200"} 27
+http_requests_total{service="<b data-value="service"></b>",code="500"} 3</pre></div>
+        </div>
+        <dl class="else">
+          <dt>If you see only the lines with #</dt>
+          <dd>No request was counted yet. Send one request to your service, then run the command again.</dd>
+          <dt>If you see nothing at all</dt>
+          <dd>The service does not answer on port <span data-value="port"></span>, or the counter has another name. Run <code>curl</code> without <code>-s</code>, which hides its errors.</dd>
+        </dl>
+      </div>
+
+      <div class="action">
+        <p class="where">In the Deployment file</p>
+        <h3>Add the annotation to the pod template, then deploy</h3>
+        <div class="sheet">
+          <header><span>Deployment of <span data-value="service"></span></span><button class="copy" data-copy="annotation">Copy the two lines</button></header>
+          <div class="body"><pre class="rows"><span>kind: Deployment</span><span class="wrong"><span>metadata:</span><small>Not here. This is the Deployment, and Prometheus does not look at it.</small></span><span><span>  name: <b data-value="service"></b></span></span><span>spec:</span><span>  template:</span><span>    metadata:</span><span class="right"><span>      annotations:</span><small>Here. Every new pod gets it.</small></span><span class="right"><span>        prometheus.io/scrape: "true"</span></span></pre></div>
+        </div>
+        <pre id="annotation" class="hidden-text">      annotations:
+        prometheus.io/scrape: "true"</pre>
+      </div>
+
+      <div class="action">
+        <p class="where">In the terminal</p>
+        <h3>Check the annotation on the running pod</h3>
+        <div class="sheet">
+          <div class="command"><code id="describe">kubectl describe pod <span data-value="service"></span> | grep prometheus.io/scrape</code><button class="copy" data-copy="describe">Copy</button></div>
+          <div class="see"><span>You should see, once for each pod</span><pre>Annotations:      prometheus.io/scrape: true</pre></div>
+        </div>
+        <dl class="else">
+          <dt>If you see nothing at all</dt>
+          <dd>The annotation is on the Deployment and not on the pod template. <code>/metrics</code> answers you, but Prometheus has no data. Move the line under <code>template</code>, deploy, and run the command again.</dd>
+          <dt>If you see <code>Error from server (NotFound): pods "<span data-value="service"></span>" not found</code></dt>
+          <dd>Your pods have another name. Use the one that <code>kubectl get pods</code> shows.</dd>
+        </dl>
+      </div>
+
+      <label class="done"><input type="checkbox" data-done="3"><span>The running pod shows the annotation</span></label>
+
+      <div class="now" id="after-3">
+        <h3>After step 3: Prometheus has your numbers</h3>
+        <p>An error now gets as far as Prometheus. No rule looks at the numbers yet, so no phone rings.</p>
+        <div class="stage"></div>
+      </div>
+    </section>
+
+    <section class="step" id="step-4">
+      <svg class="curve join" viewBox="0 0 18 63" preserveAspectRatio="none"><path d="M18 0V24C18 46 0 40 0 63"/></svg>
+      <span class="number">4</span>
+      <p class="kicker">Step 4 · <em>needs the key from Ines</em></p>
+      <h2>Here the two lines join</h2>
+      <p>The alert rule of step 4 names your rotation, so <b class="alertmanager">Alertmanager</b> can find your phones. Type the key when Ines has sent it. Copy it from her message: with a typing error no phone rings, and nobody sees an error.</p>
+      <div class="action">
+        <label class="field big"><span>Rotation key from Ines</span><input data-field="key" autocomplete="off" spellcheck="false" style="color: var(--pagerline)"></label>
+      </div>
+      <div class="end">
+        <p><b>The pilot ends here.</b> These steps follow:</p>
+        <ol class="next" start="4">
+          <li><span>4</span><span><b>Write the alert rule:</b> more than 5% errors for 10 minutes</span></li>
+          <li><span>5</span><span><b>Check the file</b> with <code>promtool</code>, a program that finds mistakes in rule files</span></li>
+          <li><span>6</span><span><b>Write the runbook:</b> what the person on call looks at first</span></li>
+          <li><span>7</span><span><b>Open a pull request:</b> Reliability reviews it, usually the same day</span></li>
+          <li><span>8</span><span><b>Send a test page</b> and close it on your phone</span></li>
+        </ol>
+      </div>
+    </section>
+  </div>
+</main>
+
+<script>
+  const root = document.documentElement;
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const $ = (selector, from = document) => from.querySelector(selector);
+  const $$ = (selector, from = document) => [...from.querySelectorAll(selector)];
+
+  const memory = {
+    read(name) { try { return JSON.parse(localStorage.getItem(`service-on-call-a-${name}`)) ?? {}; } catch { return {}; } },
+    write(name, value) { try { localStorage.setItem(`service-on-call-a-${name}`, JSON.stringify(value)); } catch {} }
+  };
+
+  const example = { team: 'Checkout', people: 'Ana Prado, Bruno Reis, Carla Mota, Davi Luz', zone: 'Europe/Lisbon', service: 'cart-api', port: '8080', key: 'checkout-primary' };
+  const fieldNames = { team: 'team', people: 'people', zone: 'time zone' };
+  const steps = ['Ines', 'Name', 'Numbers', 'Rule', 'Check', 'Runbook', 'Merge', 'Test'];
+  const typed = memory.read('values');
+  const done = memory.read('done');
+  const value = name => typed[name] || example[name];
+  const people = () => value('people').split(',').map(name => name.trim()).filter(Boolean);
+
+  const icons = {
+    service: '<path d="M4 4.5h16v6H4zM4 13.5h16v6H4zM7.5 7.5h.01M7.5 16.5h.01M11.5 7.5h5M11.5 16.5h5"/>',
+    prometheus: '<path d="M4 4v16h16M7.5 15.5l3.5-5 3.2 2.6 5-7.1"/>',
+    alertmanager: '<path d="M3 12h5c4 0 3-6 7-6h5M8 12c4 0 3 6 7 6h5M17.5 3.5 20 6l-2.5 2.5M17.5 15.5 20 18l-2.5 2.5"/>',
+    pagerline: '<circle cx="8.5" cy="8" r="3.2"/><path d="M2.5 19.5c0-3.6 2.5-5.7 6-5.7s6 2.1 6 5.7M15.5 5a3 3 0 0 1 0 5.8M17.6 14.3c2.4.7 3.9 2.5 3.9 5.2"/>',
+    phone: '<rect x="7" y="2.5" width="10" height="19" rx="2.4"/><path d="M11 18.3h2"/>'
+  };
+  const parts = [
+    { id: 'service', x: 112, role: ['your service: it counts', 'its requests and its errors'], sends: 'numbers' },
+    { id: 'prometheus', x: 336, title: 'Prometheus', role: ['reads the numbers', 'and checks your rule'], sends: 'alert' },
+    { id: 'alertmanager', x: 560, title: 'Alertmanager', role: ['finds the team that', 'is responsible'], sends: 'page' },
+    { id: 'pagerline', x: 784, title: 'PagerLine', role: ['calls one person', 'after the other'], sends: 'call' },
+    { id: 'phone', x: 1008, title: 'Phone', role: ['of the person', 'who is on call'] }
+  ];
+
+  function drawWay(stage, small) {
+    const half = small ? 27 : 42;
+    const y = small ? 34 : 50;
+    const icon = small ? 1.45 : 2;
+    stage.innerHTML = `<svg viewBox="0 0 1120 ${small ? 92 : 162}">
+      ${parts.slice(0, 4).map(({ id, x, sends }) => `<g class="${id}">
+        <line class="wire" x1="${x + half + 14}" x2="${x + 224 - half - 14}" y1="${y}" y2="${y}"/>
+        <text class="sends" x="${x + 112}" y="${y - 14}">${sends}</text></g>`).join('')}
+      ${parts.map(({ id, x, title, role }) => `<g class="part ${id}" data-state="off">
+        <rect class="lamp" x="${x - half}" y="${y - half}" width="${half * 2}" height="${half * 2}" rx="${half / 2}"/>
+        <g class="icon" transform="translate(${x - 12 * icon} ${y - 12 * icon}) scale(${icon})">${icons[id]}</g>
+        ${id === 'phone' ? `<path class="rings" d="M${x - half - 11} ${y - 16}a26 26 0 0 0 0 32M${x + half + 11} ${y - 16}a26 26 0 0 1 0 32"/>` : ''}
+        <text class="title ${title ? '' : 'mono'}" x="${x}" y="${y + half + 22}" ${title ? '' : 'data-value="service"'}>${title ?? ''}</text>
+        ${small ? '' : `<text class="role" x="${x}" y="${y + half + 43}">${role[0]}<tspan x="${x}" dy="19">${role[1]}</tspan></text>`}</g>`).join('')}
+      <circle class="ball" r="${small ? 7 : 9}" cy="${y}"/></svg>`;
+    return {
+      part: (index, state) => { $$('.part', stage)[index].dataset.state = state; },
+      rest: () => { $('.ball', stage).style.visibility = 'hidden'; },
+      wire: (index, state) => { $$('.wire', stage)[index].dataset.state = state; $$('.sends', stage)[index].dataset.state = state; },
+      travel(index, milliseconds) {
+        const ball = $('.ball', stage);
+        const from = parts[index].x + half + 8;
+        const to = parts[index + 1].x - half - 8;
+        ball.setAttribute('class', `ball ${parts[index].id}`);
+        ball.style.visibility = 'visible';
+        const trip = ball.animate([{ transform: `translateX(${from}px)` }, { transform: `translateX(${to}px)` }], { duration: milliseconds, easing: 'ease-in-out', fill: 'both' });
+        trip.finished.then(() => { ball.style.visibility = 'hidden'; }, () => {});
+        return trip.finished;
+      }
+    };
+  }
+
+  function whenSeen(element, share, action) {
+    new IntersectionObserver((entries, observer) => {
+      if (!entries.some(entry => entry.isIntersecting)) return;
+      observer.disconnect();
+      action();
+    }, { threshold: share }).observe(element);
+  }
+
+  function player(figure, story) {
+    const caption = $('.caption', figure);
+    const controls = $('.controls', figure);
+    controls.innerHTML = '<button class="play"></button><button class="back">Back</button><button class="forward">Next</button><span class="steps"></span><button class="speed"></button>';
+    const speeds = [1, 2, .5];
+    let speed = speeds[0];
+    let at;
+    let timer;
+    let playing = false;
+
+    const label = () => {
+      $('.play', controls).textContent = playing ? 'Pause' : 'Play';
+      $('.speed', controls).textContent = `Speed ${speed}×`;
+      $('.steps', controls).innerHTML = story.steps().map((_, index) => `<i class="${index <= at ? 'on' : ''}"></i>`).join('');
+    };
+    const show = (index, moving) => {
+      figure.getAnimations({ subtree: true }).forEach(animation => animation.cancel());
+      at = index;
+      caption.innerHTML = story.steps()[at].text();
+      story.draw(at, moving && !calm.matches ? 1100 / speed : 0);
+      label();
+    };
+    const pause = () => { clearTimeout(timer); playing = false; label(); };
+    const next = () => {
+      timer = setTimeout(() => {
+        if (at === story.steps().length - 1) return pause();
+        show(at + 1, true);
+        next();
+      }, story.steps()[at].hold / speed);
+    };
+    const play = () => {
+      clearTimeout(timer);
+      playing = true;
+      show(at >= story.steps().length - 1 ? 0 : at, true);
+      next();
+    };
+
+    $('.play', controls).onclick = () => (playing ? pause() : play());
+    $('.back', controls).onclick = () => { pause(); show(Math.max(at - 1, 0), false); };
+    $('.forward', controls).onclick = () => { pause(); show(Math.min(at + 1, story.steps().length - 1), true); };
+    $('.speed', controls).onclick = () => { speed = speeds[(speeds.indexOf(speed) + 1) % speeds.length]; label(); };
+    const last = () => show(story.steps().length - 1, false);
+    last();
+    whenSeen(caption, 1, () => { if (!calm.matches) play(); });
+    return { restart: () => { pause(); calm.matches ? last() : play(); }, redraw: () => show(at, false) };
+  }
+
+  const way = drawWay($('#way .stage'));
+  const wayPlayer = player($('#way'), {
+    steps: () => [
+      { hold: 5000, text: () => `An example: <b class="service">${value('service')}</b> is the service of team ${value('team')}. Tonight 8 of 100 requests fail, and the service counts them.` },
+      { hold: 6000, text: () => '<b class="prometheus">Prometheus</b> reads the numbers every 30 seconds. For 10 minutes it finds more than 5% errors. That is your rule, and now it is true.' },
+      { hold: 6000, text: () => 'Prometheus sends an <b>alert</b>, the message that a rule is true. <b class="alertmanager">Alertmanager</b> looks up which team is responsible.' },
+      { hold: 5000, text: () => `Alertmanager sends the page to <b class="pagerline">PagerLine</b>, which knows the people of team ${value('team')}.` },
+      { hold: 4000, text: () => `PagerLine calls ${people()[0]}, who is on call in this example. The phone rings. This guide connects these five parts to your service, one after the other.` }
+    ],
+    draw(at, milliseconds) {
+      way.rest();
+      parts.forEach((_, index) => way.part(index, index < at ? 'on' : index === at && !milliseconds ? 'active' : 'off'));
+      [0, 1, 2, 3].forEach(index => way.wire(index, index < at ? 'on' : 'off'));
+      if (!milliseconds) return;
+      if (at === 0) return way.part(0, 'active');
+      way.part(at - 1, 'on');
+      way.travel(at - 1, milliseconds).then(() => way.part(at, 'active'), () => {});
+    }
+  });
+
+  const minutes = { second: 15, lead: 30, end: 37 };
+  const row = 35;
+  const nightX = minute => 300 + minute * 21.5;
+  function drawNight() {
+    const names = people();
+    const missing = Math.max(0, 4 - names.length);
+    const rows = [...names.slice(0, 4), ...Array(missing).fill(null)];
+    if (names.length > 4) rows[3] = `${names[3]} and ${names.length - 4} more`;
+    const call = (y, from, to, text, last) => `<g class="call">
+      <rect class="bar-call ${last ? 'last' : ''}" x="${nightX(from)}" y="${y - 19}" width="${nightX(to) - nightX(from)}" height="27" rx="7"/>
+      <text x="${nightX(from) + 14}" y="${y}" style="font-weight:600;${last ? 'fill:var(--page)' : ''}">${text}</text></g>`;
+    $('#night .stage').innerHTML = `<svg viewBox="0 0 1120 236">
+      <defs><pattern id="hatch" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="9" height="9" fill="var(--surface)"/><rect width="2.5" height="9" fill="var(--edge)"/></pattern></defs>
+      <text x="14" y="18" style="fill:var(--pagerline);font-weight:650">Rotation of team <tspan data-value="team"></tspan></text>
+      ${[0, minutes.second, minutes.lead].map(minute => `<line class="axis" x1="${nightX(minute)}" x2="${nightX(minute)}" y1="28" y2="230"/><text x="${nightX(minute)}" y="18" ${minute ? 'text-anchor="middle"' : ''}>${minute ? `after ${minute} minutes` : 'the page arrives'}</text>`).join('')}
+      <rect class="pagerline" x="1" y="31" width="262" height="${row * 4 + 10}" rx="12" fill="none" stroke="var(--pagerline)" stroke-width="2.5"/>
+      ${rows.map((name, index) => `<text x="16" y="${58 + index * row}" style="font-weight:${index < 2 ? 650 : 400};${name ? '' : 'fill:var(--bad)'}">${index + 1}  ${name ?? 'one more person'}</text>`).join('')}
+      <text x="16" y="212" style="font-weight:650">Team lead</text>
+      ${call(58, 0, minutes.second, 'phone rings, no answer')}
+      ${call(58 + row, minutes.second, minutes.lead, 'phone rings, no answer')}
+      ${call(212, minutes.lead, minutes.end, 'phone rings', true)}
+      <line class="cursor away" x1="0" x2="0" y1="28" y2="230"/></svg>`;
+  }
+  const nightPlayer = player($('#night'), {
+    steps: () => [
+      { hold: 4500, text: () => `PagerLine calls ${people()[0]} at once, the first person of the rotation.` },
+      { hold: 5000, text: () => `Nobody answers for ${minutes.second} minutes, so PagerLine calls ${people()[1] ?? 'the second person'}, the second person.` },
+      { hold: 4000, text: () => `Nobody answers for ${minutes.lead} minutes, so PagerLine calls the team lead. The other people of the rotation take their turn at another time.` }
+    ],
+    draw(at, milliseconds) {
+      drawNight();
+      fillValues($('#night'));
+      const starts = [0, minutes.second, minutes.lead];
+      const calls = $$('.call', $('#night'));
+      calls.forEach((call, index) => call.classList.toggle('away', index > at || (index === at && at > 0 && milliseconds > 0)));
+      const cursor = $('.cursor', $('#night'));
+      if (!milliseconds || !at) return;
+      cursor.classList.remove('away');
+      cursor.animate([{ transform: `translateX(${nightX(starts[at - 1])}px)` }, { transform: `translateX(${nightX(starts[at])}px)` }], { duration: milliseconds * 1.6, easing: 'linear', fill: 'both' })
+        .finished.then(() => { calls[at].classList.remove('away'); cursor.classList.add('away'); }, () => {});
+    }
+  });
+
+  const nameCaption = {
+    same: () => `The rule finds the errors of <b class="service">${value('service')}</b> by its name, and the page tells you which service fails.`,
+    renamed: () => `The rule still asks for <b class="service">${value('service')}</b>, but no number has this name any more. The alert stays silent, and its history is cut.`
+  };
+  function showName(view) {
+    const figure = $('#names');
+    figure.classList.toggle('renamed', view === 'renamed');
+    $$('[data-view]', figure).forEach(button => button.setAttribute('aria-pressed', button.dataset.view === view));
+    $('.caption', figure).innerHTML = nameCaption[view]();
+  }
+  $$('#names [data-view]').forEach(button => { button.onclick = () => showName(button.dataset.view); });
+
+  let readingView = 'template';
+  const readings = [12, 21, 33, 41, 54];
+  const plotX = index => 892 + index * 43;
+  const plotY = count => 236 - count * 1.9;
+  function drawReading() {
+    const good = readingView === 'template';
+    const tag = (x, y, id) => `<g class="tag" id="${id}"><rect class="tag-box" x="${x}" y="${y}" width="232" height="30" rx="6"/><text x="${x + 11}" y="${y + 20}">prometheus.io/scrape</text><text x="${x + 184}" y="${y + 20}">true</text></g>`;
+    $('#reading .stage').innerHTML = `<svg viewBox="0 0 1120 280">
+      <g class="service"><rect class="box" x="2" y="28" width="300" height="236" rx="14"/></g>
+      <text x="18" y="18" style="fill:var(--service);font-weight:650">Deployment</text>
+      <rect class="slot" x="18" y="44" width="268" height="84" rx="9"/><text class="mono quiet" x="32" y="66">metadata</text>
+      <rect class="slot" x="18" y="142" width="268" height="106" rx="9"/><text class="mono quiet" x="32" y="164">template</text>
+      ${good ? tag(36, 184, 'tag-file') : tag(36, 82, 'tag-file')}
+      <path class="arrow" d="M302 195h106m-11-8 11 8-11 8"/><text class="quiet" x="352" y="182" text-anchor="middle">creates</text>
+      <g class="service"><rect class="box" x="414" y="86" width="264" height="162" rx="14"/></g>
+      <text x="430" y="76" style="fill:var(--service);font-weight:650">Pod</text>
+      ${good ? tag(430, 102, 'tag-pod') : '<text class="quiet" x="430" y="122">no annotation</text>'}
+      <text class="mono" x="430" y="172" style="font-weight:600;fill:var(--service)" data-value="service"></text>
+      <text class="mono" x="430" y="226">/metrics</text>
+      <g class="prometheus"><line class="wire" x1="694" x2="838" y1="220" y2="220"/></g>
+      <text class="sends" id="visit" x="766" y="204">every 30 seconds</text>
+      <g class="prometheus"><rect class="box" x="852" y="28" width="266" height="236" rx="14"/></g>
+      <text x="868" y="18" style="fill:var(--prometheus);font-weight:650">Prometheus</text>
+      <path class="axis" d="M876 60v178h226" fill="none"/>
+      <text class="quiet" x="886" y="58">requests</text>
+      <text class="quiet" x="1102" y="257" text-anchor="end" style="font-size:13.5px">time</text>
+      <text class="away" id="no-data" x="989" y="156" text-anchor="middle" style="fill:var(--bad);font-weight:650">no data</text>
+      <polyline class="plot" points=""/>
+      ${readings.map((count, index) => `<circle class="dot away" r="6" cx="${plotX(index)}" cy="${plotY(count)}"/>`).join('')}
+      <path class="cross away" d="M756 210l20 20m0-20-20 20"/>
+      <g class="prometheus"><circle class="ball" r="9" cy="220"/></g></svg>`;
+  }
+  const visit = (milliseconds, reaches) => {
+    const ball = $('#reading .ball');
+    ball.style.visibility = 'visible';
+    const [far, near] = [reaches ? 688 : 780, 844];
+    return ball.animate([{ transform: `translateX(${near}px)` }, { transform: `translateX(${far}px)`, offset: .5 }, { transform: `translateX(${near}px)` }], { duration: milliseconds, easing: 'ease-in-out', fill: 'both' })
+      .finished.then(() => { ball.style.visibility = 'hidden'; });
+  };
+  const plot = count => {
+    $$('#reading .dot').forEach((dot, index) => dot.classList.toggle('away', index >= count));
+    $('#reading .plot').setAttribute('points', readings.slice(0, count).map((reading, index) => `${plotX(index)},${plotY(reading)}`).join(' '));
+  };
+  const readingSteps = {
+    template: [
+      { hold: 5500, text: () => 'The Deployment creates the pod from its <code>template</code>. The annotation is in the template, so the pod has it too.' },
+      { hold: 5000, text: () => '<b class="prometheus">Prometheus</b> finds the annotation and reads <code>/metrics</code>. It keeps the numbers of this moment.' },
+      { hold: 4000, text: () => 'It comes back every 30 seconds, and the points become a line. The rule of step 4 will look at this line.' }
+    ],
+    deployment: [
+      { hold: 5500, text: () => 'Now the annotation is on the Deployment itself. The pod comes from the <code>template</code>, so it has no annotation.' },
+      { hold: 4000, text: () => '<b class="prometheus">Prometheus</b> does not read this pod, so it has no data. <code>/metrics</code> still answers you. That is why the mistake is hard to see.' }
+    ]
+  };
+  const readingPlayer = player($('#reading'), {
+    steps: () => readingSteps[readingView],
+    draw(at, milliseconds) {
+      drawReading();
+      fillValues($('#reading'));
+      const good = readingView === 'template';
+      const connected = good && at > 0;
+      $('#reading .wire').dataset.state = connected ? 'on' : 'off';
+      $('#visit').classList.toggle('away', !connected);
+      if (good) {
+        plot([0, 1, readings.length][at]);
+        if (!milliseconds) return;
+        if (at === 0) $('#tag-pod').animate([{ transform: 'translate(-394px, 82px)' }, { transform: 'none' }], { duration: milliseconds * 1.4, easing: 'ease-in-out' });
+        if (at === 1) { plot(0); visit(milliseconds * 1.6, true).then(() => plot(1), () => {}); }
+        if (at === 2) {
+          plot(1);
+          readings.slice(1).reduce((before, _, index) => before.then(() => visit(milliseconds * .7, true)).then(() => plot(index + 2)), Promise.resolve()).catch(() => {});
+        }
+        return;
+      }
+      const end = () => { $('#no-data').classList.remove('away'); $('#reading .cross').classList.remove('away'); };
+      if (at === 0) return;
+      milliseconds ? visit(milliseconds * 1.4, false).then(end, () => {}) : end();
+    }
+  });
+  $$('#reading [data-view]').forEach(button => {
+    button.onclick = () => {
+      readingView = button.dataset.view;
+      $$('#reading [data-view]').forEach(other => other.setAttribute('aria-pressed', other === button));
+      readingPlayer.restart();
+    };
+  });
+
+  const after = [1, 2, 3].map(step => drawWay($(`#after-${step} .stage`), true));
+  after.forEach((line, index) => {
+    [3, 4].forEach(part => line.part(part, 'waiting'));
+    line.wire(3, 'waiting');
+    if (index > 0) line.part(0, 'on');
+    if (index > 1) {
+      line.wire(0, 'on');
+      line.part(1, 'on');
+      whenSeen($('#after-3 .stage'), 1, () => {
+        if (calm.matches) return;
+        line.part(1, 'off');
+        line.travel(0, 1600).then(() => line.part(1, 'active'));
+      });
+    }
+  });
+
+  function fillValues(from = document) {
+    const shown = { ...Object.fromEntries(Object.keys(example).map(name => [name, value(name)])), first: people()[0], second: people()[1] };
+    $$('[data-value]', from).forEach(el => { el.textContent = shown[el.dataset.value]; });
+  }
+  function check(element, good, text) {
+    element.classList.toggle('bad', !good);
+    element.textContent = text;
+  }
+  function fillPage() {
+    fillValues();
+    const count = people().length;
+    check($('#people-check'), count >= 4, count >= 4 ? `${count} people. Ines needs at least four.` : `Only ${count} ${count === 1 ? 'person' : 'people'}. Ines says no: she needs at least four.`);
+    const name = value('service');
+    const wrong = [...new Set(name.replace(/[a-z-]/g, ''))];
+    check($('#letters-check'), !wrong.length, wrong.length ? `Only small letters and hyphens. Remove: ${wrong.map(letter => (letter === ' ' ? 'space' : letter)).join(' ')}` : 'Only small letters and hyphens');
+    $('#own-check').hidden = !!typed.service;
+    check($('#length-check'), name.length <= 20, name.length <= 20 ? `${name.length} of 20 characters` : `${name.length} characters. The limit is 20.`);
+    $$('[data-needs]').forEach(note => {
+      const open = note.dataset.needs.split(' ').filter(field => !typed[field]).map(field => fieldNames[field]);
+      if (open.length) note.innerHTML = `<b>Do not send this yet.</b> It still shows the example: ${open.join(', ')}.`;
+      else note.innerHTML = count < 4 ? '<b>Do not send this yet.</b> Ines needs at least four people.' : 'This message shows your own values.';
+    });
+  }
+  $$('[data-field]').forEach(input => {
+    const name = input.dataset.field;
+    input.placeholder = example[name];
+    input.value = typed[name] ?? '';
+    input.oninput = () => {
+      typed[name] = input.value.trim();
+      memory.write('values', typed);
+      fillPage();
+      [wayPlayer, nightPlayer, readingPlayer].forEach(figure => figure.redraw());
+      showName($('#names').classList.contains('renamed') ? 'renamed' : 'same');
+      showDone();
+    };
+  });
+
+  $('.places').innerHTML = steps.map((word, index) => {
+    const inside = `<span>${index + 1}</span><span class="word">${word}</span>`;
+    return `<li>${index < 4 ? `<a href="#step-${index + 1}">${inside}</a>` : `<span>${inside}</span>`}</li>`;
+  }).join('');
+  const placeOf = step => $$('.places li > *')[step - 1];
+  function showDone() {
+    [1, 2, 3].forEach(step => {
+      $(`#step-${step}`).classList.toggle('is-done', !!done[step]);
+      placeOf(step).classList.toggle('is-done', !!done[step]);
+    });
+    placeOf(1).classList.toggle('is-waiting', !!done[1] && !typed.key);
+    $('main').classList.toggle('is-sent', !!done[1]);
+    $('main').classList.toggle('is-ready', !!done[1] && !!typed.key);
+    const open = [1, 2, 3].find(step => !done[step]) ?? 4;
+    $('.start').href = `#step-${open}`;
+    $('.start').textContent = open === 1 ? 'Start with step 1' : `Continue with step ${open}`;
+  }
+  $$('[data-done]').forEach(box => {
+    box.checked = !!done[box.dataset.done];
+    box.onchange = () => { done[box.dataset.done] = box.checked; memory.write('done', done); showDone(); };
+  });
+  const seen = new IntersectionObserver(entries => entries.forEach(({ target, isIntersecting }) => {
+    const place = placeOf(Number(target.id.slice(5)));
+    if (isIntersecting) place.setAttribute('aria-current', 'step');
+    else place.removeAttribute('aria-current');
+  }), { rootMargin: '-45% 0px -54% 0px' });
+  $$('.step').forEach(step => seen.observe(step));
+
+  $$('[data-copy]').forEach(button => {
+    const text = button.textContent;
+    button.onclick = async () => {
+      await navigator.clipboard.writeText($(`#${button.dataset.copy}`).innerText);
+      button.textContent = 'Copied';
+      setTimeout(() => { button.textContent = text; }, 1500);
+    };
+  });
+
+  fillPage();
+  showName('same');
+  showDone();
+
+  $$('.switch input').forEach(input => { input.checked = input.value === (root.dataset.theme ?? 'system'); });
+  document.addEventListener('change', ({ target: { name, value: choice } }) => {
+    if (name !== 'theme') return;
+    root.dataset.theme = choice;
+    try { localStorage.setItem('visual-doc-theme', choice); } catch {}
+  });
+</script>
+</body>
+</html>

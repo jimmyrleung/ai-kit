@@ -1,6 +1,6 @@
 # ai-kit Inventory (v3)
 
-The live catalog contains 20 skills, with one row per tracked `skills/<name>/SKILL.md`
+The live catalog contains 23 skills, with one row per tracked `skills/<name>/SKILL.md`
 file. The live directory tree is the source of truth. Historical material is preserved under
 [`archive/v1/`](archive/v1/), [`archive/v2/`](archive/v2/), and [`archive/v3/`](archive/v3/).
 
@@ -45,6 +45,14 @@ file. The live directory tree is the source of truth. Historical material is pre
 | --- | --- | --- |
 | `triage-learning-content` | Normal | Recommends `TTS`, `TTS_PLUS_REVIEW`, or `READ` for supplied learning content, with scores, review targets, and a 1× listening estimate. |
 | `breakout-session` | Normal | Runs a short Socratic checkpoint in which the user demonstrates previously studied material and receives a scoped go/no-go assessment. |
+| `build-interactive-lessons` | Normal | Builds a self-contained bilingual (`en-US` and `pt-BR`), light-and-dark interactive HTML lesson with short guided screens, one Continue action, deterministic causal-motion diagrams, realistic mocks, and practice with causal feedback, verified frame by frame with Playwright. |
+
+### Visual documents and presentations
+
+| Skill | Invocation | Current role |
+| --- | --- | --- |
+| `create-visual-doc` | Normal | Builds a new visual document (guide, explainer, handbook, reference or async one-pager) from an idea, topic or rough notes: calm reading typography, bespoke diagrams, inline term tooltips and searchable glossary, one offline HTML file in English and Brazilian Portuguese with light and dark themes. Produces `docs/<slug>/brief.md`, `pilots/` and `index.html`. |
+| `create-visual-presentation` | Normal | Builds an interactive offline HTML presentation, visual deck or live screen-share walkthrough from an idea, topic or notes: stage-sized visuals, beat-by-beat presenter controls, live Q&A toggles, English and Brazilian Portuguese, light and dark themes. Produces `presentations/<slug>/brief.md`, `pilots/` and `index.html`. |
 
 ### Review views
 
@@ -67,6 +75,9 @@ The live tree also includes the support material consumed by individual skills:
 
 - Output templates for investigations, requirements, workflow docs, QA reports, technical specs, and task sets.
 - Detector rules for `docs-tasks-creator` and Terraform resolution heuristics for `document-terraform`.
+- The brief template, the forms and figures guide, the language and theme switches, the fresh reader's prompt, and the reading-load and language check scripts for `create-visual-doc`.
+- The presentation brief template, stage formats guide, language and theme switches, audience rehearsal check, and stage/language check scripts for `create-visual-presentation`.
+- The brief and script templates, pedagogy/visual/motion/QA guides, bundled OFL fonts, bilingual light/dark tactile runtime, Playwright capture/storyboard/contact-sheet/audit scripts, and reference exemplar for `build-interactive-lessons`.
 - The standard-library view builder, page assets, and journey, exhibit, decision-round and tour references for `render-view`.
 - Skill-local evidence, authorization, feedback, and provider-capability references where required; each copy is maintained with its consuming skill.
 
@@ -81,6 +92,9 @@ synchronized as ai-kit skills.
 
 - `breakout-session` can use an external `teach` workspace, but ai-kit does not bundle or install
   `teach`.
+- `build-interactive-lessons` requires Node.js 18+ plus external `playwright` and `sharp`
+  packages (and Chrome or Playwright's Chromium) installed outside the repository — by default in
+  `~/.cache/build-interactive-lessons/node_modules` or via `LESSON_NODE_MODULES`.
 - `document-workflow` names `document-workflow-loop` as a cc-looper-owned external fork.
 - `ui-process` recommends the external `taste-skill` and `impeccable` skills for its design
   system and components library steps, but ai-kit does not bundle or install them.

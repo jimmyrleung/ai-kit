@@ -1,0 +1,720 @@
+<!doctype html>
+<html lang="en-US">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Put your service on call · pilot B, the pager</title>
+<script>
+  try {
+    const { 'visual-doc-theme': theme } = localStorage;
+    if (theme) document.documentElement.dataset.theme = theme;
+  } catch {}
+</script>
+<style>
+  :root {
+    color-scheme: light dark;
+    --desk: light-dark(#bdb8ab, #000000);
+    --plate: light-dark(#e6e2d8, #212226);
+    --plate-light: light-dark(#fbf9f3, #3b3d43);
+    --plate-dark: light-dark(#a9a392, #0a0a0b);
+    --engraved: light-dark(#4d4a41, #b9b6ab);
+    --display: light-dark(#fafbf4, #0b0c0c);
+    --raised: light-dark(#eceee3, #1b1d1d);
+    --edge: light-dark(#c6c9b9, #3a3d3c);
+    --text: light-dark(#16181a, #f3f1e9);
+    --soft: light-dark(#4b4e48, #b3b1a7);
+    --service: light-dark(#1259bd, #6cb4ff);
+    --prometheus: light-dark(#9c4a00, #ffb75c);
+    --alertmanager: light-dark(#7430c4, #caa2ff);
+    --pagerline: light-dark(#08724e, #4ae3a4);
+    --phone: light-dark(#16181a, #ffffff);
+    --bad: light-dark(#bd1f36, #ff8290);
+    --key: #ffd12b;
+    --key-side: #a87f00;
+    --key-text: #17150c;
+    --mono: "Cascadia Mono", "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
+    --din: Bahnschrift, "DIN Alternate", "Roboto Condensed", "Arial Narrow", sans-serif;
+  }
+  :root[data-theme="light"] { color-scheme: light; }
+  :root[data-theme="dark"] { color-scheme: dark; }
+  @media print { :root, :root[data-theme] { color-scheme: light; } }
+
+  *, ::before, ::after { box-sizing: border-box; }
+  html { font-size: clamp(15.5px, 6.4px + .812vw, 26px); }
+  body { margin: 0; height: 100dvh; padding: .5rem; background: var(--desk); color: var(--text); font: 400 1rem/1.5 "Segoe UI", system-ui, sans-serif; }
+  h1, h2 { margin: 0; font-family: var(--din); font-weight: 650; font-stretch: 88%; line-height: 1.08; letter-spacing: -.005em; text-wrap: balance; }
+  p, pre, ol, ul { margin: 0; padding: 0; list-style: none; }
+  code, pre { font-family: var(--mono); font-size: .93em; }
+  button, input { font: inherit; color: inherit; }
+  :focus-visible { outline: 3px solid var(--service); outline-offset: 2px; }
+  h1:focus, h2:focus { outline: none; }
+  .hidden-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+  .service { --c: var(--service); }
+  .prometheus { --c: var(--prometheus); }
+  .alertmanager { --c: var(--alertmanager); }
+  .pagerline { --c: var(--pagerline); }
+  .phone { --c: var(--phone); }
+  b { font-weight: 650; }
+  b.service, b.prometheus, b.alertmanager, b.pagerline { color: var(--c); }
+  [data-value="service"], [data-value="port"] { color: var(--service); font-weight: 600; }
+  [data-value="key"] { color: var(--pagerline); font-weight: 600; }
+
+  .device {
+    display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); gap: .6rem; max-width: 80rem; height: 100%; margin: 0 auto; padding: .5rem .9rem .85rem;
+    background: var(--plate); border-radius: 1.7rem; box-shadow: inset 0 .12rem 0 var(--plate-light), inset 0 -.2rem 0 var(--plate-dark), 0 .5rem 1.6rem #0005;
+  }
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; color: var(--engraved); font-family: var(--din); font-size: .92rem; }
+  .name { white-space: nowrap; padding: .2rem .4rem; background: none; border: 0; font-weight: 650; cursor: pointer; }
+  .lamps { display: flex; align-items: center; gap: 1.05rem; }
+  .lamps button:disabled .word { display: none; }
+  .lamps button { display: flex; align-items: center; gap: .4rem; padding: .2rem 0; background: none; border: 0; cursor: pointer; }
+  .lamps button:disabled { cursor: default; }
+  .lamps i { width: .95rem; height: .95rem; border-radius: 50%; background: light-dark(#b8b2a2, #0c0c0d); box-shadow: inset 0 .12rem .2rem #0007, 0 .06rem 0 var(--plate-light); }
+  .lamps [aria-current] { color: var(--text); font-weight: 650; }
+  .lamps [aria-current] i { background: var(--key); box-shadow: 0 0 .7rem light-dark(#d79d00, #ffd12b), inset 0 0 0 .1rem var(--key-side); }
+  .lamps .is-done i { display: grid; place-items: center; background: var(--text); box-shadow: none; }
+  .lamps .is-done i::before { content: ""; width: .5rem; height: .28rem; border: solid var(--plate); border-width: 0 0 .12rem .12rem; transform: translateY(-.06rem) rotate(-45deg); }
+  .lamps .is-waiting i { background: none; box-shadow: none; border: .16rem dotted var(--pagerline); }
+  .lamps .is-waiting { color: var(--pagerline); }
+
+  .switch { display: flex; margin: 0; padding: 0; border: 1px solid var(--plate-dark); border-radius: .5rem; overflow: hidden; }
+  .switch legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .switch input { position: absolute; opacity: 0; }
+  .switch label > span { display: block; padding: .12rem .55rem; cursor: pointer; }
+  .switch input:checked + span { background: var(--text); color: var(--plate); }
+  .switch input:focus-visible + span { outline: 2px solid var(--text); outline-offset: -4px; }
+
+  .display { position: relative; overflow: auto; background: var(--display); border-radius: 1rem; box-shadow: inset 0 .2rem .5rem light-dark(#0003, #000), 0 .1rem 0 var(--plate-light); }
+  .screen > div { max-width: 70rem; margin: 0 auto; padding: 1rem 2.2rem .8rem; }
+  .mode { display: flex; align-items: center; gap: .55rem; margin-bottom: .45rem; color: var(--soft); font-family: var(--din); font-size: .98rem; }
+  .mode b { padding: .1rem .6rem; background: var(--text); color: var(--display); border-radius: .35rem; font-weight: 600; }
+  h1 { font-size: 3.5rem; }
+  h2 { font-size: 2.5rem; }
+  .screen p { max-width: 48rem; margin-top: .45rem; }
+  .screen p.small { color: var(--soft); }
+  .screen p.small b { color: var(--text); }
+
+  .keys { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 1.2rem; }
+  .keys button { min-height: 3.1rem; padding: 0 1.6rem; border: 0; border-radius: .9rem; font-family: var(--din); font-size: 1.2rem; font-weight: 650; cursor: pointer; transition: translate .08s, box-shadow .08s; }
+  .back { background: light-dark(#cfcabd, #35373c); box-shadow: 0 .3rem 0 var(--plate-dark); }
+  .key { min-width: 17rem; background: var(--key); color: var(--key-text); box-shadow: 0 .3rem 0 var(--key-side); }
+  .keys button:active { translate: 0 .22rem; box-shadow: 0 .08rem 0 var(--key-side); }
+  .keys button:disabled { background: none; color: var(--engraved); box-shadow: inset 0 0 0 .12rem var(--plate-dark); cursor: default; translate: none; font-weight: 500; }
+  .place { color: var(--engraved); font-family: var(--din); }
+
+  .icon { width: 1.9rem; height: 1.9rem; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .route { display: grid; grid-template-columns: 1fr 3.4rem 1fr 3.4rem 1fr 3.4rem 1fr 3.4rem 1fr; margin-top: 1.1rem; }
+  .part { display: grid; justify-items: center; align-content: start; gap: .1rem; text-align: center; color: var(--soft); }
+  .part .lamp { display: grid; place-items: center; width: 3.8rem; height: 3.8rem; margin-bottom: .3rem; background: var(--raised); border: .16rem solid var(--edge); border-radius: 50%; transition: .3s; }
+  .part strong { font-family: var(--din); font-size: 1.12rem; font-weight: 650; overflow-wrap: anywhere; }
+  .part small { text-wrap: balance; max-width: 12.5rem; font-size: .92rem; line-height: 1.35; }
+  .part[data-state="on"] .lamp, .part[data-state="now"] .lamp { border-color: var(--c); color: var(--c); background: color-mix(in srgb, var(--c) 12%, var(--display)); }
+  .part[data-state="on"] strong, .part[data-state="now"] strong { color: var(--c); }
+  .part[data-state="now"] .lamp { background: var(--c); color: var(--display); box-shadow: 0 0 1.1rem light-dark(color-mix(in srgb, var(--c) 45%, transparent), var(--c)); }
+  .part[data-state="waiting"] .lamp { border: .18rem dotted var(--c); color: var(--c); }
+  .cable { position: relative; height: 3.8rem; }
+  .cable::before { content: ""; position: absolute; left: -2.9rem; right: -2.9rem; top: calc(50% - .11rem); height: .22rem; background: repeating-linear-gradient(90deg, var(--edge) 0 .3rem, transparent .3rem .6rem); }
+  .cable span { position: absolute; left: 50%; top: .15rem; translate: -50% 0; color: var(--soft); font-size: .92rem; white-space: nowrap; }
+  .cable[data-state="on"]::before { background: var(--c); }
+  .cable[data-state="on"] span { color: var(--c); font-weight: 600; }
+  .cable[data-state="waiting"]::before { background: repeating-linear-gradient(90deg, var(--c) 0 .3rem, transparent .3rem .6rem); }
+  .cable i, .link i { position: absolute; top: calc(50% - .45rem); left: -2.9rem; width: .9rem; height: .9rem; background: light-dark(var(--c), #fff); border-radius: 50%; box-shadow: 0 0 .7rem var(--c); visibility: hidden; }
+
+  .told { display: flex; justify-content: space-between; align-items: start; gap: 1.5rem; margin-top: .8rem; padding-top: .65rem; border-top: 1px solid var(--edge); min-height: 3.95rem; }
+  .screen .told p { margin: 0; font-size: 1.04rem; }
+  .player { flex: none; display: flex; gap: .35rem; }
+  .player button, .copy, .flip { min-width: 2.4rem; padding: .3rem .7rem; background: var(--raised); border: 1px solid var(--edge); border-radius: .5rem; font-size: .95rem; cursor: pointer; }
+  .player button:hover, .copy:hover, .flip:hover { border-color: var(--text); }
+  .player .play { min-width: 4.6rem; }
+
+  .night { display: grid; grid-template-columns: 15fr 15fr 9fr; margin: 1.7rem 0 1.4rem; }
+  .night > div { padding-right: .6rem; border-left: .16rem solid var(--edge); padding-left: .8rem; }
+  .night time { display: block; color: var(--soft); }
+  .night .wait { height: 2.1rem; margin: .45rem -.6rem .7rem -.8rem; border: .14rem solid var(--phone); border-left-width: .5rem; background: repeating-linear-gradient(45deg, var(--edge) 0 .18rem, transparent .18rem .55rem); transform-origin: left; }
+  .night > div:last-child .wait { background: var(--phone); }
+  .night strong { display: flex; align-items: center; gap: .5rem; font-family: var(--din); font-size: 1.35rem; }
+  .night .away { visibility: hidden; }
+  .night .who { color: var(--soft); }
+  .night .who strong { color: var(--text); }
+  .night .icon { width: 1.6rem; height: 1.6rem; }
+
+  .letter { margin-top: .9rem; background: var(--raised); border: 1px solid var(--edge); border-radius: .3rem 1rem 1rem 1rem; padding: .9rem 1.2rem; max-width: 60rem; }
+  .letter > label { display: flex; align-items: baseline; gap: .5rem; padding: .18rem 0; font-size: 1.12rem; }
+  .screen .letter p { margin: 0; padding: .18rem 0; font-size: 1.12rem; }
+  .letter input { flex: 0 1 auto; min-width: 0; padding: .1rem .4rem; background: var(--display); border: 0; border-bottom: .14rem solid var(--pagerline); border-radius: .25rem .25rem 0 0; color: var(--pagerline); font-weight: 600; }
+  .letter input[data-field="people"] { flex: 1; }
+  .letter input:focus { outline: 2px solid var(--pagerline); }
+  input::placeholder { color: var(--soft); opacity: 1; font-style: italic; font-weight: 400; }
+  .status { display: flex; justify-content: space-between; align-items: center; gap: 1rem; max-width: 60rem; margin-top: .6rem; }
+  .screen .status p { margin: 0; }
+
+  .plate-field { display: flex; align-items: end; gap: 1.6rem; margin-top: .9rem; }
+  .plate-field label { display: grid; gap: .15rem; font-size: .92rem; font-weight: 600; }
+  .plate-field input { width: 22rem; padding: .3rem .8rem; background: var(--display); border: .16rem solid var(--service); border-radius: .5rem; color: var(--service); font: 600 1.5rem/1.35 var(--mono); }
+  .plate-field.key-field input { border-color: var(--pagerline); color: var(--pagerline); }
+  .checks { display: grid; gap: .1rem; }
+  .check { display: flex; gap: .5rem; align-items: baseline; }
+  .check::before { content: ""; flex: none; width: .85rem; height: .5rem; border: solid var(--text); border-width: 0 0 .15rem .15rem; transform: translateY(-.2rem) rotate(-45deg); }
+  .check[hidden] { display: none; }
+  .check.bad { color: var(--bad); font-weight: 600; }
+  .check.bad::before { width: .8rem; height: .8rem; border: 0; transform: translateY(.05rem); background: linear-gradient(45deg, transparent 43%, var(--bad) 43% 57%, transparent 57%), linear-gradient(-45deg, transparent 43%, var(--bad) 43% 57%, transparent 57%); }
+
+  .spots { position: relative; margin-top: .9rem; border-top: 1px solid var(--edge); }
+  .spots li { display: grid; grid-template-columns: 7rem 22.5rem auto 1fr; align-items: center; gap: .7rem; padding: .28rem 0; border-bottom: 1px solid var(--edge); }
+  .spots li > :nth-child(2) { text-align: right; }
+  .spots li > strong { font-family: var(--din); font-size: 1.08rem; }
+  .spots::before { content: ""; position: absolute; left: 32.4rem; top: 1rem; bottom: 1rem; width: .22rem; background: var(--service); }
+  .chip { justify-self: start; position: relative; padding: .18rem .75rem; background: var(--display); border: .15rem solid var(--service); border-radius: 2rem; font-family: var(--mono); font-size: .95rem; white-space: nowrap; }
+  .spots .then { display: none; }
+  .renamed .spots::before { background: repeating-linear-gradient(var(--edge) 0 .3rem, transparent .3rem .6rem); }
+  .renamed .spots .then { display: inline; color: var(--bad); font-weight: 650; }
+  .renamed .spots .before { display: none; }
+  .renamed .spots li:first-child .chip { border: .15rem dashed var(--bad); }
+  .renamed .spots li:first-child .chip, .renamed .spots li:first-child .after { translate: 2.6rem 0; }
+  .renamed .spots li:last-child .chip { border-color: var(--edge); }
+
+  .pod-way { display: grid; grid-template-columns: 1fr 13rem 1fr; align-items: stretch; margin-top: 1.1rem; }
+  .box { padding: .8rem 1rem; border: .16rem solid var(--c); border-radius: .8rem; background: color-mix(in srgb, var(--c) 6%, var(--display)); }
+  .box > strong { display: block; margin-bottom: .5rem; font-family: var(--din); font-size: 1.12rem; color: var(--c); }
+  .tag { display: inline-block; padding: .15rem .55rem; border: .13rem solid var(--prometheus); border-radius: .35rem; background: color-mix(in srgb, var(--prometheus) 15%, var(--display)); color: var(--prometheus); font: 600 .9rem/1.5 var(--mono); }
+  .box .line { display: block; margin-top: .55rem; }
+  .link { position: relative; }
+  .link::before { content: ""; position: absolute; left: .5rem; right: .5rem; top: calc(50% - .11rem); height: .22rem; background: repeating-linear-gradient(90deg, var(--edge) 0 .3rem, transparent .3rem .6rem); }
+  .link[data-state="on"]::before { background: var(--prometheus); }
+  .link span { position: absolute; left: 0; right: 0; top: calc(50% - .5rem); translate: 0 -100%; line-height: 1.25; text-align: center; color: var(--soft); }
+  .link i { left: auto; right: .3rem; }
+  .plot { display: block; width: 100%; height: 5.2rem; overflow: visible; }
+  .plot * { fill: none; vector-effect: non-scaling-stroke; }
+  .plot .axis { stroke: var(--edge); stroke-width: 2px; }
+  .plot polyline { stroke: var(--prometheus); stroke-width: 3px; }
+  .plot .dot { stroke: var(--prometheus); stroke-width: .7rem; stroke-linecap: round; }
+
+  .sample { margin-top: 1rem; border: 1px solid var(--edge); border-radius: .6rem; overflow: hidden; max-width: 60rem; }
+  .sample > code { display: block; padding: .7rem 1.1rem; background: var(--raised); font-size: 1.12rem; font-weight: 600; overflow-wrap: anywhere; }
+  .sample li { display: grid; grid-template-columns: 19rem 1fr; gap: 1rem; padding: .45rem 1.1rem; border-top: 1px solid var(--edge); }
+  .sample li code { font-weight: 600; }
+
+  .command { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-top: .9rem; padding: .55rem .6rem .55rem 1.1rem; background: var(--text); color: var(--display); border-radius: .6rem; }
+  .command code { overflow-wrap: anywhere; }
+  .command code::before { content: "$ "; opacity: .7; }
+  .command [data-value] { color: light-dark(#8fc6ff, #0d4fa8); }
+  .command .copy { background: none; border-color: currentColor; }
+  .inline-field { width: 5.5rem; margin-left: .3rem; padding: .05rem .5rem; background: var(--display); border: .13rem solid var(--service); border-radius: .4rem; color: var(--service); font-weight: 600; }
+
+  .options { display: grid; gap: .45rem; margin-top: .7rem; }
+  .options > li { border: .13rem solid var(--edge); border-radius: .7rem; overflow: hidden; }
+  .option { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 1rem; width: 100%; padding: .4rem .7rem .4rem 1rem; background: none; border: 0; text-align: left; cursor: pointer; }
+  .option pre { font-size: .88rem; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .option pre i { color: var(--soft); font-family: "Segoe UI", system-ui, sans-serif; font-size: 1rem; }
+  .option span { padding: .3rem .9rem; background: var(--key); color: var(--key-text); border-radius: .5rem; font-family: var(--din); font-weight: 650; box-shadow: 0 .16rem 0 var(--key-side); }
+  .options > li:hover { border-color: var(--text); }
+  .options > li:has([aria-expanded="true"]) { border-color: var(--bad); }
+  .options:has([aria-expanded="true"]) > li:not(:has([aria-expanded="true"])) { display: none; }
+  .options [aria-expanded="true"] span { background: none; color: var(--bad); box-shadow: none; }
+  .screen .fix p { max-width: none; margin: 0; padding: .1rem 1rem .8rem; }
+
+  .file { margin-top: .9rem; border: 1px solid var(--edge); border-radius: .6rem; overflow: hidden; }
+  .file > header { display: flex; justify-content: space-between; align-items: center; padding: .35rem .6rem .35rem 1.1rem; background: var(--raised); color: var(--soft); }
+  .rows > span { display: grid; grid-template-columns: 23rem 1fr; align-items: center; padding: 0 1.1rem; line-height: 1.62; }
+  .rows small { font: .98rem/1.45 "Segoe UI", system-ui, sans-serif; white-space: normal; font-weight: 600; }
+  .rows .right { background: color-mix(in srgb, var(--prometheus) 15%, transparent); box-shadow: inset .3rem 0 var(--prometheus); }
+  .rows .right small { color: var(--prometheus); }
+  .rows .wrong { box-shadow: inset .3rem 0 var(--bad); }
+  .rows .wrong small { color: var(--bad); }
+
+  @media (max-width: 62rem) {
+    .name { display: none; }
+    .night { font-size: .88rem; }
+    .night > div { padding-left: .55rem; }
+    .night strong { font-size: 1.1rem; }
+    .lamps .word, .lamps > :first-child { display: none; }
+    .lamps [aria-current] .word { display: inline; }
+    .screen > div { padding: .9rem 1.3rem .7rem; }
+    h1 { font-size: 2.6rem; }
+    h2 { font-size: 2.05rem; }
+    .key { min-width: 0; }
+    .route { grid-template-columns: 1fr .6rem 1fr .6rem 1fr .6rem 1fr .6rem 1fr; margin-top: 1.8rem; }
+    .part strong { font-size: 1rem; }
+    .cable::before { left: -1.4rem; right: -1.4rem; }
+    .cable span { top: -1.1rem; }
+    .tall { grid-template-columns: 1fr; margin-top: .7rem; }
+    .tall .part { grid-template-columns: 2.5rem 7.5rem 1fr; justify-items: start; align-items: center; gap: .8rem; text-align: left; }
+    .tall .lamp { width: 2.5rem; height: 2.5rem; margin: 0; }
+    .tall small { max-width: none; }
+    .tall .icon { width: 1.35rem; height: 1.35rem; }
+    .tall .cable { height: 1.15rem; }
+    .tall .cable::before { left: 1.15rem; right: auto; top: 0; bottom: 0; width: .2rem; height: auto; background: repeating-linear-gradient(var(--edge) 0 .25rem, transparent .25rem .5rem); }
+    .tall .cable[data-state="on"]::before { background: var(--c); }
+    .tall .cable span { left: 3.3rem; top: -.15rem; translate: none; font-size: .85rem; }
+    .tall .cable i { left: .8rem; top: 0; }
+    .told { flex-direction: column; align-items: start; gap: .5rem; }
+    .plate-field { flex-wrap: wrap; gap: .6rem 1.2rem; }
+    .spots li { grid-template-columns: 17.5rem auto 1fr; gap: 0 .5rem; }
+    .spots li > strong { display: none; }
+    .spots::before { left: 19.2rem; }
+    .renamed .spots li:first-child .chip, .renamed .spots li:first-child .after { translate: 1.4rem 0; }
+    .pod-way { grid-template-columns: 1fr 7.5rem 1fr; }
+    .tag { font-size: .8rem; overflow-wrap: anywhere; }
+    .sample li { grid-template-columns: 15rem 1fr; }
+    .rows > span { grid-template-columns: 19.5rem 1fr; }
+  }
+  @media (prefers-reduced-motion: reduce) { *, ::before, ::after { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="device">
+  <header class="top">
+    <button class="name">Put your service on call</button>
+    <ol class="lamps"></ol>
+    <fieldset class="switch"><legend>Theme</legend>
+      <label><input type="radio" name="theme" value="system"><span>System</span></label>
+      <label><input type="radio" name="theme" value="light"><span>Light</span></label>
+      <label><input type="radio" name="theme" value="dark"><span>Dark</span></label></fieldset>
+  </header>
+
+  <main class="display">
+    <section class="screen" data-step="0" data-key="Start with step 1"><div id="start">
+      <p class="mode" style="margin-top: 0">How do I put my service on call?</p>
+      <h1 tabindex="-1">You are done when your phone rings</h1>
+      <p>Write to Ines from the Reliability team today, because her part takes two days. Then connect your service part by part, until a test page calls your phone.</p>
+      <p class="small"><b>On call</b> means that one person of your team answers when the service fails, also at night. A <b>page</b> is an alert that calls the phone of this person.</p>
+      <ol class="route tall"></ol>
+      <div class="told"><p></p><div class="player"></div></div>
+    </div></section>
+
+    <section class="screen" data-step="1" data-key="Write the message"><div id="rotation">
+      <p class="mode"><b>Why</b> Step 1, do this today</p>
+      <h2 tabindex="-1">Ask for a rotation first: it takes two days</h2>
+      <p>A <b class="pagerline">rotation</b> is the list of people in your team who take turns on call. Ines Duarte from the Reliability team creates it. <b class="pagerline">PagerLine</b>, the tool that calls the phones, follows the list when nobody answers.</p>
+      <div class="night">
+        <div><time>the page arrives</time><div class="wait"></div><div class="who"><strong><svg class="icon" viewBox="0 0 24 24"></svg><span data-value="first"></span></strong>first person</div></div>
+        <div><time>after 15 minutes</time><div class="wait"></div><div class="who"><strong><svg class="icon" viewBox="0 0 24 24"></svg><span data-value="second"></span></strong>second person</div></div>
+        <div><time>after 30 minutes</time><div class="wait"></div><div class="who"><strong><svg class="icon" viewBox="0 0 24 24"></svg>Team lead</strong>not in the rotation</div></div>
+      </div>
+      <div class="told"><p></p><div class="player"></div></div>
+    </div></section>
+
+    <section class="screen" data-step="1" data-key="I sent the message"><div>
+      <p class="mode"><b>Do</b> In the chat channel #reliability</p>
+      <h2 tabindex="-1">Send this message to Ines</h2>
+      <p>Type your values into the green fields, once for the whole guide. Ines needs at least four people.</p>
+      <div class="letter" id="message">
+        <label>Hi Ines, team <input data-field="team" size="14" autocomplete="off"> needs a rotation.</label>
+        <label>People: <input data-field="people" autocomplete="off"></label>
+        <label>Time zone: <input data-field="zone" size="20" autocomplete="off"></label>
+        <p>Who of us has not installed the PagerLine app yet?</p>
+      </div>
+      <div class="status"><p class="check" id="people-check"></p><button class="copy" data-copy="message">Copy the message</button></div>
+      <p>In about two days Ines sends your <b class="pagerline">rotation key</b>, the name of your rotation in the alert tools. The last line asks her about the app because only she can see it. Without the app, a phone never rings.</p>
+    </div></section>
+
+    <section class="screen" data-step="2" data-key="Use this name"><div id="names">
+      <p class="mode"><b>Do</b> Step 2, while Ines works</p>
+      <h2 tabindex="-1">Choose a name that you will never change</h2>
+      <p>It becomes the <b class="service">label</b> <code>service</code>, a small tag that connects every number, alert and page of your service.</p>
+      <div class="plate-field">
+        <label>Service name<input data-field="service" autocomplete="off" spellcheck="false"></label>
+        <div class="checks"><span class="check" id="letters-check"></span><span class="check" id="length-check"></span><span class="check bad" id="own-check">This is still the example. Type your own name.</span></div>
+      </div>
+      <ul class="spots">
+        <li><strong>The number</strong><code>http_requests_total{service=</code><span class="chip"><b data-value="service" class="before"></b><b class="then">new-name</b></span><code class="after">,code="500"} 3</code></li>
+        <li><strong>The rule</strong><span>Call when more than 5% of the requests fail in</span><span class="chip"><b data-value="service"></b></span><span><span class="before">for 10 minutes</span><span class="then">finds no numbers</span></span></li>
+        <li><strong>Your phone</strong><span>More than 5% of the requests fail in</span><span class="chip"><b data-value="service"></b></span><span class="then">never arrives</span></li>
+      </ul>
+      <div class="told"><p></p><button class="flip"></button></div>
+    </div></section>
+
+    <section class="screen" data-step="3" data-key="Start with the numbers"><div id="reading">
+      <p class="mode"><b>Why</b> Step 3, while Ines works</p>
+      <h2 tabindex="-1">Prometheus reads your pod every 30 seconds</h2>
+      <p><b class="prometheus">Prometheus</b> collects numbers from every service. It reads the path <code>/metrics</code> of each pod that has the annotation <code>prometheus.io/scrape</code>. Your service needs both: the numbers and the annotation.</p>
+      <div class="pod-way">
+        <div class="box service"><strong>Your pod</strong><span class="tag">prometheus.io/scrape: "true"</span><code class="line" data-value="service"></code><code class="line">/metrics</code></div>
+        <div class="link prometheus"><span>every 30 seconds</span><i></i></div>
+        <div class="box prometheus"><strong>Prometheus</strong><svg class="plot" viewBox="0 0 300 90" preserveAspectRatio="none"></svg></div>
+      </div>
+      <div class="told"><p></p><div class="player"></div></div>
+    </div></section>
+
+    <section class="screen" data-step="3" data-key="My service counts them"><div>
+      <p class="mode"><b>Do</b> In the code of your service</p>
+      <h2 tabindex="-1">Count every request</h2>
+      <p>Use the Prometheus library for your language. Create a <b>counter</b>, a number that only goes up, and add 1 for each answer of your service. The path <code>/metrics</code> then shows lines like this:</p>
+      <div class="sample">
+        <code>http_requests_total{service="<b data-value="service"></b>",code="200"} 27</code>
+        <ul>
+          <li><code>http_requests_total</code><span>The name of the counter</span></li>
+          <li><code>service="<b data-value="service"></b>"</code><span>The name from step 2</span></li>
+          <li><code>code="200"</code><span>The HTTP status of the answer</span></li>
+          <li><code>27</code><span>The count until now</span></li>
+        </ul>
+      </div>
+    </div></section>
+
+    <section class="screen" data-step="3"><div>
+      <p class="mode"><b>Check</b> In the terminal of your laptop</p>
+      <h2 tabindex="-1">What does your service show?</h2>
+      <p><label>Start the service on port <input class="inline-field" data-field="port" inputmode="numeric" autocomplete="off">, send it some requests, and run this command:</label></p>
+      <div class="command"><code id="curl">curl -s localhost:<span data-value="port"></span>/metrics | grep http_requests_total</code><button class="copy" data-copy="curl">Copy</button></div>
+      <ul class="options">
+        <li><button class="option" data-good><pre># HELP http_requests_total Requests that the service answered.
+# TYPE http_requests_total counter
+http_requests_total{service="<b data-value="service"></b>",code="200"} 27
+http_requests_total{service="<b data-value="service"></b>",code="500"} 3</pre><span>I see lines like these</span></button></li>
+        <li><button class="option"><pre># HELP http_requests_total Requests that the service answered.
+# TYPE http_requests_total counter</pre><span>I see only this</span></button>
+          <div class="fix"><p>No request was counted yet. Send one request to your service, then run the command again.</p></div></li>
+        <li><button class="option"><pre><i>nothing at all</i></pre><span>I see nothing</span></button>
+          <div class="fix"><p>The service does not answer on port <span data-value="port"></span>, or the counter has another name. Run <code>curl</code> without <code>-s</code>, which hides its errors.</p></div></li>
+      </ul>
+    </div></section>
+
+    <section class="screen" data-step="3" data-key="I deployed it"><div>
+      <p class="mode"><b>Do</b> In the Deployment file</p>
+      <h2 tabindex="-1">Add the annotation to the pod template</h2>
+      <p>The Deployment creates each pod from its <code>template</code>. Only an annotation in the template gets to the pod. Add the two lines, then deploy.</p>
+      <div class="file">
+        <header><span>Deployment of <b data-value="service"></b></span><button class="copy" data-copy="annotation">Copy the two lines</button></header>
+        <pre class="rows"><span>kind: Deployment</span><span class="wrong"><span>metadata:</span><small>Not here. Prometheus does not look at the Deployment.</small></span><span><span>  name: <b data-value="service"></b></span></span><span>spec:</span><span>  template:</span><span>    metadata:</span><span class="right"><span>      annotations:</span><small>Here. Every new pod gets it.</small></span><span class="right"><span>        prometheus.io/scrape: "true"</span></span></pre>
+      </div>
+      <pre id="annotation" class="hidden-text">      annotations:
+        prometheus.io/scrape: "true"</pre>
+    </div></section>
+
+    <section class="screen" data-step="3"><div>
+      <p class="mode"><b>Check</b> In the terminal</p>
+      <h2 tabindex="-1">Does the running pod have it?</h2>
+      <div class="command"><code id="describe">kubectl describe pod <span data-value="service"></span> | grep prometheus.io/scrape</code><button class="copy" data-copy="describe">Copy</button></div>
+      <ul class="options">
+        <li><button class="option" data-good><pre>Annotations:      prometheus.io/scrape: true</pre><span>I see this</span></button></li>
+        <li><button class="option"><pre><i>nothing at all</i></pre><span>I see nothing</span></button>
+          <div class="fix"><p>The annotation is on the Deployment and not on the pod template. <code>/metrics</code> answers you, but Prometheus has no data. Move the line under <code>template</code>, deploy, and run the command again.</p></div></li>
+        <li><button class="option"><pre>Error from server (NotFound): pods "<b data-value="service"></b>" not found</pre><span>I see this error</span></button>
+          <div class="fix"><p>Your pods have another name. Use the one that <code>kubectl get pods</code> shows.</p></div></li>
+      </ul>
+    </div></section>
+
+    <section class="screen" data-step="4" data-key="The pilot ends here"><div id="wait">
+      <p class="mode"><b>Wait</b> Step 4 needs the key from Ines</p>
+      <h2 tabindex="-1">Prometheus has your numbers, but no phone rings yet</h2>
+      <p>An error now gets as far as Prometheus. The alert rule of step 4 connects the next part, <b class="alertmanager">Alertmanager</b>. It names your rotation, so it needs the key.</p>
+      <ol class="route"></ol>
+      <div class="plate-field key-field">
+        <label>Rotation key from Ines<input data-field="key" autocomplete="off" spellcheck="false"></label>
+        <p>Copy it from her message. With a typing error no phone rings, and nobody sees an error. You can close this window: it opens here again.</p>
+      </div>
+    </div></section>
+  </main>
+
+  <footer class="keys">
+    <button class="back">Back</button>
+    <p class="place"></p>
+    <button class="key"></button>
+  </footer>
+</div>
+
+<script>
+  const root = document.documentElement;
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const $ = (selector, from = document) => from.querySelector(selector);
+  const $$ = (selector, from = document) => [...from.querySelectorAll(selector)];
+
+  const memory = {
+    read(name) { try { return JSON.parse(localStorage.getItem(`service-on-call-b-${name}`)) ?? {}; } catch { return {}; } },
+    write(name, value) { try { localStorage.setItem(`service-on-call-b-${name}`, JSON.stringify(value)); } catch {} }
+  };
+
+  const example = { team: 'Checkout', people: 'Ana Prado, Bruno Reis, Carla Mota, Davi Luz', zone: 'Europe/Lisbon', service: 'cart-api', port: '8080', key: 'checkout-primary' };
+  const steps = ['Ines', 'Name', 'Numbers', 'Rule', 'Check', 'Runbook', 'Merge', 'Test'];
+  const typed = memory.read('values');
+  const place = { at: 0, far: 0, ...memory.read('place') };
+  const value = name => typed[name] || example[name];
+  const people = () => value('people').split(',').map(name => name.trim()).filter(Boolean);
+
+  const icons = {
+    service: '<path d="M4 4.5h16v6H4zM4 13.5h16v6H4zM7.5 7.5h.01M7.5 16.5h.01M11.5 7.5h5M11.5 16.5h5"/>',
+    prometheus: '<path d="M4 4v16h16M7.5 15.5l3.5-5 3.2 2.6 5-7.1"/>',
+    alertmanager: '<path d="M3 12h5c4 0 3-6 7-6h5M8 12c4 0 3 6 7 6h5M17.5 3.5 20 6l-2.5 2.5M17.5 15.5 20 18l-2.5 2.5"/>',
+    pagerline: '<circle cx="8.5" cy="8" r="3.2"/><path d="M2.5 19.5c0-3.6 2.5-5.7 6-5.7s6 2.1 6 5.7M15.5 5a3 3 0 0 1 0 5.8M17.6 14.3c2.4.7 3.9 2.5 3.9 5.2"/>',
+    phone: '<rect x="7" y="2.5" width="10" height="19" rx="2.4"/><path d="M11 18.3h2"/>'
+  };
+  const parts = [
+    { id: 'service', role: 'your service: it counts its requests and its errors', sends: 'numbers' },
+    { id: 'prometheus', title: 'Prometheus', role: 'reads the numbers and checks your rule', sends: 'alert' },
+    { id: 'alertmanager', title: 'Alertmanager', role: 'finds the team that is responsible', sends: 'page' },
+    { id: 'pagerline', title: 'PagerLine', role: 'calls one person after the other', sends: 'call' },
+    { id: 'phone', title: 'Phone', role: 'of the person who is on call' }
+  ];
+  $$('.night .icon').forEach(icon => { icon.innerHTML = icons.phone; });
+  $$('.route').forEach(route => {
+    const tall = route.classList.contains('tall');
+    route.innerHTML = parts.map(({ id, title, role, sends }) => `<li class="part ${id}" data-state="off">
+      <span class="lamp"><svg class="icon" viewBox="0 0 24 24">${icons[id]}</svg></span><strong ${title ? '' : 'data-value="service"'}>${title ?? ''}</strong>${tall ? `<small>${role}</small>` : ''}</li>
+      ${sends ? `<li class="cable ${id}" data-state="off"><span>${sends}</span><i></i></li>` : ''}`).join('');
+  });
+
+  function moveAlong(track, milliseconds, back) {
+    const dot = $('i', track);
+    const upright = track.offsetHeight < dot.offsetHeight * 2;
+    const length = (upright ? track.offsetHeight : track.offsetWidth + (track.classList.contains('cable') ? dot.offsetWidth * 5.4 : -dot.offsetWidth * 1.6));
+    const far = upright ? `0 ${length}px` : `${back ? -length : length}px 0`;
+    dot.style.visibility = 'visible';
+    const trip = dot.animate(back ? [{ translate: '0 0' }, { translate: far, offset: .5 }, { translate: '0 0' }] : [{ translate: '0 0' }, { translate: far }], { duration: milliseconds, easing: 'ease-in-out' });
+    return trip.finished.then(() => { dot.style.visibility = 'hidden'; });
+  }
+
+  function player(screen, story) {
+    const caption = $('.told p', screen);
+    const controls = $('.player', screen);
+    controls.innerHTML = '<button class="play"></button><button class="before">‹<span class="hidden-text">Previous moment</span></button><button class="after">›<span class="hidden-text">Next moment</span></button><button class="speed"></button>';
+    const speeds = [1, 2, .5];
+    let speed = 1;
+    let at = 0;
+    let timer;
+    let playing = false;
+    const last = story.steps.length - 1;
+    const label = () => {
+      $('.play', controls).textContent = playing ? 'Pause' : 'Play';
+      $('.speed', controls).innerHTML = `${speed}×<span class="hidden-text"> speed</span>`;
+    };
+    const show = (index, moving) => {
+      screen.getAnimations({ subtree: true }).forEach(animation => animation.cancel());
+      $$('i', screen).forEach(dot => { dot.style.visibility = ''; });
+      at = index;
+      caption.innerHTML = story.steps[at].text();
+      story.draw(at, moving && !calm.matches ? 1000 / speed : 0);
+      label();
+    };
+    const pause = () => { clearTimeout(timer); playing = false; label(); };
+    const next = () => {
+      timer = setTimeout(() => {
+        if (at === last) return pause();
+        show(at + 1, true);
+        next();
+      }, story.steps[at].hold / speed);
+    };
+    const play = () => {
+      clearTimeout(timer);
+      playing = true;
+      show(at === last ? 0 : at, true);
+      next();
+    };
+    $('.play', controls).onclick = () => (playing ? pause() : play());
+    $('.before', controls).onclick = () => { pause(); show(Math.max(at - 1, 0), false); };
+    $('.after', controls).onclick = () => { pause(); show(Math.min(at + 1, last), true); };
+    $('.speed', controls).onclick = () => { speed = speeds[(speeds.indexOf(speed) + 1) % speeds.length]; label(); };
+    show(last, false);
+    return { open: () => { if (!calm.matches) { at = last; play(); } }, leave: () => { pause(); show(last, false); }, redraw: () => show(at, false) };
+  }
+
+  const setRoute = (route, on, now) => {
+    $$('.part', route).forEach((part, index) => { part.dataset.state = index === now ? 'now' : index < on ? 'on' : 'off'; });
+    $$('.cable', route).forEach((cable, index) => { cable.dataset.state = index < on - 1 || index < now ? 'on' : 'off'; });
+  };
+  const start = $('#start .route');
+  const figures = {
+    start: player($('#start'), {
+      steps: [
+        { hold: 5000, text: () => `An example: <b class="service">${value('service')}</b> is the service of team ${value('team')}. Tonight 8 of 100 requests fail, and the service counts them.` },
+        { hold: 6000, text: () => '<b class="prometheus">Prometheus</b> reads the numbers every 30 seconds. For 10 minutes it finds more than 5% errors. That is your rule, and now it is true.' },
+        { hold: 6000, text: () => 'Prometheus sends an <b>alert</b>, the message that a rule is true. <b class="alertmanager">Alertmanager</b> looks up which team is responsible.' },
+        { hold: 5000, text: () => `Alertmanager sends the page to <b class="pagerline">PagerLine</b>, which knows the people of team ${value('team')}.` },
+        { hold: 4000, text: () => `PagerLine calls ${people()[0]}, who is on call in this example. The phone rings. This guide connects these five parts to your service, one after the other.` }
+      ],
+      draw(at, milliseconds) {
+        if (!milliseconds || at === 0) return setRoute(start, at, at);
+        setRoute(start, at, -1);
+        const cable = $$('.cable', start)[at - 1];
+        cable.dataset.state = 'on';
+        moveAlong(cable, milliseconds).then(() => setRoute(start, at, at), () => {});
+      }
+    }),
+    rotation: player($('#rotation'), {
+      steps: [
+        { hold: 4500, text: () => `PagerLine calls ${people()[0]} at once.` },
+        { hold: 5000, text: () => `Nobody answers for 15 minutes, so PagerLine calls ${people()[1] ?? 'the second person'}.` },
+        { hold: 4000, text: () => `Nobody answers for 30 minutes, so PagerLine calls the team lead. ${people().length > 2 ? `The turn of ${new Intl.ListFormat('en').format(people().slice(2))} comes at another time.` : ''}` }
+      ],
+      draw(at, milliseconds) {
+        const columns = $$('.night > div', $('#rotation'));
+        columns.forEach((column, index) => {
+          $('.who', column).classList.toggle('away', index > at || (index === at && at > 0 && milliseconds > 0));
+          $('.wait', column).classList.toggle('away', index > at || (index === at && at > 0 && milliseconds > 0));
+        });
+        if (!milliseconds || !at) return;
+        $('.wait', columns[at - 1]).animate([{ transform: 'scaleX(0)' }, { transform: 'none' }], { duration: milliseconds * 1.6, easing: 'linear' }).finished.then(() => {
+          $$('.away', columns[at]).forEach(part => part.classList.remove('away'));
+        }, () => {});
+      }
+    }),
+    reading: player($('#reading'), {
+      steps: [
+        { hold: 4500, text: () => 'The annotation on the pod tells <b class="prometheus">Prometheus</b>: read this one.' },
+        { hold: 5000, text: () => 'Prometheus reads <code>/metrics</code> and keeps the numbers of this moment.' },
+        { hold: 4000, text: () => 'It comes back every 30 seconds, and the points become a line. The rule of step 4 will look at this line.' }
+      ],
+      draw(at, milliseconds) {
+        const link = $('.link', $('#reading'));
+        const counts = [12, 21, 33, 41, 54];
+        const plot = shown => {
+          const points = counts.slice(0, shown).map((count, index) => [24 + index * 62, 80 - count * 1.3]);
+          $('.plot', $('#reading')).innerHTML = `<path class="axis" d="M3 0v88h297"/><polyline points="${points.map(point => point.join()).join(' ')}"/>${points.map(([x, y]) => `<path class="dot" d="M${x} ${y}h0"/>`).join('')}`;
+        };
+        link.dataset.state = at ? 'on' : 'off';
+        plot([0, 1, counts.length][at]);
+        if (!milliseconds || !at) return;
+        if (at === 1) { plot(0); moveAlong(link, milliseconds * 1.6, true).then(() => plot(1), () => {}); }
+        if (at === 2) {
+          plot(1);
+          counts.slice(1).reduce((before, _, index) => before.then(() => moveAlong(link, milliseconds * .7, true)).then(() => plot(index + 2)), Promise.resolve()).catch(() => {});
+        }
+      }
+    })
+  };
+
+  function showNames() {
+    const renamed = $('#names').classList.contains('renamed');
+    $('.flip').textContent = renamed ? 'Back to one name' : 'What if you rename it later?';
+    $('.told p', $('#names')).innerHTML = renamed
+      ? `The rule still asks for <b class="service">${value('service')}</b>, but no number has this name any more. The alert stays silent, and its history is cut.`
+      : `The rule finds the errors of <b class="service">${value('service')}</b> by its name, and the page tells you which service fails.`;
+  }
+  $('.flip').onclick = () => {
+    $('#names').classList.toggle('renamed');
+    showNames();
+  };
+
+  const waiting = $('#wait .route');
+  setRoute(waiting, 2, -1);
+  $$('.part', waiting).slice(3).forEach(part => { part.dataset.state = 'waiting'; });
+  $$('.cable', waiting)[3].dataset.state = 'waiting';
+
+  function check(element, good, text) {
+    element.classList.toggle('bad', !good);
+    element.textContent = text;
+  }
+  function fillPage() {
+    const shown = { ...Object.fromEntries(Object.keys(example).map(name => [name, value(name)])), first: people()[0], second: people()[1] ?? 'the second person' };
+    $$('[data-value]').forEach(el => { el.textContent = shown[el.dataset.value]; });
+    const count = people().length;
+    const open = [['team', 'team'], ['people', 'people'], ['zone', 'time zone']].filter(([name]) => !typed[name]).map(([, word]) => word);
+    if (typed.people && count < 4) check($('#people-check'), false, `Only ${count} ${count === 1 ? 'person' : 'people'}. Ines says no: she needs at least four.`);
+    else if (open.length) check($('#people-check'), false, `Do not send this yet. It still shows the example: ${open.join(', ')}.`);
+    else check($('#people-check'), true, `${count} people, and all values are your own.`);
+    const name = value('service');
+    const wrong = [...new Set(name.replace(/[a-z-]/g, ''))];
+    check($('#letters-check'), !wrong.length, wrong.length ? `Only small letters and hyphens. Remove: ${wrong.map(letter => (letter === ' ' ? 'space' : letter)).join(' ')}` : 'Only small letters and hyphens');
+    $('#own-check').hidden = !!typed.service;
+    check($('#length-check'), name.length <= 20, name.length <= 20 ? `${name.length} of 20 characters` : `${name.length} characters. The limit is 20.`);
+    showNames();
+  }
+  $$('[data-field]').forEach(input => {
+    const name = input.dataset.field;
+    input.placeholder = example[name];
+    input.value = typed[name] ?? '';
+    input.oninput = () => {
+      typed[name] = input.value.trim();
+      memory.write('values', typed);
+      fillPage();
+      showLamps();
+    };
+  });
+
+  const screens = $$('.screen');
+  const stepOf = index => Number(screens[index].dataset.step);
+  const figureOf = index => figures[screens[index].firstElementChild.id];
+  $('.lamps').innerHTML = '<li>Steps</li>' + steps.map((word, index) => `<li><button><i></i><span>${index + 1}</span><span class="word">${word}</span></button></li>`).join('');
+
+  function showLamps() {
+    $$('.lamps button').forEach((lamp, index) => {
+      const step = index + 1;
+      const first = screens.findIndex((_, screen) => stepOf(screen) === step);
+      lamp.disabled = first < 0 || first > place.far;
+      lamp.classList.toggle('is-done', step < stepOf(place.far));
+      lamp.classList.toggle('is-waiting', step === 1 && stepOf(place.far) > 1 && !typed.key);
+      if (step === stepOf(place.at)) lamp.setAttribute('aria-current', 'step');
+      else lamp.removeAttribute('aria-current');
+      lamp.onclick = () => go(first);
+    });
+  }
+  function closeOptions(screen) {
+    $$('.option:not([data-good])', screen).forEach(option => {
+      option.setAttribute('aria-expanded', 'false');
+      option.nextElementSibling.setAttribute('hidden', 'until-found');
+    });
+  }
+  function setKey(screen) {
+    const open = $('.option[aria-expanded="true"]', screen);
+    const back = !place.at && place.far;
+    const label = back ? `Continue with step ${stepOf(place.far)}` : screen.dataset.key ?? (open ? 'Run it again' : 'Press what you see');
+    $('.key').textContent = label;
+    $('.key').disabled = !screen.dataset.key && !open || place.at === screens.length - 1;
+  }
+  function go(index, quiet) {
+    figureOf(place.at)?.leave();
+    if (place.at !== index) closeOptions(screens[place.at]);
+    place.at = index;
+    place.far = Math.max(place.far, index);
+    memory.write('place', place);
+    screens.forEach((screen, other) => { if (other === index) screen.removeAttribute('hidden'); else screen.setAttribute('hidden', 'until-found'); });
+    const screen = screens[index];
+    setKey(screen);
+    showLamps();
+    const same = screens.map((_, other) => other).filter(other => stepOf(other) === stepOf(index));
+    $('.place').textContent = !index ? '' : same.length > 1 ? `Step ${stepOf(index)}, screen ${same.indexOf(index) + 1} of ${same.length}` : `Step ${stepOf(index)}`;
+    $('.back').disabled = !index;
+    $('.display').scrollTop = 0;
+    if (!quiet) $('h1, h2', screen).focus({ preventScroll: true });
+    figureOf(index)?.open();
+  }
+  const forward = () => {
+    const screen = screens[place.at];
+    if (screen.dataset.key) return go(place.at ? place.at + 1 : place.far || 1);
+    closeOptions(screen);
+    setKey(screen);
+  };
+  $('.key').onclick = forward;
+  $('.back').onclick = () => go(place.at - 1);
+  $('.name').onclick = () => go(0);
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Enter' && /^(BODY|H1|H2)$/.test(event.target.tagName) && !$('.key').disabled) forward();
+  });
+  screens.forEach((screen, index) => {
+    screen.addEventListener('beforematch', ({ target }) => { if (target === screen) go(index, true); });
+    $$('.option', screen).forEach(option => {
+      const open = () => {
+        closeOptions(screen);
+        option.setAttribute('aria-expanded', 'true');
+        option.nextElementSibling.removeAttribute('hidden');
+        setKey(screen);
+      };
+      option.onclick = () => ('good' in option.dataset ? go(index + 1) : open());
+      option.nextElementSibling?.addEventListener('beforematch', open);
+    });
+  });
+
+  $$('[data-copy]').forEach(button => {
+    const text = button.textContent;
+    button.onclick = async () => {
+      const source = $(`#${button.dataset.copy}`);
+      const lines = source.id === 'message' ? [...source.children].map(line => [...line.childNodes].map(node => (node.dataset ? value(node.dataset.field) : node.data)).join('')).join('\n') : source.innerText;
+      await navigator.clipboard.writeText(lines);
+      button.textContent = 'Copied';
+      setTimeout(() => { button.textContent = text; }, 1500);
+    };
+  });
+
+  fillPage();
+  screens.forEach(closeOptions);
+  go(Math.min(place.at, screens.length - 1), true);
+
+  $$('.switch input').forEach(input => { input.checked = input.value === (root.dataset.theme ?? 'system'); });
+  document.addEventListener('change', ({ target: { name, value: choice } }) => {
+    if (name !== 'theme') return;
+    root.dataset.theme = choice;
+    try { localStorage.setItem('visual-doc-theme', choice); } catch {}
+  });
+</script>
+</body>
+</html>

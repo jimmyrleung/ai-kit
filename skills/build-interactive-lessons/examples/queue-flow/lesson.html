@@ -1,0 +1,471 @@
+<!doctype html>
+<html lang="en-US" data-theme="system" data-preset="paper">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Async Queues in Practice</title>
+<script>
+try {
+  const savedLang = localStorage.getItem('lesson-language');
+  const savedTheme = localStorage.getItem('lesson-theme');
+  if (savedLang === 'en-US' || savedLang === 'pt-BR') document.documentElement.lang = savedLang;
+  if (savedTheme === 'light' || savedTheme === 'dark' || savedTheme === 'system') document.documentElement.dataset.theme = savedTheme;
+} catch {}
+</script>
+<link rel="stylesheet" href="../../assets/fonts.css">
+<link rel="stylesheet" href="../../templates/player.css">
+</head>
+<body>
+<div id="lesson"></div>
+<script src="../../templates/motion.js"></script>
+<script src="../../templates/kit.js"></script>
+<script src="../../templates/player.js"></script>
+<script>
+const M = LessonMotion;
+const K = LessonKit;
+const CASE = { orderId: '#42', pdfSeconds: 18, enqueueMs: 40, status: 202 };
+const NH = 104;
+
+const LAYOUT = {
+  wide: {
+    nw: 212,
+    box: { w: 990, h: 428, view: '-16 -14 990 428' },
+    P: { client: [0, 12], api: [372, 12], queue: [372, 200], worker: [744, 200], db: [744, 6] },
+    slab: { x: 0, y: 328, w: 956, h: 72 }
+  },
+  tall: {
+    nw: 196,
+    box: { w: 432, h: 598, view: '-12 -12 432 598' },
+    P: { client: [0, 0], api: [0, 186], queue: [0, 372], worker: [212, 372], db: [212, 180] },
+    slab: { x: 0, y: 498, w: 408, h: 74 }
+  }
+};
+
+function leg(L, a, b, shift = 0) {
+  const [ax, ay] = L.P[a];
+  const [bx, by] = L.P[b];
+  const hw = L.nw / 2;
+  const hh = NH / 2;
+  const ca = { x: ax + hw, y: ay + hh };
+  const cb = { x: bx + hw, y: by + hh };
+  const horizontal = Math.abs(cb.x - ca.x) > Math.abs(cb.y - ca.y);
+  const sx = Math.sign(cb.x - ca.x);
+  const sy = Math.sign(cb.y - ca.y);
+  return horizontal
+    ? { from: { x: ca.x + sx * hw, y: ca.y + shift }, to: { x: cb.x - sx * hw, y: cb.y + shift }, horizontal }
+    : { from: { x: ca.x + shift, y: ca.y + sy * hh }, to: { x: cb.x + shift, y: cb.y - sy * hh }, horizontal };
+}
+
+function renderHookSvg(step, time, t, narrow) {
+  const w = narrow ? 420 : 840;
+  const p0 = step === 0 ? M.segment(time, 0.08, 0.85, M.easeOutCubic) : 1;
+  const rows = [
+    K.bar({
+      x: 12,
+      y: 44,
+      w: w - 24,
+      h: 54,
+      fillRatio: p0,
+      label: narrow ? t('Order #42 (PDF)', 'Pedido #42 (PDF)') : t('Order #42 — building invoice PDF inside API', 'Pedido #42 — gerando PDF da fatura na API'),
+      rightLabel: t('18 s blocked', '18 s bloqueada'),
+      role: 'red',
+      rightRole: 'red',
+      qa: 'bar-42'
+    }),
+    K.bar({
+      x: 12,
+      y: 146,
+      w: w - 24,
+      h: 54,
+      fillRatio: step === 0 ? p0 * 0.14 : 0.14,
+      label: narrow ? t('Orders #43, #44', 'Pedidos #43, #44') : t('Orders #43 and #44 — waiting for a free API slot', 'Pedidos #43 e #44 — esperando slot livre na API'),
+      rightLabel: narrow ? t('stalled', 'travados') : t('stalled behind #42', 'travados atrás do #42'),
+      role: 'amber',
+      rightRole: 'amber',
+      dashed: true,
+      qa: 'bar-43'
+    }),
+    K.slab({
+      x: 12,
+      y: 230,
+      w: w - 24,
+      h: 74,
+      text: step === 1
+        ? t('Reply in 40 ms, finish PDF off-thread', 'Responder em 40 ms, gerar PDF fora')
+        : t('1 slow PDF locks the HTTP slot (18 s)', '1 PDF lento prende o slot HTTP (18 s)'),
+      sub: step === 1
+        ? t('18 s invoice work must not block callers', 'trabalho de 18 s não pode travar clientes')
+        : t('incoming orders wait in line behind #42', 'novos pedidos esperam atrás do #42'),
+      role: step === 1 ? 'green' : 'red',
+      enter: M.enter(time, 0.12, 0.4),
+      qa: 'hook-takeaway'
+    })
+  ];
+  return rows.join('');
+}
+
+function renderFlowSvg(L, k, t, translate) {
+  const now = i => k === i;
+  const done = i => k > i;
+  const a1 = now(0) ? M.segment(t, 0.15, 1.1) : 1;
+  const a2 = k < 1 ? 0 : now(1) ? M.segment(t, 0.15, 0.95) : 1;
+  const ack = k < 1 ? 0 : now(1) ? M.segment(t, 0.85, 1.65) : 1;
+  const a3 = k < 2 ? 0 : now(2) ? M.segment(t, 0.15, 1.1) : 1;
+  const a4 = k < 3 ? 0 : now(3) ? M.segment(t, 0.15, 1.05) : 1;
+  const queued = k < 1 ? 0 : now(1) ? (a2 >= 0.95 ? 1 : 0) : now(2) ? (a3 < 0.25 ? 1 : 0) : 0;
+  const rowsSaved = done(2) && (now(3) ? a4 >= 0.95 : true) ? 1 : 0;
+  const e = i => M.enter(k === 0 ? t : 9, 0.04 + i * 0.09, 0.45);
+  const cA = leg(L, 'client', 'api');
+  const cB = leg(L, 'api', 'queue');
+  const cC = leg(L, 'queue', 'worker');
+  const cD = leg(L, 'worker', 'db');
+  const drawNode = (id, opts) => K.node({ w: L.nw, h: NH, x: L.P[id][0], y: L.P[id][1], ...opts });
+  const takeaways = [
+    [
+      translate('API accepts order #42', 'API recebe o pedido #42'),
+      translate('PDF build does not start in the request', 'geração do PDF não inicia na chamada'),
+      'blue'
+    ],
+    [
+      translate('Enqueued in 40 ms -> HTTP 202', 'Enfileirado em 40 ms -> HTTP 202'),
+      translate('API slot is free for the next caller', 'slot da API livre para nova chamada'),
+      'amber'
+    ],
+    [
+      translate('Worker runs the 18 s PDF off-thread', 'Worker gera o PDF de 18 s fora da API'),
+      translate('pulled from queue at worker pace', 'retirado da fila no ritmo do worker'),
+      'green'
+    ],
+    [
+      translate('Result persisted · 0 blocked callers', 'Resultado persistido · 0 travados'),
+      translate('1 DB row saved · queue empty', '1 linha gravada · fila vazia'),
+      'green'
+    ]
+  ];
+  const [slabText, slabSub, slabRole] = takeaways[k];
+  return K.edge({ ...cA, p: 1, role: 'blue', label: L === LAYOUT.wide ? 'POST /orders' : '', labelDy: -36 }) +
+    K.edge({ ...cB, p: k >= 1 ? 1 : 0, role: 'amber' }) +
+    K.edge({ ...cC, p: k >= 2 ? 1 : 0, role: 'green' }) +
+    K.edge({ ...cD, p: k >= 3 ? 1 : 0, role: 'green' }) +
+    drawNode('client', { shape: 'capsule', icon: 'client', role: 'blue', title: translate('Client', 'Cliente'), sub: done(1) || (now(1) && ack >= 0.95) ? '202 (40 ms)' : CASE.orderId, enter: e(0), glow: now(0) && a1 < 1 ? 1 : 0, qa: 'node-client' }) +
+    drawNode('api', { shape: 'module', icon: 'api', role: 'blue', title: 'API', sub: now(0) && a1 >= 1 ? translate('received #42', 'recebeu #42') : translate('accept & reply', 'recebe e responde'), enter: e(1), glow: (now(0) && a1 >= 1) || (now(1) && ack < 1) ? 1 : 0, qa: 'node-api' }) +
+    drawNode('queue', { shape: 'stack', icon: 'queue', role: 'amber', title: translate('Queue', 'Fila'), sub: queued ? translate('1 job (#42)', '1 item (#42)') : translate('empty', 'vazia'), enter: e(2), glow: now(1) && a2 >= 0.95 ? 1 : 0, qa: 'node-queue' }) +
+    drawNode('worker', { shape: 'module', icon: 'worker', role: 'green', title: 'Worker', sub: now(2) && a3 >= 0.95 ? translate('PDF 18 s', 'PDF 18 s') : translate('background', 'segundo plano'), enter: e(3), glow: (now(2) && a3 >= 0.95) || (now(3) && a4 < 1) ? 1 : 0, qa: 'node-worker' }) +
+    drawNode('db', { shape: 'cylinder', icon: 'db', role: 'green', title: translate('Database', 'Banco'), sub: rowsSaved ? translate('1 row saved', '1 linha salva') : translate('0 rows', '0 linhas'), enter: e(4), glow: now(3) && a4 >= 0.95 ? 1 : 0, qa: 'node-db' }) +
+    (now(0) ? K.sendPacket(cA, { p: a1, label: 'POST', role: 'blue', focal: 'pkt-post' }) : '') +
+    (now(1) ? K.sendPacket(cB, { p: a2, label: '#42', role: 'amber', focal: 'pkt-enqueue' }) : '') +
+    (now(1) ? (() => {
+      const reply = leg(L, 'api', 'client', 28);
+      return K.sendPacket(reply, { bend: 28, p: ack, label: '202', role: 'green' });
+    })() : '') +
+    (now(2) ? K.sendPacket(cC, { p: a3, label: '#42', role: 'amber', focal: 'pkt-pull' }) : '') +
+    (now(3) ? K.sendPacket(cD, { p: a4, label: 'INSERT', role: 'green', focal: 'pkt-insert' }) : '') +
+    K.slab({ ...L.slab, text: slabText, sub: slabSub, role: slabRole, enter: M.enter(t, 0.1, 0.35), qa: 'flow-takeaway' });
+}
+
+const sources = [
+  {
+    id: 'rfc9110-202',
+    title: { en: 'RFC 9110 §15.3.3 — 202 Accepted', pt: 'RFC 9110 §15.3.3 — 202 Accepted' },
+    url: 'https://www.rfc-editor.org/rfc/rfc9110#section-15.3.3',
+    note: {
+      en: 'Defines HTTP 202 Accepted: the request is accepted for processing, not yet completed.',
+      pt: 'Define HTTP 202 Accepted: o pedido foi aceito para processamento, ainda não concluído.'
+    }
+  }
+];
+
+const slides = [
+  {
+    id: 'hook',
+    kind: 'opening',
+    kicker: { en: 'The bottleneck', pt: 'O gargalo' },
+    title: { en: 'Slow work inside an API blocks callers', pt: 'Trabalho lento na API trava chamadas' },
+    steps: [
+      {
+        id: 'stall',
+        duration: 1.0,
+        label: {
+          en: 'Order #42 runs an 18-second invoice PDF inside the API, stalling new callers behind it.',
+          pt: 'O pedido #42 gera um PDF de 18 s dentro da API, travando novas chamadas atrás dele.'
+        }
+      },
+      {
+        id: 'question',
+        duration: 1.0,
+        label: {
+          en: 'How does the API reply in 40 ms without losing the 18-second invoice work?',
+          pt: 'Como a API responde em 40 ms sem perder o trabalho de 18 segundos da fatura?'
+        }
+      }
+    ],
+    render({ state, time, t }) {
+      return {
+        html: K.diagram(renderHookSvg(state.step, time, t, false), {
+          w: 840,
+          h: 318,
+          narrow: { body: renderHookSvg(state.step, time, t, true), w: 420, h: 318 }
+        })
+      };
+    }
+  },
+  {
+    id: 'revelation',
+    kind: 'mock',
+    kicker: { en: 'What the client sees', pt: 'O que o cliente vê' },
+    title: { en: 'HTTP 202 replies before the PDF runs', pt: 'HTTP 202 responde antes do PDF rodar' },
+    sources: ['rfc9110-202'],
+    steps: [
+      {
+        id: 'send',
+        duration: 1.4,
+        label: {
+          en: 'Send order #42 to an asynchronous endpoint and watch the HTTP response header.',
+          pt: 'Envie o pedido #42 ao endpoint assíncrono e observe o cabeçalho da resposta.'
+        }
+      },
+      {
+        id: 'reply',
+        duration: 1.1,
+        label: {
+          en: 'The API returns 202 Accepted in 40 ms — the PDF job has not started yet.',
+          pt: 'A API devolve 202 Accepted em 40 ms — o PDF ainda nem começou a rodar.'
+        }
+      }
+    ],
+    render({ state, time }) {
+      return {
+        html: K.terminal(
+          state,
+          time,
+          [
+            [{ type: true, text: 'curl -i -X POST https://api.example/orders -d \'{"id":42}\'', at: 0.05, cps: 46 }],
+            [
+              { text: 'HTTP/1.1 202 Accepted', at: 0.05, cls: 'ok', hl: 0.25, keep: true },
+              { text: 'X-Response-Time: 40ms', at: 0.25, cls: 's' },
+              { text: 'Content-Type: application/json', at: 0.35, cls: 'p' },
+              { text: '{"order_id": 42, "status": "queued"}', at: 0.5, cls: 'k', hl: 0.65, keep: true }
+            ]
+          ],
+          { title: 'bash — orders-api' }
+        )
+      };
+    }
+  },
+  {
+    id: 'vocabulary',
+    kind: 'explain',
+    kicker: { en: 'Two pieces', pt: 'Duas peças' },
+    title: { en: 'Queue holds work; worker runs it', pt: 'A fila guarda; o worker executa' },
+    steps: [{ id: 'define', duration: 0.8, label: { en: '', pt: '' } }],
+    render({ time, t }) {
+      const card = K.factCard({
+        x: 6,
+        y: 6,
+        w: 500,
+        title: t('Async handoff roles', 'Papéis da entrega assíncrona'),
+        role: 'amber',
+        time,
+        keyW: 112,
+        rows: [
+          [t('Queue', 'Fila'), t('durable inbox holding #42', 'caixa durável para o #42')],
+          ['Worker', t('builds 18 s PDF off-thread', 'gera PDF de 18 s fora')],
+          ['API', t('enqueues in 40 ms -> 202', 'enfileira em 40 ms -> 202')]
+        ]
+      });
+      return {
+        html: K.split({
+          kicker: t('Vocabulary', 'Vocabulário'),
+          say: t(
+            'A <span class="sc-term">queue</span> holds pending jobs; a <span class="sc-term">worker</span> executes them off the API.',
+            'Uma <span class="sc-term">fila</span> guarda tarefas pendentes; um <span class="sc-term">worker</span> as executa fora da API.'
+          ),
+          read: t(
+            'For order #42, the queue acts as a durable inbox. The API writes one short message and serves the next caller right away, while the worker pulls jobs at its own pace.',
+            'No pedido #42, a fila funciona como caixa de entrada durável. A API grava uma mensagem curta e atende o próximo cliente na hora, enquanto o worker retira tarefas no seu ritmo.'
+          ),
+          visual: K.diagram(card, { w: 516, h: 328 })
+        })
+      };
+    }
+  },
+  {
+    id: 'mechanism',
+    kind: 'diagram',
+    kicker: { en: 'Mechanism', pt: 'Mecanismo' },
+    title: { en: 'Order #42 completes without blocking', pt: 'Pedido #42 termina sem travar' },
+    sources: ['rfc9110-202'],
+    steps: [
+      {
+        id: 'arrive',
+        duration: 1.4,
+        label: {
+          en: 'Client sends order #42; the API receives it (shown here with one queue and one worker).',
+          pt: 'O cliente envia o pedido #42; a API o recebe (aqui simplificado com uma fila e um worker).'
+        }
+      },
+      {
+        id: 'enqueue',
+        duration: 1.8,
+        label: {
+          en: 'API places #42 in the queue and replies 202 right away, freeing its slot in 40 ms.',
+          pt: 'A API coloca #42 na fila e responde 202 na hora, liberando o slot em 40 ms.'
+        }
+      },
+      {
+        id: 'process',
+        duration: 1.5,
+        label: {
+          en: 'The worker pulls #42 from the queue and builds the 18-second PDF off-thread.',
+          pt: 'O worker retira #42 da fila e gera o PDF de 18 segundos fora da API.'
+        }
+      },
+      {
+        id: 'save',
+        duration: 1.5,
+        label: {
+          en: 'The worker writes the invoice row to the database; the queue returns to zero.',
+          pt: 'O worker grava a linha da fatura no banco; a fila volta para zero.'
+        }
+      }
+    ],
+    render({ state, time, t }) {
+      return {
+        html: K.diagram(renderFlowSvg(LAYOUT.wide, state.step, time, t), {
+          ...LAYOUT.wide.box,
+          narrow: { body: renderFlowSvg(LAYOUT.tall, state.step, time, t), ...LAYOUT.tall.box }
+        })
+      };
+    }
+  },
+  {
+    id: 'proof',
+    kind: 'mock',
+    kicker: { en: 'Real proof', pt: 'Prova real' },
+    title: { en: 'Same handoff in four lines of handler code', pt: 'A mesma entrega em quatro linhas' },
+    sources: ['rfc9110-202'],
+    steps: [
+      {
+        id: 'code',
+        duration: 0.6,
+        label: {
+          en: 'The handler writes #42 to the queue and returns 202 before the worker runs the PDF.',
+          pt: 'O handler grava #42 na fila e devolve 202 antes de o worker gerar o PDF.'
+        }
+      }
+    ],
+    render({ lang, t }) {
+      return {
+        html: K.codeCutaway({
+          title: 'orders-handler.js',
+          meta: 'POST /orders',
+          lang,
+          lines: [
+            'async function postOrder(req, res) {',
+            '  await queue.push({ orderId: req.body.id, task: "invoice_pdf" });',
+            '  return res.status(202).json({ order_id: req.body.id, status: "queued" });',
+            '}'
+          ],
+          highlight: [2, 3],
+          pins: [
+            {
+              line: 2,
+              title: t('Enqueue (40 ms):', 'Enfileira (40 ms):'),
+              text: t('Persists #42 in the queue without running the 18 s PDF.', 'Grava #42 na fila sem rodar o PDF de 18 s.')
+            },
+            {
+              line: 3,
+              role: 'green',
+              title: 'HTTP 202:',
+              text: t('Matches the exact diagram reply while the worker handles the heavy step.', 'Corresponde à resposta do diagrama enquanto o worker faz o trabalho pesado.')
+            }
+          ]
+        })
+      };
+    }
+  },
+  K.quiz({
+    id: 'practice',
+    kicker: { en: 'Your turn', pt: 'Sua vez' },
+    title: { en: 'Predict what happens when the worker pauses', pt: 'Preveja o que ocorre se o worker pausar' },
+    question: {
+      en: 'A client sends POST /reports #91 (12 s export) while the worker is offline for 30 s. What happens?',
+      pt: 'Um cliente envia POST /reports #91 (exportação de 12 s) com o worker fora do ar por 30 s. O que acontece?'
+    },
+    hint: {
+      en: 'Trace which component answers the client and which component holds pending jobs.',
+      pt: 'Acompanhe qual peça responde ao cliente e qual peça guarda tarefas pendentes.'
+    },
+    options: [
+      { value: 'fail', label: { en: 'API returns 503 right away', pt: 'API devolve 503 na hora' } },
+      { value: 'buffer', label: { en: 'API returns 202; #91 waits in queue', pt: 'API devolve 202; #91 espera na fila' } },
+      { value: 'drop', label: { en: 'API waits 30 s, then times out', pt: 'API espera 30 s e dá timeout' } }
+    ],
+    correct: 'buffer',
+    feedback: {
+      fail: {
+        en: 'The API writes only to the queue, not to the worker. Because the queue is up, the API still accepts #91 and returns 202.',
+        pt: 'A API grava apenas na fila, não no worker. Como a fila está no ar, a API aceita #91 e devolve 202.'
+      },
+      buffer: {
+        en: 'Exactly right: the API pushes #91 into the queue and returns 202 in milliseconds. When the worker returns 30 s later, it pulls #91 and completes the 12 s export.',
+        pt: 'Exato: a API coloca #91 na fila e devolve 202 em milissegundos. Quando o worker volta 30 s depois, ele retira #91 e faz a exportação de 12 s.'
+      },
+      drop: {
+        en: 'Waiting on the worker would re-create synchronous blocking. The queue decouples acceptance from execution, so the API never waits those 30 s.',
+        pt: 'Esperar o worker recriaria o bloqueio síncrono. A fila desacopla aceitar de executar, então a API nunca espera esses 30 s.'
+      }
+    },
+    sources: ['rfc9110-202']
+  }),
+  {
+    id: 'closing',
+    kind: 'summary',
+    kicker: { en: 'Takeaways', pt: 'Para levar' },
+    title: { en: 'Three rules for slow backend work', pt: 'Três regras para trabalho lento' },
+    steps: [
+      {
+        id: 'wrap',
+        duration: 0.7,
+        label: {
+          en: 'Next time a job takes 18 seconds, accept fast with 202 and move execution behind a queue.',
+          pt: 'Quando um trabalho levar 18 segundos, responda 202 rápido e mova a execução para uma fila.'
+        }
+      }
+    ],
+    render({ time, t }) {
+      return {
+        html: K.cards([
+          {
+            tag: '01',
+            text: t('Keep request paths short', 'Mantenha o caminho HTTP curto'),
+            sub: t('Enqueue in milliseconds instead of holding API slots.', 'Enfileire em milissegundos em vez de prender slots da API.')
+          },
+          {
+            tag: '02',
+            text: t('Signal honestly with 202', 'Sinalize com 202 Accepted'),
+            sub: t('Accepted for processing does not mean finished yet.', 'Aceito para processamento não significa concluído.')
+          },
+          {
+            tag: '03',
+            text: t('Buffer absorbs worker pauses', 'A fila absorve pausas do worker'),
+            sub: t('Jobs wait safely until a worker pulls and persists them.', 'Tarefas aguardam com segurança até um worker processá-las.')
+          }
+        ], time)
+      };
+    }
+  }
+];
+
+window.lesson = LessonPlayer.create({
+  root: '#lesson',
+  title: { en: 'Async Queues in Practice', pt: 'Filas Assíncronas na Prática' },
+  defaultLang: 'en-US',
+  defaultTheme: 'system',
+  preset: 'paper',
+  sources,
+  slides
+});
+</script>
+</body>
+</html>

@@ -23,6 +23,9 @@ rendering or invent decisions.
 
 ## When NOT to use
 
+The document does not exist yet, or the user wants to design a new readable visual guide or explainer from an idea or notes →
+`create-visual-doc`. For an interactive HTML presentation or live screen-share deck → `create-visual-presentation`. For a self-paced guided interactive lesson with Continue stepping and practice with feedback → `build-interactive-lessons`. This skill renders Markdown that is already written.
+
 The originating skill or session owns the conversation and source edits. Return requirements to
 `define-reqs`, technical plans to `create-implementation-plan`, standalone task breakdowns to
 `tasks-breakdown`, and review findings to `review-implementation`. For a tour, return comments

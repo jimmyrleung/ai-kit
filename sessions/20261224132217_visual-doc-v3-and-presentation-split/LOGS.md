@@ -1,0 +1,7 @@
+## [2026-12-24] — visual-doc v3 upgrade, create-visual-presentation split, and host sync
+
+**Summary:** Upgraded `create-visual-doc` to v3 ("calm text, expressive diagrams, Day-14 utility"), split live screen-share talks into a new `create-visual-presentation` skill, left `render-view` untouched, and synced all 22 live skills across Claude Code, Codex, Cursor, and Antigravity.
+**Next:** Review and commit the unstaged changes in `ai-kit` (excluding local `specs/tweak-create-visual-docs/`), restart open agent hosts to reload the 22-skill catalog, then run a real presentation task to validate `create-visual-presentation` trigger routing and output quality.
+**Blockers:** None. Note before committing: `specs/tweak-create-visual-docs/prompt.md` references private paths and must stay out of this public repository.
+**Didn't work:** v1 `vw`-scaled root typography + `<100` words/screen + closed-row accordions (produced oversized, spectacle-first guides); v2 overly specific layout prose (fixed utility but flattened SVGs and caused layout convergence across unrelated topics).
+**Artifacts:** [SUMMARY.md](SUMMARY.md), [create-visual-doc](../../skills/create-visual-doc/SKILL.md), [create-visual-presentation](../../skills/create-visual-presentation/SKILL.md), [split decision](decisions/split-visual-doc-and-visual-presentation.md), [v3 balance decision](decisions/calm-text-expressive-diagrams-v3.md), [INVENTORY.md](../../INVENTORY.md).

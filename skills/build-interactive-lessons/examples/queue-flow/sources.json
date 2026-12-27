@@ -1,0 +1,14 @@
+[
+  {
+    "id": "rfc9110-202",
+    "title": {
+      "en": "RFC 9110 §15.3.3 — 202 Accepted",
+      "pt": "RFC 9110 §15.3.3 — 202 Accepted"
+    },
+    "url": "https://www.rfc-editor.org/rfc/rfc9110#section-15.3.3",
+    "note": {
+      "en": "Defines HTTP 202 Accepted: the request is accepted for processing, but processing has not been completed.",
+      "pt": "Define HTTP 202 Accepted: o pedido foi aceito para processamento, mas o processamento ainda não terminou."
+    }
+  }
+]

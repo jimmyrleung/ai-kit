@@ -2,9 +2,10 @@
 
 A skill-centric kit for AI-assisted engineering across Claude Code, OpenAI Codex CLI,
 Cursor CLI, and Antigravity (`agy`). The live catalog covers discovery, requirements, design,
-implementation, review, QA, documentation, learning, review views, and session improvement.
+implementation, review, QA, documentation, learning, interactive lessons, visual documents,
+presentations, review views, and session improvement.
 
-This is the current **v3** skill set. Its source of truth is the 20 tracked skills under
+This is the current **v3** skill set. Its source of truth is the 23 tracked skills under
 [`skills/`](skills/); each skill owns its process and any bundled templates or references.
 The complete v1 kit and material retired during the v3 review remain under
 [`archive/`](archive/).
@@ -13,7 +14,7 @@ The complete v1 kit and material retired during the v3 review remain under
 
 ```
 ai-kit/
-├── skills/          20 live skills, each rooted at skills/<name>/SKILL.md
+├── skills/          23 live skills, each rooted at skills/<name>/SKILL.md
 ├── root/            Global agent instructions (AGENTS.md) synced into the user home
 ├── adapters/        Codex and Cursor compatibility guidance and sync wrappers
 ├── loops/           Small reusable goal prompts
@@ -76,7 +77,8 @@ Documentation has its own related set: `docs-tasks-creator` inventories handlers
 ## Other live capabilities
 
 - **UI design:** `ui-process` takes a new UI or redesign through context, research, branding, a design system, and a components library before any prototype is built.
-- **Learning:** `breakout-session` and `triage-learning-content`.
+- **Learning:** `breakout-session`, `triage-learning-content`, and `build-interactive-lessons` (turns any topic or material into a self-contained bilingual `en-US` / `pt-BR`, light-and-dark interactive HTML lesson with short guided screens, one Continue button, deterministic causal-motion diagrams, realistic mocks, and practice with causal feedback, verified frame by frame with Playwright).
+- **Visual documents and presentations:** `create-visual-doc` turns an idea, topic or rough notes into a calm, high-utility self-contained HTML guide, explainer or reference with bespoke diagrams, inline term help and a searchable glossary. `create-visual-presentation` turns a talk or demo into a stage-sized, presenter-paced interactive HTML presentation. Both interview you, pilot distinct directions, and ship complete English and Brazilian Portuguese plus light and dark themes in one offline HTML file.
 - **Review views** guide readers through a spec, techspec, decision round or implementation tour in a single offline HTML file. `render-view` follows a concrete example through interactive experiments, trade-offs and questions to challenge before approval. Read opens the full source. Review collects pending items. Return the Respond block to the originating skill or session for source updates. Comments and reading progress never imply approval.
 - **Maintenance and lifecycle:** `close`, `consolidate-sessions`, `improve`, and `write-skills`.
 
@@ -94,7 +96,7 @@ portability checks. See [`INVENTORY.md`](INVENTORY.md) for remaining external ha
 - **Separate stages.** Reconnaissance, requirements, design, implementation, review, and QA/release readiness have different owners.
 - **Bounded writes.** Documentation skills separate source roots from documentation roots; review and improvement workflows stage or request approval before broader changes.
 - **Review depth follows risk.** Implementation and review handle low-risk changes inline, use one independent reviewer for medium risk and split high-risk checks by failure mode. Even a one-line change can affect authorization.
-- **Markdown is the source; views are build output.** Generated pages are rebuilt from the docs, git-ignored, and never edited or committed.
+- **Markdown is the source; views are build output.** Generated review pages are rebuilt from the docs, git-ignored, and never edited or committed. Pages built by `create-visual-doc`, `create-visual-presentation`, or `build-interactive-lessons` have no Markdown behind them, so the HTML file itself is the source.
 - **Archive-first evolution.** Retired material remains under `archive/` rather than being presented as live.
 
 ## The self-improving loop
@@ -162,6 +164,30 @@ After a sync, restart or refresh the host's skill catalog. A successful link che
 installation shape, not skill discovery or task execution; validate those separately in the
 target host.
 
+### Optional Playwright tooling for `build-interactive-lessons`
+
+`build-interactive-lessons` uses Node.js 18+ with `playwright` and `sharp` (kept outside this
+repository) to pack, capture, storyboard, and audit lessons. Install them once in the shared
+user cache that the skill probes automatically:
+
+```bash
+# macOS / Linux
+mkdir -p ~/.cache/build-interactive-lessons
+npm --prefix ~/.cache/build-interactive-lessons install playwright sharp
+```
+
+```powershell
+# Windows (PowerShell)
+New-Item -ItemType Directory -Force "$HOME/.cache/build-interactive-lessons" | Out-Null
+npm --prefix "$HOME/.cache/build-interactive-lessons" install playwright sharp
+```
+
+Verify with `node skills/build-interactive-lessons/scripts/check_env.mjs --channel chrome`.
+If Google Chrome is not installed locally, run
+`npx --prefix ~/.cache/build-interactive-lessons playwright install chromium` and omit
+`--channel chrome`. You can also point `LESSON_NODE_MODULES` to any existing `node_modules`
+directory that already contains `playwright` and `sharp`.
+
 ## Portability check
 
 The [Portability workflow](.github/workflows/portability.yml) runs on pushes, pull requests
@@ -173,8 +199,11 @@ syncs in an isolated home and tests Codex instruction conflicts and override war
 For a local installation, run `python3 sync-skills.py --check`. Verify discovery and
 behavior separately in each host you use. CI does not start agent sessions.
 
-Run the offline render-view tests separately from the repository root with
-`python3 specs/render-view-redesign/fixture/test_render_view.py`.
+Run the offline `render-view` tests separately from the repository root with
+`python3 specs/render-view-redesign/fixture/test_render_view.py`. Run the
+`build-interactive-lessons` runtime self-test with
+`node skills/build-interactive-lessons/scripts/test_runtime.mjs --channel chrome` (or omit
+`--channel chrome` to use Playwright's bundled Chromium).
 
 ## Provider adapters
 
@@ -196,7 +225,7 @@ remain separate from the live skill inventory.
 
 The former `create-implementation-tasks` workflow is now `create-implementation-plan`.
 It also covers the archived `techspec` skill's design-only use case. Existing `techspec.md`
-files remain valid. Archived material and locally linked third-party skills are outside the 20 live skills.
+files remain valid. Archived material and locally linked third-party skills are outside the 23 live skills.
 
 ## License
 
