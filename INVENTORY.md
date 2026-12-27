@@ -1,6 +1,6 @@
 # ai-kit Inventory (v3)
 
-The live catalog contains 23 skills, with one row per tracked `skills/<name>/SKILL.md`
+The live catalog contains 22 skills, with one row per tracked `skills/<name>/SKILL.md`
 file. The live directory tree is the source of truth. Historical material is preserved under
 [`archive/v1/`](archive/v1/), [`archive/v2/`](archive/v2/), and [`archive/v3/`](archive/v3/).
 
@@ -13,8 +13,7 @@ file. The live directory tree is the source of truth. Historical material is pre
 | `lay-of-the-land` | Normal | Maps the sourced current state of an unfamiliar code area before requirements or change design. |
 | `define-reqs` | Normal | Maps scope, entry points, existing patterns, risks, and acceptance context for feature, greenfield, or refactor work. Produces `specs/<slug>/requirements.md`. |
 | `bug-investigation` | Normal | Diagnoses a bug or incident from source and runtime evidence, then records the chosen minimal fix or next probe in `investigations/<slug>/investigation.md`. |
-| `create-implementation-plan` | Normal | Designs a feature, greenfield project, refactor or fix. Writes `techspec.md` with scenarios, then `tasks.md` and `task_NN.md` after approval. A spec-only request stops after the technical design and test plan. |
-| `tasks-breakdown` | Normal | Converts an already approved design into ordered `tasks.md` and `task_NN.md` files with dependencies, tests and acceptance criteria. |
+| `create-implementation-plan` | Normal | Designs a feature, greenfield project, refactor or fix. Writes `techspec.md` with scenarios, then `tasks.md` and `task_NN.md` after approval. Supports spec-only and tasks-only (from an approved design) requests. |
 
 ### UI design
 

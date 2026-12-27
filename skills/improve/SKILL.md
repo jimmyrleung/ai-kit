@@ -12,7 +12,12 @@ This review writes only to the private improvement records and review timestamp.
 ## 1. Select a batch
 
 1. Read `~/.agents/improvements/BACKLOG.md` if present. Check unfinished decisions and verification work even when there are no new observations.
-2. List Markdown filenames in `~/.agents/observations/`. Compare them with the union of the `Observation` columns in `~/.agents/improvements/*_observations.csv`. Count each filename once. Accept legacy rows without a disposition as reviewed. Keep older indexes intact.
+2. Run the bundled queue helper instead of diffing files manually:
+   ```powershell
+   node C:/ai-kit/skills/improve/scripts/improve_queue.mjs pending
+   node C:/ai-kit/skills/improve/scripts/improve_queue.mjs cluster --pending-only
+   ```
+   It diffs `~/.agents/observations/*.md` against the union of `Observation` columns in `~/.agents/improvements/*_observations.csv`, counts each filename once, and pre-clusters recurring topics. Use `validate` to check YAML frontmatter and filename schemas.
 3. Unindexed filenames are unprocessed, regardless of their date or the value of `lastExecutedAt`. Include user-selected evidence. Revisit indexed items when corrected, requested or due for follow-up.
 4. For a large queue, choose a manageable batch by topic or date. State its scope, size and remaining count. Leave unread files unindexed. A new file with an older date must still appear next time.
 
@@ -22,8 +27,11 @@ This review writes only to the private improvement records and review timestamp.
 2. Group evidence by project, target and problem. Match existing proposals by purpose and source filenames before creating one. Attach corroborating or conflicting evidence to the same item. Multiple notes about one event count as one example.
 3. For each supported change, record its category, target, proposed wording, evidence, confidence and remaining uncertainty. Distinguish shared instructions and skills from project instructions, rules and local skills. Use `write-skills` for proposed new skill content, keeping it in the review until authorized.
 4. Save proposals and follow-ups in `BACKLOG.md` before indexing their sources. Preserve existing decisions, reasons and links. If replacing a backlog, keep its dated snapshot under `archive/`. For deferred evidence, record what should trigger another look. A retry after interruption must reuse any saved proposal.
-5. After each completed batch, save one row per reviewed observation in `yyyyMMdd_observations.csv` under the improvements folder. Record `Observation` (exact filename), `Candidate` (proposal reference if any), `Disposition` (Reviewed, Deferred or Already addressed), `ConfidencePct` and `ScopeAndUncertainty`. Preserve extra columns. On the same day, extend the existing index without duplicate rows or lost data. Keep proposal decisions separate from evidence dispositions.
-6. Check that saved rows match the completed batch and that referenced proposals are reachable. Only then update `lastExecutedAt` in `~/.agents/observations/state.json` as informational metadata. On resume, compare filenames again and pick up unfinished decisions from the backlog. Never infer completion from the timestamp.
+5. After each completed batch, append one deduplicated row per reviewed observation to `yyyyMMdd_observations.csv` and atomically update `~/.agents/observations/state.json` using:
+   ```powershell
+   node C:/ai-kit/skills/improve/scripts/improve_queue.mjs record --row-json <batch.json> --touch-state
+   ```
+   Each row records `Observation` (exact filename), `Candidate` (proposal reference if any), `Disposition` (`Reviewed`, `Deferred`, or `Already addressed`), `ConfidencePct`, and `ScopeAndUncertainty`. Keep proposal decisions separate from evidence dispositions, verify referenced proposals are reachable before passing `--touch-state`, and never infer completion from the timestamp.
 
 ## 3. Review decisions with the owner
 

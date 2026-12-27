@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="en-US">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pilot B · Feedback &amp; Memory Decision Dossier</title>
+<script>
+try {
+  const theme = localStorage.getItem('visual-doc-theme');
+  if (theme === 'light' || theme === 'dark' || theme === 'system') document.documentElement.dataset.theme = theme;
+} catch {}
+</script>
+<style>
+:root {
+  color-scheme: light dark;
+  --page: light-dark(#ffffff, #111315);
+  --surface: light-dark(#f6f5f1, #191c20);
+  --surface-card: light-dark(#ffffff, #1d2127);
+  --ink: light-dark(#14171a, #f1f3f5);
+  --muted: light-dark(#545d68, #9ca5b0);
+  --rule: light-dark(#d8d5cc, #2c313a);
+  --rule-strong: light-dark(#14171a, #e2e6eb);
+  --emerald: light-dark(#0f6b4b, #34d399);
+  --emerald-bg: light-dark(#eaf7f1, rgba(52,211,153,0.12));
+  --crimson: light-dark(#b42318, #f87171);
+  --crimson-bg: light-dark(#fef2f2, rgba(248,113,113,0.13));
+  --ochre: light-dark(#9a5b07, #fbbf24);
+  --ochre-bg: light-dark(#fef9e7, rgba(251,191,36,0.12));
+  --code-bg: light-dark(#181b1f, #0a0c0e);
+  --code-ink: #e8edf2;
+  --mono: ui-monospace, "Cascadia Code", "SFMono-Regular", Menlo, Consolas, monospace;
+  --sans: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif;
+}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+@media print { :root, :root[data-theme] { color-scheme: light; } }
+* { box-sizing: border-box; }
+html { font-size: 16px; scroll-behavior: smooth; }
+body {
+  margin: 0;
+  font-family: var(--sans);
+  font-size: 16px;
+  line-height: 1.6;
+  background: var(--page);
+  color: var(--ink);
+}
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: var(--page);
+  border-bottom: 2px solid var(--rule-strong);
+}
+.topbar-inner {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 10px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.doc-id {
+  font-family: var(--mono);
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.nav {
+  display: flex;
+  gap: 20px;
+  overflow-x: auto;
+}
+.nav a {
+  text-decoration: none;
+  color: var(--muted);
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.nav a:hover { color: var(--ink); }
+.switch {
+  display: inline-flex;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--rule);
+  flex-shrink: 0;
+}
+.switch legend {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.switch input { position: absolute; opacity: 0; pointer-events: none; }
+.switch label > span {
+  display: block;
+  cursor: pointer;
+  padding: 4px 10px;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.switch input:checked + span {
+  background: var(--ink);
+  color: var(--page);
+}
+.switch input:focus-visible + span { outline: 2px solid var(--emerald); }
+.prog { height: 2px; width: 0%; background: var(--emerald); }
+
+main {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 28px 24px 72px;
+}
+section {
+  scroll-margin-top: 68px;
+  padding: 32px 0;
+  border-top: 1px solid var(--rule);
+}
+section:first-of-type { border-top: 0; padding-top: 6px; }
+.meta-rail {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--muted);
+  margin-bottom: 14px;
+}
+h1 {
+  font-size: 40px;
+  line-height: 1.12;
+  letter-spacing: -0.025em;
+  margin: 0 0 12px;
+  max-width: 24ch;
+}
+h2 {
+  font-size: 25px;
+  line-height: 1.25;
+  margin: 0 0 10px;
+  letter-spacing: -0.015em;
+}
+h3 { font-size: 17.5px; margin: 0 0 8px; }
+p.prose { max-width: 68ch; margin: 0 0 16px; }
+code {
+  font-family: var(--mono);
+  font-size: 0.87em;
+  padding: 1px 5px;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+}
+
+.ledger {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  border: 1px solid var(--rule-strong);
+  margin: 18px 0 24px;
+}
+.ledger-cell {
+  padding: 16px;
+  border-right: 1px solid var(--rule);
+  background: var(--surface);
+}
+.ledger-cell:last-child { border-right: 0; }
+.ledger-num {
+  font-family: var(--mono);
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.1;
+  margin-bottom: 6px;
+}
+.ledger-label { font-size: 13px; color: var(--muted); }
+
+table.decision-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14.5px;
+  margin-top: 12px;
+}
+table.decision-table th, table.decision-table td {
+  text-align: left;
+  padding: 11px 12px;
+  border-bottom: 1px solid var(--rule);
+  vertical-align: top;
+}
+table.decision-table th {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+  border-bottom: 2px solid var(--rule-strong);
+}
+.pill {
+  display: inline-block;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border: 1px solid currentColor;
+}
+.pill-adopt { color: var(--emerald); background: var(--emerald-bg); }
+.pill-keep { color: var(--ochre); background: var(--ochre-bg); }
+.pill-skip { color: var(--crimson); background: var(--crimson-bg); }
+
+.cutaway-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+  margin-top: 16px;
+}
+.cutaway {
+  border: 1px solid var(--rule);
+  background: var(--surface-card);
+}
+.cutaway-head {
+  padding: 10px 16px;
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 700;
+  display: flex;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--rule);
+}
+.cutaway.wrong .cutaway-head { background: var(--crimson-bg); color: var(--crimson); }
+.cutaway.right .cutaway-head { background: var(--emerald-bg); color: var(--emerald); }
+.code-box {
+  margin: 0;
+  padding: 14px 16px;
+  background: var(--code-bg);
+  color: var(--code-ink);
+  font-family: var(--mono);
+  font-size: 12.5px;
+  line-height: 1.65;
+  overflow-x: auto;
+}
+.code-line { display: block; padding: 1px 6px; margin: 0 -6px; }
+.code-line.bad { background: rgba(248,113,113,0.22); border-left: 3px solid #f87171; }
+.code-line.good { background: rgba(52,211,153,0.18); border-left: 3px solid #34d399; }
+.cutaway-foot {
+  padding: 12px 16px;
+  font-size: 13.5px;
+  color: var(--muted);
+  border-top: 1px solid var(--rule);
+}
+
+.seq-wrap {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  gap: 20px;
+  align-items: start;
+  margin-top: 16px;
+}
+.seq-stage {
+  border: 1px solid var(--rule);
+  background: var(--surface-card);
+  padding: 16px;
+}
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--rule);
+}
+.btn {
+  border: 1px solid var(--rule-strong);
+  background: var(--surface);
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 5px 11px;
+  cursor: pointer;
+}
+.btn.primary { background: var(--ink); color: var(--page); }
+.step-rail {
+  border: 1px solid var(--rule);
+  background: var(--surface);
+}
+.step-item {
+  width: 100%;
+  text-align: left;
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  background: transparent;
+  color: var(--ink);
+  padding: 11px 14px;
+  cursor: pointer;
+  font-family: var(--sans);
+  display: block;
+}
+.step-item:last-child { border-bottom: 0; }
+.step-item.active {
+  background: var(--surface-card);
+  border-left: 4px solid var(--emerald);
+  padding-left: 10px;
+}
+.step-item strong { display: block; font-size: 14px; }
+.step-item span { font-size: 12.5px; color: var(--muted); }
+
+.term {
+  border: 0;
+  border-bottom: 1.5px dotted var(--emerald);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  padding: 0;
+  cursor: help;
+}
+.popover {
+  position: fixed;
+  z-index: 60;
+  max-width: 310px;
+  padding: 12px 14px;
+  background: var(--surface-card);
+  border: 1px solid var(--rule-strong);
+  font-size: 13.5px;
+  display: none;
+}
+.popover strong { display: block; font-family: var(--mono); font-size: 12px; color: var(--emerald); margin-bottom: 4px; }
+.pilot-note {
+  margin-top: 28px;
+  padding: 14px 16px;
+  border: 1px dashed var(--rule-strong);
+  background: var(--surface);
+  font-size: 13.5px;
+  color: var(--muted);
+}
+
+@media (max-width: 920px) {
+  .ledger { grid-template-columns: repeat(2, 1fr); }
+  .cutaway-grid, .seq-wrap { grid-template-columns: 1fr; }
+  h1 { font-size: 32px; }
+}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="doc-id">Pilot B · ADR-2026-12 · Decision Dossier</div>
+    <nav class="nav" aria-label="Sections">
+      <a href="#ledger">Verdict &amp; Ledger</a>
+      <a href="#cutaway">Symlink Hazard Cutaway</a>
+      <a href="#sequence">Live Signal Trace</a>
+    </nav>
+    <fieldset class="switch">
+      <legend>Theme</legend>
+      <label><input type="radio" name="theme" value="system"><span>Auto</span></label>
+      <label><input type="radio" name="theme" value="light"><span>Light</span></label>
+      <label><input type="radio" name="theme" value="dark"><span>Dark</span></label>
+    </fieldset>
+  </div>
+  <div class="prog" id="prog"></div>
+</header>
+
+<main>
+  <section id="ledger">
+    <div class="meta-rail">
+      <span>STATUS: RECOMMENDED</span>
+      <span>DATE: 2026-12-26</span>
+      <span>CONFIDENCE: 92%</span>
+      <span>TARGET: NATIVE WINDOWS · 3 HARNESSES</span>
+    </div>
+    <h1>Decouple Memory From Skill Governance</h1>
+    <p class="prose">Do not replace <code>/improve</code> with <code>ai-memory</code>, and do not rebuild a memory daemon inside <code>ai-kit</code>. Use <code>ai-memory</code> as the automatic operational memory plane and slim <code>/close</code> + <code>/improve</code> to govern skills and <code>root/AGENTS.md</code>.</p>
+
+    <div class="ledger">
+      <div class="ledger-cell">
+        <div class="ledger-num" style="color:var(--crimson)">4.4%</div>
+        <div class="ledger-label">Round-1 observation yield (52 of 1,189 indexed; 116 more in 6 days)</div>
+      </div>
+      <div class="ledger-cell">
+        <div class="ledger-num" style="color:var(--crimson)">1.08 GB</div>
+        <div class="ledger-label">Codex history across 2,603 threads with 0 extracted memories</div>
+      </div>
+      <div class="ledger-cell">
+        <div class="ledger-num" style="color:var(--emerald)">0.953</div>
+        <div class="ledger-label">ai-memory zero-LLM LongMemEval-S hit@5 via <button class="term" data-term="obs-stream">observation_stream</button></div>
+      </div>
+      <div class="ledger-cell">
+        <div class="ledger-num" style="color:var(--ochre)">180k LOC</div>
+        <div class="ledger-label">Production Rust (+629k test LOC) you avoid rebuilding</div>
+      </div>
+    </div>
+
+    <table class="decision-table">
+      <thead>
+        <tr>
+          <th>Surface</th>
+          <th>Decision</th>
+          <th>What Changes</th>
+          <th>Evidence / Guardrail</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Capture, Search &amp; Handoffs</strong></td>
+          <td><span class="pill pill-adopt">ADOPT · PHASE 0</span></td>
+          <td>Run <code>ai-memory</code> in Docker Desktop (<code>127.0.0.1:49374</code>, bearer token, zero-LLM) with <code>--tool-profile core</code> (12 tools).</td>
+          <td>Native Windows <code>ai-memory.exe</code> is <code>Experimental</code> and unsigned through v3.8.3 (SignPath <code>#2772</code>).</td>
+        </tr>
+        <tr>
+          <td><strong><code>/improve</code> + <code>render-view</code> + <code>write-skills</code></strong></td>
+          <td><span class="pill pill-keep">KEEP · CORE</span></td>
+          <td>Remains sole owner of <code>root/AGENTS.md</code> and 23 <code>ai-kit</code> skills; adds optional MCP query over <code>_rules/</code> and <code>procedures/</code>.</td>
+          <td><code>ai-memory</code> explicitly excludes <code>SKILL.md</code> packages; its <code>design-rules-promotion.md</code> is unimplemented.</td>
+        </tr>
+        <tr>
+          <td><strong><code>/close</code> &amp; <code>/consolidate-sessions</code></strong></td>
+          <td><span class="pill pill-keep">SLIM · PHASE 2</span></td>
+          <td>Drop per-session <code>LOGS.md</code>/<code>SUMMARY.md</code> chore; log only workflow/skill friction. Retire <code>consolidate-sessions</code>.</td>
+          <td><code>ai-kit/sessions/</code> has 17 unconsolidated sessions (0 weekly runs) and 14 unpromoted memory drafts.</td>
+        </tr>
+        <tr>
+          <td><strong>Global Instruction Auto-Write</strong></td>
+          <td><span class="pill pill-skip">BLOCK</span></td>
+          <td>Never run <code>ai-memory install-instructions</code> or <code>profile apply</code> against global symlinked files.</td>
+          <td>3 global instruction paths symlink directly into public <code>ai-kit/root/AGENTS.md</code>.</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section id="cutaway">
+    <p class="eyebrow" style="font-family:var(--mono);font-size:12px;color:var(--crimson);margin:0 0 6px;font-weight:700">CRITICAL REAL-CONFIG CUTAWAY</p>
+    <h2>The Public-Repo Symlink Trap</h2>
+    <p class="prose"><code>sync-skills.py</code> links three user-home files directly to tracked <code>ai-kit/root/AGENTS.md</code>. Compare what happens if you accept <code>ai-memory</code>'s default setup versus the isolated Phase 0 configuration.</p>
+
+    <div class="cutaway-grid">
+      <div class="cutaway wrong">
+        <div class="cutaway-head"><span>WRONG · DEFAULT GLOBAL WIRING</span><span>LEAKS TO PUBLIC REPO</span></div>
+        <pre class="code-box"><span class="code-line"># Global files are symlinks to public ai-kit:</span><span class="code-line">~/.claude/CLAUDE.md  -&gt; ai-kit/root/AGENTS.md</span><span class="code-line">~/.codex/AGENTS.md   -&gt; ai-kit/root/AGENTS.md</span><span class="code-line bad">ai-memory install-instructions --apply</span><span class="code-line bad">ai-memory profile apply</span><span class="code-line bad"># Writes personal defaults + tool blocks directly</span><span class="code-line bad"># through the symlink into public git status!</span><span class="code-line bad">ai-memory install-mcp --client claude-code --apply</span><span class="code-line"># Exposes all 27 MCP tools to every prompt turn</span></pre>
+        <div class="cutaway-foot"><strong>Root cause:</strong> <code>ai-memory</code> installers preserve symlinks and mutate target bytes in place. Also exposes 27 tools and leaves <code>auto_improve.require_approval = false</code> when an LLM is added.</div>
+      </div>
+
+      <div class="cutaway right">
+        <div class="cutaway-head"><span>RIGHT · PHASE 0 ISOLATED SETUP</span><span>SAFE &amp; REVERSIBLE</span></div>
+        <pre class="code-box"><span class="code-line"># 1. Server in Docker Desktop (loopback + token, zero-LLM)</span><span class="code-line good">docker run -d --name ai-memory -p 127.0.0.1:49374:49374 \</span><span class="code-line good">  -e AI_MEMORY_AUTH_TOKEN="$TOKEN" akitaonrails/ai-memory</span><span class="code-line"># 2. Wire trimmed 12-tool profile (skip install-instructions)</span><span class="code-line good">ai-memory install-mcp --client claude-code --tool-profile core --apply</span><span class="code-line good">ai-memory install-hooks --agent claude-code --apply</span><span class="code-line"># 3. Opt out sensitive/public repos in .ai-memory.toml:</span><span class="code-line good">[profile]</span><span class="code-line good">contribute = false</span></pre>
+        <div class="cutaway-foot"><strong>Result:</strong> Public <code>root/AGENTS.md</code> stays untouched, Orca hooks stay intact, context stays lean (12 tools), and zero LLM calls run until you opt in with <code>require_approval = true</code>.</div>
+      </div>
+    </div>
+  </section>
+
+  <section id="sequence">
+    <p class="eyebrow" style="font-family:var(--mono);font-size:12px;color:var(--emerald);margin:0 0 6px;font-weight:700">CAUSAL TRACE · RUNNING EXAMPLE</p>
+    <h2>How One Workday Splits Across Both Planes</h2>
+    <p class="prose">Step through a mid-task Claude Code → Codex switch alongside a recurring skill defect (rewriting the same validation script three times). Click any step or play the signal path.</p>
+
+    <div class="seq-wrap">
+      <div class="seq-stage">
+        <div class="controls">
+          <button type="button" class="btn primary" id="btnPlay">Play</button>
+          <button type="button" class="btn" id="btnPrev">Prev</button>
+          <button type="button" class="btn" id="btnNext">Next</button>
+          <button type="button" class="btn" id="btnSpeed">1x</button>
+          <span id="stepCounter" style="font-family:var(--mono);font-size:12px;color:var(--muted);margin-left:auto">Step 1 / 5</span>
+        </div>
+
+        <svg id="seqSvg" viewBox="0 0 600 320" width="100%" role="img" aria-label="Animated two-plane signal trace">
+          <rect x="20" y="24" width="120" height="52" rx="4" fill="var(--surface)" stroke="var(--rule-strong)" stroke-width="1.8"/>
+          <text x="80" y="46" text-anchor="middle" fill="var(--ink)" font-size="12.5" font-weight="700">Claude Code</text>
+          <text x="80" y="64" text-anchor="middle" fill="var(--muted)" font-size="11">Session A</text>
+
+          <rect x="235" y="24" width="130" height="52" rx="4" fill="var(--emerald-bg)" stroke="var(--emerald)" stroke-width="2"/>
+          <text x="300" y="46" text-anchor="middle" fill="var(--ink)" font-size="12.5" font-weight="700">ai-memory</text>
+          <text x="300" y="64" text-anchor="middle" fill="var(--emerald)" font-size="11">Plane 1 · Wiki+DB</text>
+
+          <rect x="460" y="24" width="120" height="52" rx="4" fill="var(--surface)" stroke="var(--rule-strong)" stroke-width="1.8"/>
+          <text x="520" y="46" text-anchor="middle" fill="var(--ink)" font-size="12.5" font-weight="700">Codex CLI</text>
+          <text x="520" y="64" text-anchor="middle" fill="var(--muted)" font-size="11">Session B</text>
+
+          <rect x="220" y="240" width="160" height="58" rx="4" fill="var(--ochre-bg)" stroke="var(--ochre)" stroke-width="2"/>
+          <text x="300" y="264" text-anchor="middle" fill="var(--ink)" font-size="12.5" font-weight="700">/improve + render-view</text>
+          <text x="300" y="283" text-anchor="middle" fill="var(--ochre)" font-size="11">Plane 2 · Owner Gate</text>
+
+          <rect x="450" y="240" width="130" height="58" rx="4" fill="var(--surface)" stroke="var(--rule-strong)" stroke-width="1.8"/>
+          <text x="515" y="264" text-anchor="middle" fill="var(--ink)" font-size="12.5" font-weight="700">SKILL.md</text>
+          <text x="515" y="283" text-anchor="middle" fill="var(--muted)" font-size="11">Bundled linter</text>
+
+          <path id="p0" d="M140,50 C180,50 195,50 235,50" fill="none" stroke="var(--rule)" stroke-width="2.5"/>
+          <path id="p1" d="M332,76 C362,148 238,148 268,76" fill="none" stroke="var(--rule)" stroke-width="2.5"/>
+          <text x="300" y="146" text-anchor="middle" fill="var(--muted)" font-size="10.5" font-family="var(--mono)">SessionEnd · compile + baton</text>
+          <path id="p2" d="M365,50 C405,50 420,50 460,50" fill="none" stroke="var(--rule)" stroke-width="2.5"/>
+          <path id="p3" d="M520,76 C520,160 390,170 325,240" fill="none" stroke="var(--rule)" stroke-width="2.5"/>
+          <path id="p4" d="M380,269 C410,269 420,269 450,269" fill="none" stroke="var(--rule)" stroke-width="2.5"/>
+
+          <rect x="20" y="138" width="170" height="44" rx="4" fill="var(--surface)" stroke="var(--rule)" stroke-width="1.4"/>
+          <text x="105" y="157" text-anchor="middle" fill="var(--muted)" font-size="11" font-family="var(--mono)">LOCAL PRIVACY GATE</text>
+          <text x="105" y="173" text-anchor="middle" fill="var(--ink)" font-size="11">Sanitizer + trust_class</text>
+
+          <circle id="packet" cx="140" cy="50" r="7" fill="var(--emerald)" stroke="var(--page)" stroke-width="2"/>
+        </svg>
+        <p id="seqCaption" class="prose" style="font-size:14px;margin:10px 0 0;color:var(--muted)"></p>
+      </div>
+
+      <div class="step-rail" id="stepRail">
+        <button type="button" class="step-item active" data-step="0">
+          <strong>1. Silent Capture in Claude Code</strong>
+          <span>Hooks spool prompts &amp; tool calls past privacy sanitizer (zero LLM).</span>
+        </button>
+        <button type="button" class="step-item" data-step="1">
+          <strong>2. SessionEnd Compiles Wiki + Baton</strong>
+          <span>Writes sessions/&lt;id&gt;.md and opens a claim-once handoff automatically.</span>
+        </button>
+        <button type="button" class="step-item" data-step="2">
+          <strong>3. Codex Resumes Without Re-Explaining</strong>
+          <span>SessionStart claims the baton; memory_query hits prior decisions in ~10 ms.</span>
+        </button>
+        <button type="button" class="step-item" data-step="3">
+          <strong>4. Friction Signals Feed /improve</strong>
+          <span>Slim /close logs the 3x linter rewrite; /improve also checks procedures/.</span>
+        </button>
+        <button type="button" class="step-item" data-step="4">
+          <strong>5. Owner Approves Permanent Skill Fix</strong>
+          <span>render-view decision round lands the bundled script cleanly in SKILL.md.</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="pilot-note">
+      <strong>Pilot B scope note:</strong> This pilot previews the Swiss Decision Monograph format: Verdict Ledger, Adopt/Keep/Skip table, Wrong-vs-Right Symlink Cutaway, and Animated Two-Plane Trace with persistent step rail. Choosing Pilot B expands into the full bilingual document adding the 4-host audit matrix, full Phase 0–2 rollout steps, and searchable Glossary.
+    </div>
+  </section>
+</main>
+
+<div class="popover" id="popover" role="tooltip"></div>
+
+<script>
+const root = document.documentElement;
+document.querySelectorAll('.switch input').forEach(inp => {
+  inp.checked = inp.value === (root.dataset.theme || 'system');
+});
+document.addEventListener('change', e => {
+  if (e.target.name === 'theme') {
+    root.dataset.theme = e.target.value;
+    try { localStorage.setItem('visual-doc-theme', e.target.value); } catch {}
+  }
+});
+const prog = document.getElementById('prog');
+window.addEventListener('scroll', () => {
+  const max = document.documentElement.scrollHeight - window.innerHeight;
+  prog.style.width = max > 0 ? `${Math.min(100, (scrollY / max) * 100)}%` : '0%';
+}, { passive: true });
+
+const STEPS = [
+  { path: 'p0', color: 'var(--emerald)', caption: 'Claude Code hooks fire alongside Orca. Native capture sanitizes payloads and tags operator_authored vs tool_result provenance before writing.' },
+  { path: 'p1', color: 'var(--emerald)', caption: 'At SessionEnd, the single SQLite writer commits sessions/<id>.md to the Git wiki and opens one claim-once handoff baton.' },
+  { path: 'p2', color: 'var(--emerald)', caption: 'Opening Codex CLI in the same directory claims that baton once and queries past decisions in ~10 ms without manual LOGS.md pointers.' },
+  { path: 'p3', color: 'var(--ochre)', caption: 'Only workflow-level friction (rewriting the same linter 3 times) enters ~/.agents/observations/; /improve cross-checks ai-memory procedures/.' },
+  { path: 'p4', color: 'var(--ochre)', caption: 'You review evidence in render-view and explicitly authorize patching SKILL.md — keeping Plane 2 human-gated and public-safe.' }
+];
+
+let cur = 0;
+let playing = false;
+let speed = 1;
+let rafId = null;
+let animStart = 0;
+const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const packet = document.getElementById('packet');
+
+function renderStep(idx, animatePacket) {
+  cur = (idx + STEPS.length) % STEPS.length;
+  const s = STEPS[cur];
+  document.getElementById('stepCounter').textContent = `Step ${cur + 1} / ${STEPS.length}`;
+  document.getElementById('seqCaption').textContent = s.caption;
+  document.querySelectorAll('.step-item').forEach((b, i) => b.classList.toggle('active', i === cur));
+  STEPS.forEach((st, i) => {
+    const el = document.getElementById(st.path);
+    el.setAttribute('stroke', i === cur ? st.color : 'var(--rule)');
+    el.setAttribute('stroke-width', i === cur ? '3.5' : '2');
+  });
+  packet.setAttribute('fill', s.color);
+  const pathEl = document.getElementById(s.path);
+  const len = pathEl.getTotalLength();
+  if (!animatePacket || reduced) {
+    const pt = pathEl.getPointAtLength(len * 0.55);
+    packet.setAttribute('cx', pt.x);
+    packet.setAttribute('cy', pt.y);
+    return;
+  }
+  cancelAnimationFrame(rafId);
+  animStart = performance.now();
+  const dur = 1600 / speed;
+  function tick(now) {
+    const t = Math.min(1, (now - animStart) / dur);
+    const pt = pathEl.getPointAtLength(len * t);
+    packet.setAttribute('cx', pt.x);
+    packet.setAttribute('cy', pt.y);
+    if (t < 1) {
+      rafId = requestAnimationFrame(tick);
+    } else if (playing) {
+      renderStep(cur + 1, true);
+    }
+  }
+  rafId = requestAnimationFrame(tick);
+}
+
+document.getElementById('btnPlay').addEventListener('click', e => {
+  playing = !playing;
+  e.target.textContent = playing ? 'Pause' : 'Play';
+  if (playing) renderStep(cur, true);
+  else cancelAnimationFrame(rafId);
+});
+document.getElementById('btnPrev').addEventListener('click', () => { playing = false; document.getElementById('btnPlay').textContent = 'Play'; renderStep(cur - 1, true); });
+document.getElementById('btnNext').addEventListener('click', () => { playing = false; document.getElementById('btnPlay').textContent = 'Play'; renderStep(cur + 1, true); });
+document.getElementById('btnSpeed').addEventListener('click', e => {
+  speed = speed === 1 ? 1.75 : speed === 1.75 ? 0.65 : 1;
+  e.target.textContent = `${speed}x`;
+});
+document.querySelectorAll('.step-item').forEach(btn => {
+  btn.addEventListener('click', () => {
+    playing = false;
+    document.getElementById('btnPlay').textContent = 'Play';
+    renderStep(Number(btn.dataset.step), true);
+  });
+});
+renderStep(0, false);
+
+const TERMS = {
+  'obs-stream': ['Observation Stream', 'Default-on SQLite FTS5 index over raw captured observations that lifts a session page when its turns match; boosted zero-LLM hit@5 from 0.666 to 0.953.']
+};
+const pop = document.getElementById('popover');
+function showPop(el) {
+  const [title, body] = TERMS[el.dataset.term] || [];
+  if (!title) return;
+  pop.innerHTML = `<strong>${title}</strong>${body}`;
+  pop.style.display = 'block';
+  const r = el.getBoundingClientRect();
+  pop.style.left = `${Math.max(12, Math.min(window.innerWidth - pop.offsetWidth - 12, r.left))}px`;
+  pop.style.top = `${Math.max(12, r.bottom + 8)}px`;
+}
+function hidePop() { pop.style.display = 'none'; }
+document.querySelectorAll('.term').forEach(el => {
+  el.addEventListener('mouseenter', () => showPop(el));
+  el.addEventListener('mouseleave', hidePop);
+  el.addEventListener('focus', () => showPop(el));
+  el.addEventListener('blur', hidePop);
+  el.addEventListener('click', () => pop.style.display === 'block' ? hidePop() : showPop(el));
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') hidePop(); });
+</script>
+</body>
+</html>

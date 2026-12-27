@@ -5,7 +5,7 @@ Cursor CLI, and Antigravity (`agy`). The live catalog covers discovery, requirem
 implementation, review, QA, documentation, learning, interactive lessons, visual documents,
 presentations, review views, and session improvement.
 
-This is the current **v3** skill set. Its source of truth is the 23 tracked skills under
+This is the current **v3** skill set. Its source of truth is the 22 tracked skills under
 [`skills/`](skills/); each skill owns its process and any bundled templates or references.
 The complete v1 kit and material retired during the v3 review remain under
 [`archive/`](archive/).
@@ -14,7 +14,7 @@ The complete v1 kit and material retired during the v3 review remain under
 
 ```
 ai-kit/
-├── skills/          23 live skills, each rooted at skills/<name>/SKILL.md
+├── skills/          22 live skills, each rooted at skills/<name>/SKILL.md
 ├── root/            Global agent instructions (AGENTS.md) synced into the user home
 ├── adapters/        Codex and Cursor compatibility guidance and sync wrappers
 ├── loops/           Small reusable goal prompts
@@ -60,7 +60,7 @@ failures before making authorized fixes. A required check that cannot run stays
 | --- | --- | --- |
 | Design and tasks from requirements | `create-implementation-plan` | `techspec.md`, then `tasks.md` and `task_NN.md` after approval |
 | Only the design or impact analysis | `create-implementation-plan` with a spec-only request | `techspec.md` with the test plan |
-| Tasks for an approved design | `tasks-breakdown` | `tasks.md` and `task_NN.md` after approval |
+| Tasks for an approved design | `create-implementation-plan` with a tasks-only request | `tasks.md` and `task_NN.md` after approval |
 
 Bugs and incidents start with evidence-based diagnosis, then join the same delivery path:
 
@@ -225,7 +225,7 @@ remain separate from the live skill inventory.
 
 The former `create-implementation-tasks` workflow is now `create-implementation-plan`.
 It also covers the archived `techspec` skill's design-only use case. Existing `techspec.md`
-files remain valid. Archived material and locally linked third-party skills are outside the 23 live skills.
+files remain valid. Archived material and locally linked third-party skills are outside the 22 live skills.
 
 ## License
 

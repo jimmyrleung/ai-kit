@@ -88,11 +88,7 @@ Once you have clear definition of the work, start the exploration phase to ident
 - "Distinguish inspected facts from unknowns. Return missing load-bearing facts as precise questions; continue independent exploration. State the problem, intended outcome, and constraints without inventing decisions."
 - "End your report with a `## Confidence & unverified` footer: what you could NOT verify, and any absence claim stated as an OPEN QUESTION with the scope of the probe that produced it — never as a bare negative."
 
-4. Subagents should use balanced models, for instance:
-
-- On Claude Code, use Opus agents
-- On Codex, use gpt 5.6 terra agents
-- On Cursor, use Grok agents
+4. Subagents should use the host's balanced exploration model (subject to user preferences and host capabilities).
 
 5. Confirm your fan-out plan with the user before proceeding.
 
@@ -114,19 +110,7 @@ and an explicitly partial draft. A score or worker agreement is neither evidence
 
 #### Confidence score
 
-Use an explicit 0–100% assessment for the scoped conclusion or next workflow step.
-This is a structured judgment of evidence and remaining uncertainty, not a calibrated
-probability of correctness, success, or safety. A score never supplies facts, turns
-worker agreement into proof, passes an unrun/failed check, or grants authorization.
-
-Factors and weights:
-
-- Requirements clarity 40%
-- Codebase-or-constraint understanding 40%
-- Change-path clarity at reference-map altitude 20%.
-- Note: greenfield uses verified constraints and ecosystem precedents for codebase understanding.
-
-You should include it in the final requirements document, but also reporta summary of it to the user at the end after writing the document in the following format:
+Score confidence per global `AGENTS.md` (for greenfield work, use verified constraints and ecosystem precedents for codebase understanding). Include it in `requirements.md` and report the summary to the user:
 
 ```
 Confidence: X% - {scope supported by the request and inspected sources}

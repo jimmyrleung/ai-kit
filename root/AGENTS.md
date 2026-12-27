@@ -50,23 +50,14 @@ I add comments myself at review time.
 
 ## Anti-overengineering
 
-This is a mandatory guidance you should follow when designing the solution. Identify the following:
+Before finalizing a design or review, flag unnecessary complexity:
 
-- Overengineering, unnecessary abstractions, and unnecessary complexity
-- Excessive validation, safety checks, fallbacks, or defensive branches
-- Handling of unrealistic or unsupported edge cases
-- Duplicate checks or layers with no clear owner
-- Code made harder to understand for minor benefits
-- Unrelated cleanup
-- Excessive test files and tests
-- Introducing new patterns/conventions instead of using existing ones
-- Variables and methods with names that doesn't follow existing naming conventions or patterns
+- Abstractions, indirection, defensive fallbacks, or validation for unrealistic edge cases.
+- Duplicate checks/layers with no clear owner, unrelated cleanup, or excessive test sprawl.
+- New patterns or naming conventions that break existing codebase idioms.
 
-Once identified, evaluate what's really important and should be kept or not.
-
-- What's really important guidance: anything that **really** prevents performance, scalability, availability, maintainability, or security issues.
-
-Confirm with the user what to keep and what to remove.
+Keep only what materially protects performance, scalability, availability, maintainability,
+or security. Confirm with the user what to keep and what to remove.
 
 ## Reading before editing
 
@@ -82,6 +73,10 @@ Confirm with the user what to keep and what to remove.
 ## Score Confidence
 
 ### When to Score Confidence
+
+This file is the sole authority for confidence scoring rules and thresholds across all skills.
+Internal, non-user-facing subagents are exempt from scoring intermediate replies; score only
+user-facing conclusions, decisions, and final reports.
 
 You MUST calculate and explicitly state your confidence score (0–100%) for:
 

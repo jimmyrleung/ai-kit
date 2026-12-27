@@ -105,7 +105,7 @@ For each real (root, environment) pair from Phase 0:
 - **Secrets** — for secret-bearing resources/inputs, record the **key names** and a **value-source class** (`from var` / `from resource output` / `hardcoded ⚠`). **Never** resolve, read, or print a secret value.
 - **Role in this architecture** — emit a short fenced block, _strictly from observed wiring_: **(a) provides** — what this component is in this estate · **(b) consumed by / consumes** — cite the exact Phase-2 cross-stack edge, output, or `data` source with `file:line` · **(c) blast radius** — what cannot function if it were absent · **(d) posture** — environment-specific stance (PII lockdown, prod tier, region count) with `file:line`. **Placement (Option A):** **one consolidated block per root** when the root is a single orchestrator (one top-level `module` the entrypoint calls — `module.main`/`module.scaffold`, the common case): scope it to that top-level module and fold its sub-modules' roles into the four parts. **One block per top-level module** only when the entrypoint calls _several independent_ top-level modules. **Never one-per-sub-module** — it fragments the architectural story and bloats the doc. Every clause must trace to a Phase-2 edge or an HCL line you read — a prose _rendering of evidence already collected_, **not** generic provider/security commentary or architectural opinion (that trips the skill's own litmus test). No grounding edge → omit the clause; never guess a dependency or a purpose.
 
-Detailed evaluation rules + worked examples: `reference/heuristics.md` → _Name resolution_, _Secrets_, and _Module provenance & architectural-role rendering_.
+Detailed evaluation rules + worked examples: `references/heuristics.md` → _Name resolution_, _Secrets_, and _Module provenance & architectural-role rendering_.
 
 ### Phase 2 — Producer relationship map
 
@@ -122,7 +122,7 @@ Detailed evaluation rules + worked examples: `reference/heuristics.md` → _Name
   - **Indeterminate** — a producer plausibly lives inside an unresolved private/remote module. **Do not call this external.** Flag it and request the module (Phase 3).
 - Harvest adjacent code comments as first-class evidence. Every item records: classification · reasoning · confidence · evidence (`file:line` + quoted comment).
 
-Algorithm + worked examples (incl. a real multi-root case where `data` in one root is produced by another, and one that is genuinely out-of-band): `reference/heuristics.md` → _External vs cross-stack_. The producer index + edges built here are the **sole evidence source** for Phase 1's per-module _Role in this architecture_ block: that narrative renders these edges in prose — it never introduces a dependency or purpose not grounded in an edge or HCL line captured here.
+Algorithm + worked examples (incl. a real multi-root case where `data` in one root is produced by another, and one that is genuinely out-of-band): `references/heuristics.md` → _External vs cross-stack_. The producer index + edges built here are the **sole evidence source** for Phase 1's per-module _Role in this architecture_ block: that narrative renders these edges in prose — it never introduces a dependency or purpose not grounded in an edge or HCL line captured here.
 
 ### Phase 2.5 — Live-state cross-check (read-only cloud CLI, opt-in)
 

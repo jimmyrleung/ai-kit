@@ -47,7 +47,10 @@ Accept whatever the invocation provides and resolve before starting; echo the re
    revision exists and is an ancestor of current HEAD. An inaccessible/non-ancestor revision,
    unreadable independent module, missing manifest, or unresolved dynamic boundary is
    **Unverifiable**. Record the exact failing source and check.
-3. **Detect bounded drift from actual bytes and boundaries.** For each verifiable source:
+3. **Detect bounded drift from actual bytes and boundaries.** Prefer the shared drift/hash
+   CLIs (`node C:/ai-kit/scripts/kb-toolkit/kb-drift.mjs --repo <sourceRoot> --docs <docsDir> --target HEAD`
+   and `node C:/ai-kit/scripts/kb-toolkit/kb-meta-sync.mjs verify <docsDir> --repo <sourceRoot> --target HEAD`)
+   instead of writing ad-hoc hash scripts. For each verifiable source:
    - use `git log <recorded-revision>..HEAD -- <recorded paths>` only to shortlist commits;
    - recompute every recorded file SHA-256 and the sorted manifest digest;
    - inspect relevant staged, unstaged, and untracked paths, even when HEAD is unchanged; and

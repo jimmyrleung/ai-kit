@@ -11,23 +11,23 @@ Consolidate sessions older than the current week (Sunday to Saturday) into a wee
 
 ## Process
 
-1. Read the `close` skill, especially the [Local repo] section, to understand what is persisted.
+1. Run the bundled planner from the target repo root:
+   ```powershell
+   node C:/ai-kit/skills/consolidate-sessions/scripts/consolidate_sessions.mjs --plan
+   ```
+   It computes the current Sunday–Saturday week, groups older non-weekly session folders into `YYYYMMDD-YYYYMMDD_week` buckets, counts sessions and files, flags repeated skill draft names across weeks, and scans `wiki/`, `specs/`, and `INGEST.md` for inbound links to targeted session folders.
 
-2. Identify the current week dates (Sunday to Saturday).
+2. Present the plan (buckets, duplicate draft merge scope, and any inbound links) and wait for explicit user approval before writing.
 
-3. Read the local repo `sessions/` folder to see what needs to be consolidated:
-  - Sessions for the current week should stay the same
-  - Sessions older than the current week should be consolidated into weekly folders
-  - Sessions already consolidated into weekly folders should stay the same
+3. Once approved, run the mechanical staging pass:
+   ```powershell
+   node C:/ai-kit/skills/consolidate-sessions/scripts/consolidate_sessions.mjs --apply --weeks <comma-separated-week-ids>
+   ```
+   This creates each weekly folder, builds reverse-chronological `LOGS.md`, copies `decisions/` verbatim, stages `skills/<slug>/SKILL.md` (preserving version collisions instead of overwriting), stages `long_term_memory/`, and copies extra artifacts under `artifacts/<slug>/` while keeping original session folders intact.
 
-4. Build a consolidation plan following the [Consolidation guidance] below, and confirm it with the user before starting.
-   Build the plan from a file listing. Count the sessions and files, flag repeated draft names across the selected weeks and agree on merge scope in the existing plan review. Keep every source version and its companion files until the owner accepts the merge. Preserve the skill name, description and working links.
+4. Synthesize each week's `SUMMARY.md`, split multi-item `long_term_memory.md` entries into individual `[slug]_memory.md` files where needed, merge only approved duplicate skill drafts, and update any broken inbound links in `wiki/`/`INGEST.md`.
 
-5. Once approved, execute the consolidation.
-
-6. Once finished, if this is a knowledge base where the user runs (`INGEST`, `QUERY`, `LINT`), make sure links to the `sessions/` folder are not broken as sometimes these are referenced as it is a support folder.
-
-7. Display a summary to the user of what was executed.
+5. Ask the user before deleting any original session folders, then display a summary of what was consolidated.
 
 ### Consolidation guidance
 

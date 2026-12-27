@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="en-US">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pilot C · Hybrid Rollout Workbench &amp; Scope Lab</title>
+<script>
+try {
+  const theme = localStorage.getItem('visual-doc-theme');
+  if (theme === 'light' || theme === 'dark' || theme === 'system') document.documentElement.dataset.theme = theme;
+} catch {}
+</script>
+<style>
+:root {
+  color-scheme: light dark;
+  --page: light-dark(#f4f7fb, #0d1218);
+  --card: light-dark(#ffffff, #141c26);
+  --card-alt: light-dark(#eaf0f8, #1b2533);
+  --border: light-dark(#d4dfec, #273547);
+  --text: light-dark(#131d2a, #ebf1f7);
+  --muted: light-dark(#4e6076, #95a7bd);
+  --cobalt: light-dark(#1d5fd6, #60a5fa);
+  --cobalt-soft: light-dark(#e8f1ff, rgba(96,165,250,0.14));
+  --sage: light-dark(#1c7c54, #4ade80);
+  --sage-soft: light-dark(#e7f8ef, rgba(74,222,128,0.14));
+  --copper: light-dark(#c25317, #fb923c);
+  --copper-soft: light-dark(#fff1e7, rgba(251,146,60,0.15));
+  --danger: light-dark(#c81e3a, #fb7185);
+  --danger-soft: light-dark(#ffedf0, rgba(251,113,133,0.15));
+  --code-bg: light-dark(#121923, #080c11);
+  --mono: ui-monospace, "Cascadia Code", "SFMono-Regular", Menlo, Consolas, monospace;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+@media print { :root, :root[data-theme] { color-scheme: light; } }
+* { box-sizing: border-box; }
+html { font-size: 16px; scroll-behavior: smooth; }
+body {
+  margin: 0;
+  font-family: var(--sans);
+  font-size: 16px;
+  line-height: 1.6;
+  background: var(--page);
+  color: var(--text);
+}
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: color-mix(in srgb, var(--page) 92%, transparent);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--border);
+}
+.topbar-inner {
+  max-width: 1140px;
+  margin: 0 auto;
+  padding: 10px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+.title-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.title-chip b {
+  font-family: var(--mono);
+  font-size: 11px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--cobalt-soft);
+  color: var(--cobalt);
+}
+.nav { display: flex; gap: 18px; overflow-x: auto; }
+.nav a {
+  text-decoration: none;
+  color: var(--muted);
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.nav a:hover { color: var(--cobalt); }
+.switch {
+  display: inline-flex;
+  margin: 0;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--card-alt);
+  flex-shrink: 0;
+}
+.switch legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.switch input { position: absolute; opacity: 0; pointer-events: none; }
+.switch label > span {
+  display: block;
+  cursor: pointer;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.switch input:checked + span { background: var(--cobalt); color: #ffffff; }
+.switch input:focus-visible + span { outline: 2px solid var(--cobalt); }
+.prog { height: 2px; width: 0%; background: var(--cobalt); }
+
+main { max-width: 1140px; margin: 0 auto; padding: 28px 24px 72px; }
+section { scroll-margin-top: 68px; padding: 30px 0; border-top: 1px solid var(--border); }
+section:first-of-type { border-top: 0; padding-top: 6px; }
+h1 { font-size: 36px; line-height: 1.16; margin: 0 0 10px; letter-spacing: -0.02em; }
+h2 { font-size: 25px; line-height: 1.25; margin: 0 0 10px; }
+h3 { font-size: 17.5px; margin: 0 0 8px; }
+p.prose { max-width: 68ch; margin: 0 0 16px; }
+code {
+  font-family: var(--mono);
+  font-size: 0.87em;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: var(--card-alt);
+  border: 1px solid var(--border);
+}
+
+.lab-grid {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: 20px;
+  align-items: start;
+  margin-top: 16px;
+}
+.panel {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 20px;
+}
+.toggle-list { display: grid; gap: 10px; }
+.toggle-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 13px;
+  border-radius: 10px;
+  background: var(--card-alt);
+  border: 1px solid var(--border);
+  cursor: pointer;
+}
+.toggle-row input { width: 18px; height: 18px; accent-color: var(--cobalt); margin-top: 2px; flex-shrink: 0; }
+.toggle-row strong { display: block; font-size: 14px; }
+.toggle-row span { font-size: 12.5px; color: var(--muted); }
+.tag-pill {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.preset-bar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+.preset-btn {
+  border: 1px solid var(--border);
+  background: var(--card-alt);
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 5px 11px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.preset-btn.active { background: var(--cobalt); color: #ffffff; border-color: var(--cobalt); }
+
+.gauge { margin-bottom: 14px; }
+.gauge-head { display: flex; justify-content: space-between; font-size: 13.5px; font-weight: 600; margin-bottom: 5px; }
+.gauge-track { height: 10px; border-radius: 999px; background: var(--card-alt); border: 1px solid var(--border); overflow: hidden; }
+.gauge-fill { height: 100%; border-radius: 999px; transition: width 0.2s ease, background 0.2s ease; }
+.verdict-box {
+  margin-top: 14px;
+  padding: 13px 15px;
+  border-radius: 10px;
+  font-size: 14px;
+  border: 1px solid var(--border);
+}
+
+.diag-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 14px;
+  margin-top: 16px;
+}
+.diag-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px;
+}
+.diag-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 8px; }
+.diag-meta { font-size: 13.5px; color: var(--muted); margin: 0 0 8px; }
+.diag-action { font-size: 13.5px; padding-top: 8px; border-top: 1px solid var(--border); }
+
+.phase-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  margin-top: 16px;
+}
+.phase-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.phase-num {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--cobalt);
+}
+.cmd-block {
+  position: relative;
+  background: var(--code-bg);
+  color: #e6edf5;
+  border-radius: 8px;
+  padding: 36px 14px 12px;
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.55;
+  overflow-x: auto;
+  margin: 0;
+  max-width: 100%;
+}
+.copy-btn {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  border: 1px solid #354457;
+  background: #1d2836;
+  color: #dce7f5;
+  font-family: var(--mono);
+  font-size: 11px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.gotcha-strip {
+  margin-top: 16px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--copper-soft);
+  border: 1px solid var(--copper);
+  font-size: 14px;
+}
+.term {
+  border: 0;
+  border-bottom: 1.5px dotted var(--cobalt);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  padding: 0;
+  cursor: help;
+}
+.popover {
+  position: fixed;
+  z-index: 60;
+  max-width: 310px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  box-shadow: 0 8px 24px rgba(0,0,0,0.2);
+  font-size: 13.5px;
+  display: none;
+}
+.popover strong { display: block; color: var(--cobalt); margin-bottom: 4px; font-size: 13px; }
+.pilot-note {
+  margin-top: 28px;
+  padding: 14px 16px;
+  border-radius: 10px;
+  background: var(--card-alt);
+  border: 1px dashed var(--border);
+  font-size: 13.5px;
+  color: var(--muted);
+}
+
+@media (max-width: 920px) {
+  .lab-grid, .diag-grid, .phase-grid { grid-template-columns: 1fr; }
+  h1 { font-size: 30px; }
+}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="title-chip"><b>PILOT C</b><span>Rollout Workbench &amp; Scope Lab</span></div>
+    <nav class="nav" aria-label="Sections">
+      <a href="#lab">Scope Lab</a>
+      <a href="#diagnostics">4-Host Diagnostics</a>
+      <a href="#rollout">Phase 0–2 Blueprint</a>
+    </nav>
+    <fieldset class="switch">
+      <legend>Theme</legend>
+      <label><input type="radio" name="theme" value="system"><span>Auto</span></label>
+      <label><input type="radio" name="theme" value="light"><span>Light</span></label>
+      <label><input type="radio" name="theme" value="dark"><span>Dark</span></label>
+    </fieldset>
+  </div>
+  <div class="prog" id="prog"></div>
+</header>
+
+<main>
+  <section id="lab">
+    <h1>Adopt Only What Earns Its Weight</h1>
+    <p class="prose">Test each <code>ai-memory</code> capability against your anti-overengineering rules. Start with the <strong>Phase 0 Zero-LLM</strong> preset in Docker Desktop, keep <code>/improve</code> + <code>render-view</code> for skills, and watch how extra flags affect cost, context budget, and public-repo risk.</p>
+
+    <div class="lab-grid">
+      <div class="panel">
+        <div class="preset-bar" role="group" aria-label="Configuration presets">
+          <button type="button" class="preset-btn active" data-preset="phase0">Phase 0 · Zero-LLM (Recommended)</button>
+          <button type="button" class="preset-btn" data-preset="phase1">Phase 1 · Guardrailed LLM</button>
+          <button type="button" class="preset-btn" data-preset="kitchen">Kitchen Sink (Overengineered)</button>
+        </div>
+
+        <div class="toggle-list" id="toggleList">
+          <label class="toggle-row">
+            <input type="checkbox" id="f_core" checked>
+            <div>
+              <strong>Docker Server + 12-Tool <button class="term" data-term="core-mcp" type="button">Core MCP Profile</button></strong>
+              <span>Zero-LLM hook capture, FTS5 + observation search (0.953 hit@5), claim-once handoffs.</span>
+            </div>
+            <span class="tag-pill" style="background:var(--sage-soft);color:var(--sage)">ADOPT</span>
+          </label>
+          <label class="toggle-row">
+            <input type="checkbox" id="f_keep_improve" checked>
+            <div>
+              <strong>Keep Slim <code>/close</code> + <code>/improve</code> + <code>render-view</code></strong>
+              <span>Owns your 23 <code>ai-kit</code> skills and capped <code>root/AGENTS.md</code> via explicit approval.</span>
+            </div>
+            <span class="tag-pill" style="background:var(--sage-soft);color:var(--sage)">KEEP</span>
+          </label>
+          <label class="toggle-row">
+            <input type="checkbox" id="f_llm_gated">
+            <div>
+              <strong>LLM Consolidation + <code>auto_improve</code> (<code>require_approval = true</code>)</strong>
+              <span>Drafts <code>gotchas/</code>, <code>decisions/</code>, <code>_rules/</code> into <code>_pending/</code> with <code>builtin = "structure"</code> gate.</span>
+            </div>
+            <span class="tag-pill" style="background:var(--cobalt-soft);color:var(--cobalt)">PHASE 1</span>
+          </label>
+          <label class="toggle-row">
+            <input type="checkbox" id="f_profile">
+            <div>
+              <strong>Cross-Project <code>profile/</code> (<code>share = "workspace"</code>)</strong>
+              <span>Replaces empty <code>~/.agents/memory/</code> with stack-filtered habits; NDA repos opt out.</span>
+            </div>
+            <span class="tag-pill" style="background:var(--cobalt-soft);color:var(--cobalt)">PHASE 1</span>
+          </label>
+          <label class="toggle-row">
+            <input type="checkbox" id="f_all_tools">
+            <div>
+              <strong>Full 27 MCP Tools + 7 Bundled <code>ai-memory</code> Skills</strong>
+              <span>Adds 15 extra tool schemas and 7 skills on top of your 47–51 existing host skills.</span>
+            </div>
+            <span class="tag-pill" style="background:var(--copper-soft);color:var(--copper)">SKIP FIRST</span>
+          </label>
+          <label class="toggle-row">
+            <input type="checkbox" id="f_global_instr">
+            <div>
+              <strong>Run <code>install-instructions</code> / <code>profile apply</code> Globally</strong>
+              <span>Writes through global symlinks straight into public <code>ai-kit/root/AGENTS.md</code>.</span>
+            </div>
+            <span class="tag-pill" style="background:var(--danger-soft);color:var(--danger)">HAZARD</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="panel" aria-live="polite">
+        <h3 style="margin-bottom:14px">Live Architecture Impact</h3>
+        <div class="gauge">
+          <div class="gauge-head"><span>Cross-Agent Continuity &amp; Recall</span><span id="v_recall"></span></div>
+          <div class="gauge-track"><div class="gauge-fill" id="g_recall"></div></div>
+        </div>
+        <div class="gauge">
+          <div class="gauge-head"><span>Skill &amp; Rule Governance Strength</span><span id="v_gov"></span></div>
+          <div class="gauge-track"><div class="gauge-fill" id="g_gov"></div></div>
+        </div>
+        <div class="gauge">
+          <div class="gauge-head"><span>Context &amp; Maintenance Overhead</span><span id="v_tax"></span></div>
+          <div class="gauge-track"><div class="gauge-fill" id="g_tax"></div></div>
+        </div>
+        <div class="gauge">
+          <div class="gauge-head"><span>Public-Repo / Unreviewed Mutation Risk</span><span id="v_risk"></span></div>
+          <div class="gauge-track"><div class="gauge-fill" id="g_risk"></div></div>
+        </div>
+        <div class="verdict-box" id="labVerdict"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="diagnostics">
+    <h2>4-Host Diagnostics &amp; Hook Coexistence</h2>
+    <p class="prose">Every active harness on this Windows workstation already runs <code>~/.orca/agent-hooks/</code>. Here is the exact Day-14 health card for each root plus how dual hooks coexist.</p>
+
+    <div class="panel" style="margin-bottom:16px">
+      <svg viewBox="0 0 920 150" width="100%" role="img" aria-label="Dual hook execution schematic">
+        <rect x="14" y="34" width="175" height="78" rx="10" fill="var(--card-alt)" stroke="var(--cobalt)" stroke-width="2"/>
+        <text x="101" y="64" text-anchor="middle" fill="var(--text)" font-size="13.5" font-weight="700">Harness Event</text>
+        <text x="101" y="84" text-anchor="middle" fill="var(--muted)" font-size="11.5">PreToolUse · Stop · End</text>
+
+        <path d="M189,58 C230,58 240,38 286,38" fill="none" stroke="var(--copper)" stroke-width="2.2"/>
+        <path d="M189,86 C230,86 240,108 286,108" fill="none" stroke="var(--cobalt)" stroke-width="2.2"/>
+
+        <rect x="288" y="14" width="260" height="48" rx="8" fill="var(--copper-soft)" stroke="var(--copper)" stroke-width="1.8"/>
+        <text x="418" y="35" text-anchor="middle" fill="var(--text)" font-size="12.5" font-weight="700">1. Existing ~/.orca/agent-hooks/</text>
+        <text x="418" y="52" text-anchor="middle" fill="var(--muted)" font-size="11">Claude (16) · Codex (9) · Antigravity (4)</text>
+
+        <rect x="288" y="84" width="260" height="48" rx="8" fill="var(--cobalt-soft)" stroke="var(--cobalt)" stroke-width="1.8"/>
+        <text x="418" y="105" text-anchor="middle" fill="var(--text)" font-size="12.5" font-weight="700">2. New ai-memory hook (spooled)</text>
+        <text x="418" y="122" text-anchor="middle" fill="var(--muted)" font-size="11">Sanitizes → spools locally → detached drain</text>
+
+        <path d="M548,108 H640" fill="none" stroke="var(--sage)" stroke-width="2.2"/>
+        <rect x="642" y="72" width="262" height="66" rx="10" fill="var(--sage-soft)" stroke="var(--sage)" stroke-width="2"/>
+        <text x="773" y="99" text-anchor="middle" fill="var(--text)" font-size="13" font-weight="700">Docker 127.0.0.1:49374</text>
+        <text x="773" y="119" text-anchor="middle" fill="var(--muted)" font-size="11.5">Git Wiki + SQLite · Preserves Orca hooks</text>
+      </svg>
+    </div>
+
+    <div class="diag-grid">
+      <div class="diag-card">
+        <div class="diag-top"><h3><code>~/.claude</code> · Claude Code</h3><span class="tag-pill" style="background:var(--cobalt-soft);color:var(--cobalt)">16 ORCA HOOKS</span></div>
+        <p class="diag-meta">24 projects · 27 memory <code>.md</code> (54 KB) · 47 skills (23 junctions + 24 AWS copies) · <code>CLAUDE.md</code> symlinked to public <code>ai-kit</code>.</p>
+        <div class="diag-action"><strong>Action:</strong> Wire <code>--tool-profile core</code> + hooks; skip <code>install-instructions</code>; deduplicate 24 AWS copies; decide on missing 4 third-party skills.</div>
+      </div>
+      <div class="diag-card">
+        <div class="diag-top"><h3><code>~/.codex</code> · Codex 0.180</h3><span class="tag-pill" style="background:var(--danger-soft);color:var(--danger)">1.08 GB / 0 MEM</span></div>
+        <p class="diag-meta">2,603 threads, 2,445 spawn edges, 0 rows in <code>memories_1.sqlite</code> · 9 Orca hooks (SHA-256 trusted) · <code>AGENTS.md</code> symlinked.</p>
+        <div class="diag-action"><strong>Action:</strong> Wire hooks + approve hashes in <code>/hooks</code>; native <code>SessionEnd</code> works out of the box on 0.180; skip global <code>AGENTS.md</code> edits.</div>
+      </div>
+      <div class="diag-card">
+        <div class="diag-top"><h3><code>~/.gemini</code> · Antigravity</h3><span class="tag-pill" style="background:var(--copper-soft);color:var(--copper)">NO SESSIONEND</span></div>
+        <p class="diag-meta">98 brain dirs · 100 SQLite summaries (2.7 MB) · 4 Orca hooks + <code>title</code> cmd (<code>statusLine</code> empty) · MCP split across 3 JSON files.</p>
+        <div class="diag-action"><strong>Action:</strong> <code>statusLine</code> token observer slots cleanly; rely on 10-min <code>Stop</code> checkpoints, <code>finalize-session --agent antigravity-cli</code>, or <code>ai-memory run agy</code>.</div>
+      </div>
+      <div class="diag-card">
+        <div class="diag-top"><h3><code>~/.agents</code> · Private Hub</h3><span class="tag-pill" style="background:var(--sage-soft);color:var(--sage)">1,305 OBS</span></div>
+        <p class="diag-meta">1,189 indexed (52 → 8 Round-1 patches), 116 pending since Dec 20 · <code>memory/</code> &amp; <code>learning/</code> empty · CSV lacks <code>Disposition</code> column.</p>
+        <div class="diag-action"><strong>Action:</strong> Clear the 116-note batch, restore <code>Disposition</code> column, and narrow future observations strictly to skill/workflow friction.</div>
+      </div>
+    </div>
+  </section>
+
+  <section id="rollout">
+    <h2>Phased Rollout Blueprint (Open &amp; Copyable)</h2>
+    <p class="prose">Every phase is reversible and keeps zero LLM spend until hook capture and cross-harness handoffs prove themselves in daily Windows work.</p>
+
+    <div class="phase-grid">
+      <div class="phase-card">
+        <span class="phase-num">PHASE 0 · WEEK 1</span>
+        <h3>Zero-LLM Docker Pilot</h3>
+        <p style="font-size:13.5px;margin:0;color:var(--muted)">Start server in Docker Desktop on loopback with bearer auth, verify unsigned <code>ai-memory.exe</code> against Smart App Control, wire <code>core</code> MCP + hooks.</p>
+        <pre class="cmd-block"><button type="button" class="copy-btn" data-copy="c0">Copy</button><code id="c0" style="background:none;border:0;padding:0;color:inherit">docker run -d --name ai-memory --restart unless-stopped `
+  -p 127.0.0.1:49374:49374 -v ai-memory-data:/data `
+  -e AI_MEMORY_AUTH_TOKEN="$TOKEN" `
+  docker.io/akitaonrails/ai-memory:latest
+
+ai-memory install-mcp --client claude-code --tool-profile core --apply
+ai-memory install-hooks --agent claude-code --apply</code></pre>
+      </div>
+
+      <div class="phase-card">
+        <span class="phase-num">PHASE 1 · WEEKS 2–3</span>
+        <h3>Guardrailed Smarts</h3>
+        <p style="font-size:13.5px;margin:0;color:var(--muted)">Add local <code>all-MiniLM-L6-v2</code> vectors only if FTS5 misses conceptual recall; opt into LLM consolidation with human approval and structure eval gate.</p>
+        <pre class="cmd-block"><button type="button" class="copy-btn" data-copy="c1">Copy</button><code id="c1" style="background:none;border:0;padding:0;color:inherit">[auto_improve]
+require_approval = true
+patchable_page_prefixes = ["_rules/", "procedures/", "decisions/", "gotchas/"]
+
+[auto_improve.eval]
+enabled = true
+builtin = "structure"
+
+[profile]
+share = "workspace"</code></pre>
+      </div>
+
+      <div class="phase-card">
+        <span class="phase-num">PHASE 2 · WEEKS 3–4</span>
+        <h3>Slim /close &amp; Bridge /improve</h3>
+        <p style="font-size:13.5px;margin:0;color:var(--muted)">Drop manual session-log boilerplate from <code>/close</code>, query <code>ai-memory</code> <code>_rules/</code> &amp; <code>procedures/</code> inside <code>/improve</code>, deduplicate AWS skills.</p>
+        <pre class="cmd-block"><button type="button" class="copy-btn" data-copy="c2">Copy</button><code id="c2" style="background:none;border:0;padding:0;color:inherit"># Per-repo opt-out for NDA work &amp; public ai-kit
+# Save as .ai-memory.toml at repo root:
+[profile]
+contribute = false
+
+# Close an Antigravity session immediately:
+ai-memory finalize-session --agent antigravity-cli</code></pre>
+      </div>
+    </div>
+
+    <div class="gotcha-strip">
+      <strong>Windows Gotcha Check:</strong> If Smart App Control blocks unsigned <code>ai-memory.exe</code> (<code>0xC0E90002</code>) or AV quarantines the logon entry, keep the server in Docker Desktop or move hooks into a WSL2 Linux distro (<code>Supported</code> tier) until SignPath signing lands in <code>#2772</code>. Never launch the server via Task Scheduler + <code>Start-Process</code> (Windows job objects kill the child immediately while reporting <code>LastTaskResult = 0</code>).
+    </div>
+
+    <div class="pilot-note">
+      <strong>Pilot C scope note:</strong> This pilot previews the Operational Field Guide &amp; Rollout Lab format: interactive Anti-Overengineering Scope Lab, 4-Host Diagnostics + Dual-Hook Schematic, and copyable Phase 0–2 Blueprint. Choosing Pilot C expands into the full bilingual document adding the deep <code>ai-kit</code> vs <code>ai-memory</code> architectural comparison, full evidence table, and searchable Glossary.
+    </div>
+  </section>
+</main>
+
+<div class="popover" id="popover" role="tooltip"></div>
+
+<script>
+const root = document.documentElement;
+document.querySelectorAll('.switch input').forEach(inp => {
+  inp.checked = inp.value === (root.dataset.theme || 'system');
+});
+document.addEventListener('change', e => {
+  if (e.target.name === 'theme') {
+    root.dataset.theme = e.target.value;
+    try { localStorage.setItem('visual-doc-theme', e.target.value); } catch {}
+  }
+});
+const prog = document.getElementById('prog');
+window.addEventListener('scroll', () => {
+  const max = document.documentElement.scrollHeight - window.innerHeight;
+  prog.style.width = max > 0 ? `${Math.min(100, (scrollY / max) * 100)}%` : '0%';
+}, { passive: true });
+
+const ids = ['f_core', 'f_keep_improve', 'f_llm_gated', 'f_profile', 'f_all_tools', 'f_global_instr'];
+const PRESETS = {
+  phase0: { f_core: true, f_keep_improve: true, f_llm_gated: false, f_profile: false, f_all_tools: false, f_global_instr: false },
+  phase1: { f_core: true, f_keep_improve: true, f_llm_gated: true, f_profile: true, f_all_tools: false, f_global_instr: false },
+  kitchen: { f_core: true, f_keep_improve: false, f_llm_gated: true, f_profile: true, f_all_tools: true, f_global_instr: true }
+};
+
+function setGauge(valId, barId, pct, color) {
+  document.getElementById(valId).textContent = `${pct}%`;
+  const bar = document.getElementById(barId);
+  bar.style.width = `${pct}%`;
+  bar.style.background = color;
+}
+
+function recalc() {
+  const s = Object.fromEntries(ids.map(id => [id, document.getElementById(id).checked]));
+  let recall = 15 + (s.f_core ? 72 : 0) + (s.f_llm_gated ? 8 : 0) + (s.f_profile ? 5 : 0);
+  let gov = 15 + (s.f_keep_improve ? 75 : 0) + (s.f_llm_gated ? 8 : 0) - (s.f_global_instr ? 20 : 0);
+  let tax = 12 + (s.f_core ? 14 : 0) + (s.f_llm_gated ? 16 : 0) + (s.f_profile ? 8 : 0) + (s.f_all_tools ? 28 : 0) + (s.f_global_instr ? 12 : 0);
+  let risk = 8 + (s.f_global_instr ? 72 : 0) + (!s.f_keep_improve ? 18 : 0) + (s.f_all_tools ? 8 : 0);
+  recall = Math.max(0, Math.min(100, recall));
+  gov = Math.max(0, Math.min(100, gov));
+  tax = Math.max(0, Math.min(100, tax));
+  risk = Math.max(0, Math.min(100, risk));
+
+  setGauge('v_recall', 'g_recall', recall, recall >= 75 ? 'var(--sage)' : 'var(--copper)');
+  setGauge('v_gov', 'g_gov', gov, gov >= 75 ? 'var(--sage)' : 'var(--danger)');
+  setGauge('v_tax', 'g_tax', tax, tax <= 45 ? 'var(--cobalt)' : tax <= 65 ? 'var(--copper)' : 'var(--danger)');
+  setGauge('v_risk', 'g_risk', risk, risk <= 20 ? 'var(--sage)' : risk <= 45 ? 'var(--copper)' : 'var(--danger)');
+
+  const box = document.getElementById('labVerdict');
+  if (s.f_global_instr) {
+    box.style.background = 'var(--danger-soft)';
+    box.style.borderColor = 'var(--danger)';
+    box.innerHTML = '<strong>Warning · Public-Repo Symlink Leak:</strong> Running <code>install-instructions</code> or <code>profile apply</code> globally mutates public <code>ai-kit/root/AGENTS.md</code> directly through your symlinks. Turn this off.';
+  } else if (!s.f_keep_improve) {
+    box.style.background = 'var(--copper-soft)';
+    box.style.borderColor = 'var(--copper)';
+    box.innerHTML = '<strong>Governance Gap:</strong> Without <code>/improve</code> + <code>render-view</code>, nothing reviews or patches your 23 <code>ai-kit</code> skills or global instructions.';
+  } else if (s.f_core && !s.f_all_tools) {
+    box.style.background = 'var(--sage-soft)';
+    box.style.borderColor = 'var(--sage)';
+    box.innerHTML = s.f_llm_gated
+      ? '<strong>Balanced Phase 1 Stack:</strong> Cross-agent memory + approval-gated LLM extraction + clean workspace profile, while keeping skills human-governed and symlinks safe.'
+      : '<strong>Clean Phase 0 Sweet Spot:</strong> Solves the 3-harness silo at $0 LLM cost and 12 core MCP tools, with zero risk to public <code>ai-kit</code>.';
+  } else {
+    box.style.background = 'var(--card-alt)';
+    box.style.borderColor = 'var(--border)';
+    box.innerHTML = '<strong>Custom Mix:</strong> Check whether the extra MCP tool schemas and bundled skills justify their context-window footprint before rolling out.';
+  }
+}
+
+ids.forEach(id => document.getElementById(id).addEventListener('change', () => {
+  document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+  recalc();
+}));
+document.querySelectorAll('.preset-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const p = PRESETS[btn.dataset.preset];
+    ids.forEach(id => { document.getElementById(id).checked = p[id]; });
+    document.querySelectorAll('.preset-btn').forEach(b => b.classList.toggle('active', b === btn));
+    recalc();
+  });
+});
+recalc();
+
+document.querySelectorAll('.copy-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const text = document.getElementById(btn.dataset.copy).innerText;
+    navigator.clipboard?.writeText(text).then(() => {
+      btn.textContent = 'Copied';
+      setTimeout(() => { btn.textContent = 'Copy'; }, 1400);
+    }).catch(() => {});
+  });
+});
+
+const TERMS = {
+  'core-mcp': ['Core MCP Profile', 'Trimmed 12-tool MCP endpoint (/mcp?profile=core) instead of all 27 tools — preserves agent context tokens while keeping search, read/write, and handoffs.']
+};
+const pop = document.getElementById('popover');
+function showPop(el) {
+  const [title, body] = TERMS[el.dataset.term] || [];
+  if (!title) return;
+  pop.innerHTML = `<strong>${title}</strong>${body}`;
+  pop.style.display = 'block';
+  const r = el.getBoundingClientRect();
+  pop.style.left = `${Math.max(12, Math.min(window.innerWidth - pop.offsetWidth - 12, r.left))}px`;
+  pop.style.top = `${Math.max(12, r.bottom + 8)}px`;
+}
+function hidePop() { pop.style.display = 'none'; }
+document.querySelectorAll('.term').forEach(el => {
+  el.addEventListener('mouseenter', () => showPop(el));
+  el.addEventListener('mouseleave', hidePop);
+  el.addEventListener('focus', () => showPop(el));
+  el.addEventListener('blur', hidePop);
+  el.addEventListener('click', () => pop.style.display === 'block' ? hidePop() : showPop(el));
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') hidePop(); });
+</script>
+</body>
+</html>

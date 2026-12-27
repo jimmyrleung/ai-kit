@@ -17,7 +17,7 @@ rendering or invent decisions.
 - "Render / visualize / open this spec as HTML", "make the techspec easier to review", "show me the plan
   as a page", "draw the flow of this spec".
 - "Make this view bilingual", "add a language switch", "quero ler a especificação em português e inglês".
-- Offer it after `create-implementation-plan` or `tasks-breakdown` writes a long document for review.
+- Offer it after `create-implementation-plan` writes a long document for review.
 - The originating skill or session can request a [decision round](references/rounds.md) or an
   [implementation tour](references/tours.md). Record who owns the source when handing over the view.
 
@@ -27,8 +27,7 @@ The document does not exist yet, or the user wants to design a new readable visu
 `create-visual-doc`. For an interactive HTML presentation or live screen-share deck → `create-visual-presentation`. For a self-paced guided interactive lesson with Continue stepping and practice with feedback → `build-interactive-lessons`. This skill renders Markdown that is already written.
 
 The originating skill or session owns the conversation and source edits. Return requirements to
-`define-reqs`, technical plans to `create-implementation-plan`, standalone task breakdowns to
-`tasks-breakdown`, and review findings to `review-implementation`. For a tour, return comments
+`define-reqs`, technical plans and task breakdowns to `create-implementation-plan`, and review findings to `review-implementation`. For a tour, return comments
 to the session that prepared it. In a fresh session, identify the document and its owner from
 the source and the user's request. Ask if the destination is ambiguous before changing anything.
 

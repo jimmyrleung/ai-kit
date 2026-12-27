@@ -34,7 +34,7 @@ The input can be any of:
 
 - Third person.
 - Sentence 1 = what it does;
-- Sentence 2 = `Use when <symptoms / keywords / file types>`. Lead with _symptoms_, not a workflow summary (a summary makes the model follow the description instead of reading the skill). Fold trigger synonyms inline. Follow the shared policy's 600-character review target; preserve useful longer triggers within the checker's binding bounds. Add an explicit-invocation note only if the skill is deliberately invoked.
+- Sentence 2 = `Use when <symptoms / keywords / file types>`. Lead with _symptoms_, not a workflow summary (a summary makes the model follow the description instead of reading the skill). Fold trigger synonyms inline. Aim for a 600-character review target while preserving useful longer triggers within the binding bounds enforced by `.github/workflows/portability.yml`. Add an explicit-invocation note only if the skill is deliberately invoked.
 
 3. Write the skill body following the [General Skill Guidance]
 
@@ -45,9 +45,9 @@ The input can be any of:
 
 1. **Reference ai-kit** Always look at sibling skills and references in this kit.
 2. **One skill, one job.** Two jobs → two skills.
-3. **The description is the whole ballgame.** Third person, symptoms-first, trigger-rich; apply the shared policy's review target and the repository checker's binding limits.
+3. **The description is the whole ballgame.** Third person, symptoms-first, trigger-rich; aim for the 600-character review target and stay within the binding limits in `.github/workflows/portability.yml`.
 4. **Scripts are the exception** Prose for judgement calls; an exact bundled script only when an operation is deterministic, fragile, or regenerated each run.
-5. **Focused core by default.** Follow the shared policy for conditional references; no automatic line-count split.
+5. **Focused core by default.** Move conditional or bulky details into `references/` only when helpful; no automatic line-count split.
 6. **Rot-resistance.** No time-sensitive content ("as of August…"), no baked-in runtime specifics (counts, versions, other files' line numbers); point at a single source of truth (a path or URL) rather than duplicating content that drifts.
 7. **Consistent terminology** — one term per concept, kept throughout.
 8. **References** The skill should describe the general process, and any specific processes or routing should live under `skills/<name>/references` and referenced in `skills/<name>/SKILL.md`

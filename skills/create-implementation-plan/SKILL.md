@@ -1,6 +1,6 @@
 ---
 name: create-implementation-plan
-description: "Creates a technical implementation plan with a design specification (techspec.md) and ordered, testable tasks. Use when asked to write a techspec, design a solution, plan implementation, assess the impact of a fix, or turn requirements or a reviewed investigation into a plan. Covers features, greenfield projects, refactors, technical debt, bug fixes, hotfixes and incident remediation. Supports spec-only requests. For tasks from an already approved design, use tasks-breakdown."
+description: "Creates a technical implementation plan with a design specification (techspec.md) and ordered, testable tasks (tasks.md, task_NN.md). Use when asked to write a techspec, design a solution, plan implementation, break an approved design into tasks, assess the impact of a fix, or turn requirements or a reviewed investigation into a plan. Covers features, greenfield projects, refactors, technical debt, bug fixes, hotfixes and incident remediation. Supports spec-only and tasks-only requests."
 ---
 
 # Create an implementation plan
@@ -11,7 +11,7 @@ Turn defined work into a technical design a developer can implement and verify. 
 
 - **Full plan (default).** Write `techspec.md`, propose ordered tasks and dependencies, then wait for approval before writing `tasks.md` and `task_NN.md`.
 - **Spec only.** When the user asks only for a technical specification, design or impact analysis, finish after the spec and its test plan. Leave task files untouched.
-- **Tasks only.** For a breakdown of an already approved design, use `tasks-breakdown`. Preserve the existing design.
+- **Tasks only.** For a breakdown of an already approved design, jump straight to **Propose implementation tasks** and preserve the existing design without rewriting `techspec.md`.
 
 ## Approach
 
@@ -93,42 +93,9 @@ You must decide which approach to follow according to the additional guidance fo
 
 If you explored multiple approaches, present a comparison to the user with key information so they can make the decision on which one to choose with their respective confidence score.
 
-#### Anti-overengineering
+#### Anti-overengineering & confidence score
 
-This is a mandatory guidance you should follow when designing the solution. Identify the following:
-
-- Overengineering, unnecessary abstractions, and unnecessary complexity
-- Excessive validation, safety checks, fallbacks, or defensive branches
-- Handling of unrealistic or unsupported edge cases
-- Duplicate checks or layers with no clear owner
-- Code made harder to understand for minor benefits
-- Unrelated cleanup
-- Excessive test files and tests
-- Introducing new patterns/conventions instead of using existing ones
-- Variables and methods with names that doesn't follow existing naming conventions or patterns
-
-Once identified, evaluate what's really important and should be kept or not.
-
-- What's really important guidance: anything that **really** prevents performance, scalability, availability, maintainability, or security issues.
-
-Confirm with the user what to keep and what to remove.
-
-#### Confidence score
-
-Use an explicit 0–100% assessment for the scoped conclusion or next workflow step.
-This is a structured judgment of evidence and remaining uncertainty, not a calibrated
-probability of correctness, success, or safety. A score never supplies facts, turns
-worker agreement into proof, passes an unrun/failed check, or grants authorization.
-
-Factors and weights:
-
-- API/docs and requirements clarity 30%
-- Suitable inspected patterns 25%
-- Data-flow/dependency understanding 20%
-- Complexity understood and controlled 15%
-- Cross-system impact understood and bounded 10%
-
-You should include the breakdown in the final techspec document, but also report a summary of it to the user at the end after writing the document in the following format:
+Apply the **Anti-overengineering** and **Score Confidence** rules from global `AGENTS.md`. Include the confidence summary in `techspec.md` and report it to the user:
 
 ```
 Confidence: X% - {design decision and supporting evidence}
@@ -174,32 +141,22 @@ Resolve uncovered behavior or flag the open question. Write `techspec.md` with t
 - It is expected a list of at most 15 tasks
 - we should try to follow a balanced approach: mid-size tasks, "okay" quantity, where each task is big enough to be its own checkpoint, and small enough to finish without fatigue/context deprecation pressure
 
-8. Present the list and the dependency graph to the user and ask for confirmation. Include the confidence score summary according to the following guidance:
+8. Present the list and the dependency graph to the user and ask for confirmation. Include the confidence summary per global `AGENTS.md` (also recorded in `tasks.md`):
 
     ```
     Confidence: X% - {task order and evidence for its dependencies}
     Remaining uncertainty: {unverified assumption or gap and which work it could block or reorder}
     ```
 
-    and for getting these numbers, you should follow the following confidence score guidance:
-
-    Use an explicit 0–100% assessment for the scoped conclusion or next workflow step.
-
-    This is a structured judgment of evidence and remaining uncertainty, not a calibrated probability of correctness, success, or safety. A score never supplies facts, turns worker agreement into proof, passes an unrun/failed check, or grants authorization.
-
-    Factors and weights:
-
-    - Fidelity to approved design/locked decisions and requirement coverage 35%
-    - Dependency, lifecycle and resource closure 25%
-    - Test/AC ownership and executable checks 25%
-    - Task boundaries, sizing and path grounding 15%
-
-    Include the breakdown in `tasks.md`.
-
 9. Once approved, write the tasks document:
 
 - Read `./references/TEMPLATE_TASKS.md` thoroughly and write the `./specs/[slug]/tasks.md` document following the template structure. This should be a summary of all tasks with their respective dependency graph.
 - Then, read `./references/TEMPLATE_TASK.md` and write one document for each task following the template structure. Use sequence numbers for each document like `task_01.md`, `task_02.md`, [...], and persist them alongside the `tasks.md` document written in the previous step.
+- Run the bundled mechanical plan checker **before** recording check evidence or claiming coverage in `tasks.md`:
+  ```powershell
+  node C:/ai-kit/skills/create-implementation-plan/scripts/check_plan.mjs --spec-dir ./specs/[slug]
+  ```
+  Fix any missing requirement/AC/test IDs, dependency cycles, or ungrounded file paths before finalizing.
 
   > The [slug] mentioned in the paths are: a given task/user story identifier (an id, a snake_case_meaningful_name, etc.)
 

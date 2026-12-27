@@ -1,0 +1,2411 @@
+<!DOCTYPE html>
+<html lang="en-US">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Evolving the Feedback Framework with ai-memory</title>
+<script>
+try {
+  const { 'visual-doc-language': language, 'visual-doc-theme': theme } = localStorage;
+  if (language === 'en-US' || language === 'pt-BR') document.documentElement.lang = language;
+  if (theme === 'light' || theme === 'dark' || theme === 'system') document.documentElement.dataset.theme = theme;
+} catch {}
+</script>
+<style>
+:root {
+  color-scheme: light dark;
+  --page: light-dark(#faf9f6, #0d1117);
+  --surface: light-dark(#ffffff, #141a23);
+  --surface-alt: light-dark(#f2efe8, #1a2230);
+  --surface-code: light-dark(#161b22, #090d13);
+  --code-ink: #e8edf3;
+  --border: light-dark(#dcd6c8, #273244);
+  --border-strong: light-dark(#bfb6a4, #3a4962);
+  --text: light-dark(#1a1d24, #edf2f7);
+  --muted: light-dark(#525b6b, #b0bccf);
+  --indigo: light-dark(#3b49df, #818cf8);
+  --indigo-soft: light-dark(#eef0ff, rgba(129,140,248,0.14));
+  --teal: light-dark(#0d7a6f, #38cbb8);
+  --teal-soft: light-dark(#e6f7f5, rgba(56,203,184,0.14));
+  --amber: light-dark(#a14a08, #f5b041);
+  --amber-soft: light-dark(#fef3e2, rgba(245,176,65,0.15));
+  --crimson: light-dark(#be123c, #fb7185);
+  --crimson-soft: light-dark(#ffeef2, rgba(251,113,133,0.14));
+  --shadow: light-dark(0 6px 20px rgba(26,29,36,0.06), 0 8px 24px rgba(0,0,0,0.42));
+  --mono: ui-monospace, "Cascadia Code", "SFMono-Regular", Menlo, Consolas, monospace;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+}
+@media print {
+  :root, :root[data-theme] { color-scheme: light; }
+  .topbar, .copy-btn, .controls, .preset-bar, .filter-bar, .glossary-controls { display: none !important; }
+  body { background: #ffffff; color: #111111; }
+}
+:root[lang="en-US"] [lang="pt-BR"], :root[lang="pt-BR"] [lang="en-US"] { display: none !important; }
+* { box-sizing: border-box; }
+html { font-size: 16px; scroll-behavior: smooth; }
+body {
+  margin: 0;
+  font-family: var(--sans);
+  font-size: 16px;
+  line-height: 1.62;
+  background: var(--page);
+  color: var(--text);
+}
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: color-mix(in srgb, var(--page) 92%, transparent);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--border);
+}
+.topbar-inner {
+  max-width: 1160px;
+  margin: 0 auto;
+  padding: 9px 22px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.brand {
+  font-weight: 700;
+  font-size: 14px;
+  letter-spacing: 0.01em;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+.brand-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: linear-gradient(135deg, var(--indigo), var(--teal));
+  flex-shrink: 0;
+}
+.nav-links {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  overflow-x: auto;
+}
+.nav-links a {
+  color: var(--muted);
+  text-decoration: none;
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  padding: 4px 0;
+  border-bottom: 2px solid transparent;
+}
+.nav-links a:hover, .nav-links a.active {
+  color: var(--text);
+  border-bottom-color: var(--indigo);
+}
+.switches {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.switch {
+  display: inline-flex;
+  margin: 0;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-alt);
+}
+.switch legend {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.switch label { display: flex; }
+.switch input { position: absolute; opacity: 0; pointer-events: none; }
+.switch label > span {
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 8px;
+  border-radius: 6px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.switch label > span b { font-weight: inherit; }
+.switch input:checked + span {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 1px 3px rgba(0,0,0,0.14);
+}
+.switch input:focus-visible + span { outline: 2px solid var(--indigo); }
+.progress-track { height: 2px; background: transparent; width: 100%; }
+.progress-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--indigo), var(--teal)); }
+
+main {
+  max-width: 1160px;
+  margin: 0 auto;
+  padding: 28px 24px 84px;
+}
+section {
+  scroll-margin-top: 84px;
+  padding: 36px 0;
+  border-top: 1px solid var(--border);
+}
+section:first-of-type { border-top: 0; padding-top: 8px; }
+.eyebrow {
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--indigo);
+  margin: 0 0 8px;
+}
+h1 {
+  font-size: 38px;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  margin: 0 0 12px;
+  max-width: 26ch;
+}
+h2 {
+  font-size: 26px;
+  line-height: 1.24;
+  letter-spacing: -0.015em;
+  margin: 0 0 10px;
+}
+h3 {
+  font-size: 18px;
+  line-height: 1.34;
+  margin: 0 0 8px;
+}
+p.lead {
+  font-size: 17px;
+  max-width: 68ch;
+  color: var(--muted);
+  margin: 0 0 20px;
+}
+p.prose {
+  max-width: 68ch;
+  margin: 0 0 16px;
+}
+code {
+  font-family: var(--mono);
+  font-size: 0.87em;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  white-space: nowrap;
+}
+table code, .phase-card p code, .phase-card li code { white-space: normal; overflow-wrap: anywhere; }
+.cmd-label {
+  display: block;
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+  margin: 4px 0 4px;
+}
+
+.verdict-banner {
+  display: grid;
+  grid-template-columns: 1.55fr 1fr;
+  gap: 22px;
+  padding: 22px 24px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+  margin-bottom: 24px;
+}
+.verdict-tag {
+  display: inline-block;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--teal-soft);
+  color: var(--teal);
+  margin-bottom: 10px;
+}
+.metric-strip {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+.metric-tile {
+  padding: 11px 13px;
+  border-radius: 10px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+}
+.metric-tile strong {
+  display: block;
+  font-size: 20px;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+.metric-tile .metric-sub {
+  display: block;
+  font-size: 12.5px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+.atlas-grid, .compare-panel, .seq-wrap, .lab-grid {
+  display: grid;
+  grid-template-columns: 1.22fr 1fr;
+  gap: 22px;
+  align-items: start;
+}
+.stage-card, .inspector-card, .panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 20px;
+  box-shadow: var(--shadow);
+  min-width: 0;
+}
+.stage-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+.stage-label {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--muted);
+}
+.depth-toggle {
+  display: inline-flex;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 2px;
+}
+.depth-toggle button {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--sans);
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 5px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.depth-toggle button.active {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 1px 2px rgba(0,0,0,0.14);
+}
+.inspector-badge {
+  display: inline-flex;
+  align-items: center;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 6px;
+}
+.inspector-list {
+  list-style: none;
+  padding: 0;
+  margin: 14px 0 0;
+  display: grid;
+  gap: 8px;
+}
+.inspector-list li {
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  font-size: 14px;
+}
+.inspector-list strong { display: block; font-size: 13.5px; margin-bottom: 3px; }
+.strata-node { cursor: pointer; }
+.strata-plate { transition: stroke-width 0.16s ease, opacity 0.16s ease; }
+
+details.deep-dive {
+  margin-top: 20px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  padding: 12px 16px;
+}
+details.deep-dive summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 14.5px;
+  color: var(--indigo);
+}
+details.deep-dive[open] summary { margin-bottom: 12px; }
+
+.filter-bar, .preset-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.filter-btn, .preset-btn {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 6px 13px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.filter-btn.active, .preset-btn.active {
+  background: var(--indigo-soft);
+  border-color: var(--indigo);
+  color: var(--indigo);
+}
+.filter-btn[data-lens="hazard"].active {
+  background: var(--crimson-soft);
+  border-color: var(--crimson);
+  color: var(--crimson);
+}
+.lens-caption {
+  margin-top: 12px;
+  padding: 12px 15px;
+  border-radius: 10px;
+  background: var(--surface-alt);
+  border-left: 3px solid var(--indigo);
+  font-size: 14.5px;
+}
+.lens-caption.hazard { border-left-color: var(--crimson); background: var(--crimson-soft); }
+
+.table-wrap {
+  margin-top: 18px;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+table.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+table.data-table th, table.data-table td {
+  text-align: left;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+table.data-table tr:last-child td { border-bottom: 0; }
+table.data-table th {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  background: var(--surface-alt);
+}
+.pill {
+  display: inline-block;
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.pill-adopt { background: var(--teal-soft); color: var(--teal); }
+.pill-keep { background: var(--indigo-soft); color: var(--indigo); }
+.pill-phase1 { background: var(--amber-soft); color: var(--amber); }
+.pill-skip { background: var(--crimson-soft); color: var(--crimson); }
+
+.option-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.option-tab {
+  text-align: left;
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  font-family: var(--sans);
+}
+.option-tab.active {
+  border-color: var(--teal);
+  background: var(--teal-soft);
+  box-shadow: var(--shadow);
+}
+.option-tab strong { display: block; font-size: 14.5px; margin-bottom: 3px; }
+.option-tab .tab-sub { display: block; font-size: 12.5px; color: var(--muted); }
+.score-row {
+  display: grid;
+  grid-template-columns: 165px 1fr 56px;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 11px;
+  font-size: 13.5px;
+}
+.bar-bg, .gauge-track {
+  height: 9px;
+  border-radius: 999px;
+  background: var(--surface-alt);
+  overflow: hidden;
+  border: 1px solid var(--border);
+}
+.bar-fill, .gauge-fill { height: 100%; border-radius: 999px; transition: width 0.22s ease, background 0.22s ease; }
+
+.subhead { margin-top: 30px; margin-bottom: 10px; scroll-margin-top: 84px; }
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+.btn {
+  border: 1px solid var(--border-strong);
+  background: var(--surface-alt);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 5px 11px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+.btn.primary { background: var(--indigo); color: #ffffff; border-color: var(--indigo); }
+.step-rail {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  overflow: hidden;
+  box-shadow: var(--shadow);
+}
+.step-item {
+  width: 100%;
+  text-align: left;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+  padding: 11px 14px;
+  cursor: pointer;
+  font-family: var(--sans);
+  display: block;
+}
+.step-item:last-child { border-bottom: 0; }
+.step-item.active {
+  background: var(--teal-soft);
+  border-left: 4px solid var(--teal);
+  padding-left: 10px;
+}
+.step-item strong { display: block; font-size: 13.8px; margin-bottom: 2px; }
+.step-item .step-sub { display: block; font-size: 12.5px; color: var(--muted); }
+
+.toggle-list { display: grid; gap: 9px; }
+.toggle-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 11px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  cursor: pointer;
+}
+.toggle-row input { width: 17px; height: 17px; accent-color: var(--indigo); margin-top: 3px; flex-shrink: 0; }
+.toggle-row strong { display: block; font-size: 13.8px; }
+.toggle-row .toggle-sub { display: block; font-size: 12.5px; color: var(--muted); }
+.gauge { margin-bottom: 14px; }
+.gauge-head { display: flex; justify-content: space-between; font-size: 13.5px; font-weight: 600; margin-bottom: 5px; gap: 8px; }
+.verdict-box {
+  margin-top: 14px;
+  padding: 13px 15px;
+  border-radius: 10px;
+  font-size: 14px;
+  border: 1px solid var(--border);
+}
+
+.cutaway-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+  margin-top: 16px;
+}
+.cutaway {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  overflow: hidden;
+  box-shadow: var(--shadow);
+  min-width: 0;
+}
+.cutaway-head {
+  padding: 10px 15px;
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 700;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  border-bottom: 1px solid var(--border);
+}
+.cutaway.wrong .cutaway-head { background: var(--crimson-soft); color: var(--crimson); }
+.cutaway.right .cutaway-head { background: var(--teal-soft); color: var(--teal); }
+.code-box {
+  margin: 0;
+  padding: 14px 16px;
+  background: var(--surface-code);
+  color: var(--code-ink);
+  font-family: var(--mono);
+  font-size: 12.2px;
+  line-height: 1.62;
+  overflow-x: auto;
+}
+.code-line { display: block; padding: 1px 6px; margin: 0 -6px; }
+.code-line.bad { background: rgba(251,113,133,0.22); border-left: 3px solid #fb7185; }
+.code-line.good { background: rgba(56,203,184,0.18); border-left: 3px solid #38cbb8; }
+.cutaway-foot {
+  padding: 12px 15px;
+  font-size: 13.5px;
+  color: var(--muted);
+  border-top: 1px solid var(--border);
+}
+
+.phase-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  margin-top: 16px;
+}
+.phase-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 18px;
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.phase-num {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--indigo);
+}
+.cmd-block {
+  position: relative;
+  background: var(--surface-code);
+  color: var(--code-ink);
+  border-radius: 8px;
+  padding: 36px 13px 12px;
+  font-family: var(--mono);
+  font-size: 11.8px;
+  line-height: 1.55;
+  overflow-x: auto;
+  margin: 0;
+  max-width: 100%;
+}
+.cmd-block code {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  font-size: inherit;
+  white-space: pre;
+}
+.copy-btn {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  border: 1px solid #354457;
+  background: #1d2836;
+  color: #dce7f5;
+  font-family: var(--mono);
+  font-size: 11px;
+  padding: 3px 9px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.gotcha-banner {
+  margin-top: 18px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--amber-soft);
+  border: 1px solid var(--amber);
+  font-size: 14px;
+}
+.path2-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 16px;
+  margin-top: 14px;
+}
+.harvest-list {
+  margin: 4px 0 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 5px;
+  font-size: 13.3px;
+  color: var(--muted);
+}
+.harvest-list strong { color: var(--text); }
+.tradeoff-banner {
+  margin-top: 16px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--indigo-soft);
+  border: 1px solid var(--indigo);
+  font-size: 14px;
+}
+.hidden-row { display: none; }
+
+.glossary-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 16px;
+}
+.glossary-search {
+  flex: 1 1 260px;
+  padding: 9px 13px;
+  border-radius: 9px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 14.5px;
+}
+.glossary-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 14px;
+}
+.glossary-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 15px 17px;
+  scroll-margin-top: 84px;
+}
+.glossary-card.flash { border-color: var(--teal); box-shadow: 0 0 0 2px var(--teal-soft); }
+.glossary-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.glossary-card p { margin: 0; font-size: 14px; color: var(--muted); }
+
+.term {
+  border: 0;
+  border-bottom: 1.5px dotted var(--indigo);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  padding: 0;
+  cursor: help;
+}
+.popover {
+  position: fixed;
+  z-index: 60;
+  max-width: 320px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow);
+  font-size: 13.5px;
+  line-height: 1.5;
+  display: none;
+}
+.popover-title { display: block; font-weight: 700; color: var(--indigo); font-size: 13px; margin-bottom: 4px; }
+.popover-jump { display: block; margin-top: 8px; font-size: 12px; font-weight: 600; color: var(--teal); text-decoration: none; }
+
+@media (max-width: 960px) {
+  .verdict-banner, .atlas-grid, .compare-panel, .seq-wrap, .lab-grid, .cutaway-grid, .phase-grid, .path2-grid, .glossary-grid { grid-template-columns: 1fr; }
+  .option-tabs { grid-template-columns: 1fr; }
+  h1 { font-size: 32px; }
+  .topbar-inner { flex-wrap: wrap; }
+}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <span class="brand-dot"></span>
+      <span><code>ai-kit</code> × <code>ai-memory</code></span>
+    </div>
+    <nav class="nav-links">
+      <a href="#verdict" class="active"><span lang="en-US">Verdict</span><span lang="pt-BR">Veredito</span></a>
+      <a href="#hosts"><span lang="en-US">4 Homes</span><span lang="pt-BR">4 Ambientes</span></a>
+      <a href="#compare"><span lang="en-US">Compare</span><span lang="pt-BR">Comparativo</span></a>
+      <a href="#scope"><span lang="en-US">Scope &amp; Safety</span><span lang="pt-BR">Escopo e Riscos</span></a>
+      <a href="#rollout"><span lang="en-US">Rollout</span><span lang="pt-BR">Implantação</span></a>
+      <a href="#glossary"><span lang="en-US">Glossary</span><span lang="pt-BR">Glossário</span></a>
+    </nav>
+    <div class="switches">
+      <fieldset class="switch">
+        <legend><span lang="en-US">Language</span><span lang="pt-BR">Idioma</span></legend>
+        <label><input type="radio" name="language" value="en-US"><span><b lang="en-US">EN</b><b lang="pt-BR">EN</b></span></label>
+        <label><input type="radio" name="language" value="pt-BR"><span><b lang="en-US">PT</b><b lang="pt-BR">PT</b></span></label>
+      </fieldset>
+      <fieldset class="switch">
+        <legend><span lang="en-US">Theme</span><span lang="pt-BR">Tema</span></legend>
+        <label><input type="radio" name="theme" value="system"><span><b lang="en-US">Auto</b><b lang="pt-BR">Auto</b></span></label>
+        <label><input type="radio" name="theme" value="light"><span><b lang="en-US">Light</b><b lang="pt-BR">Claro</b></span></label>
+        <label><input type="radio" name="theme" value="dark"><span><b lang="en-US">Dark</b><b lang="pt-BR">Escuro</b></span></label>
+      </fieldset>
+    </div>
+  </div>
+  <div class="progress-track"><div class="progress-fill" id="progress"></div></div>
+</header>
+
+<main>
+  <section id="verdict">
+    <p class="eyebrow">
+      <span lang="en-US">Architecture Assessment · 2026-12-26 · Confidence 92%</span>
+      <span lang="pt-BR">Avaliação de Arquitetura · 2026-12-26 · Confiança 92%</span>
+    </p>
+    <h1>
+      <span lang="en-US">Two Planes, One Clean Boundary</span>
+      <span lang="pt-BR">Dois Planos, Uma Fronteira Clara</span>
+    </h1>
+    <p class="lead">
+      <span lang="en-US">Keep <code>ai-kit</code> for human-gated skill and rule governance. Adopt <code>ai-memory</code> underneath it for silent cross-agent capture, search, and handoffs.</span>
+      <span lang="pt-BR">Mantenha o <code>ai-kit</code> para governança humana de skills e regras. Adote o <code>ai-memory</code> abaixo dele para captura silenciosa, busca e handoffs entre agentes.</span>
+    </p>
+
+    <div class="verdict-banner">
+      <div>
+        <span class="verdict-tag">
+          <span lang="en-US">RECOMMENDED ARCHITECTURE</span>
+          <span lang="pt-BR">ARQUITETURA RECOMENDADA</span>
+        </span>
+        <h3>
+          <span lang="en-US">Pair them — do not replace or rebuild</span>
+          <span lang="pt-BR">Combine os dois — não substitua nem reconstrua</span>
+        </h3>
+        <p class="prose" style="margin-bottom:0">
+          <span lang="en-US">Your <code>/close</code> workflow currently carries two conflicting lifecycles: daily session memory and meta-workflow improvement. Using a <button type="button" class="term" data-term="two-plane"><span lang="en-US">Two-Plane Split</span><span lang="pt-BR">Separação em Dois Planos</span></button> lets <code>ai-memory</code> automate capture and recall at zero LLM cost while slimmed <code>/improve</code> and <code>render-view</code> keep strict owner control over <code>root/AGENTS.md</code> and your 23 skills.</span>
+          <span lang="pt-BR">Seu fluxo de <code>/close</code> mistura dois ciclos conflitantes: memória operacional da sessão e melhoria de processos. Adotar a <button type="button" class="term" data-term="two-plane"><span lang="en-US">Two-Plane Split</span><span lang="pt-BR">Separação em Dois Planos</span></button> deixa o <code>ai-memory</code> automatizar captura e busca sem custo de LLM, enquanto <code>/improve</code> e <code>render-view</code> mantêm controle humano rígido sobre <code>root/AGENTS.md</code> e suas 23 skills.</span>
+        </p>
+        <p style="font-size:13.5px;margin:10px 0 0;color:var(--muted)">
+          <span lang="en-US"><strong>Managed work PC?</strong> If corporate policy blocks unapproved software, jump to <a href="#path2" style="color:var(--indigo);font-weight:600">Path 2 (Zero-New-Software) ↓</a> for a plain Markdown + Git evolution.</span>
+          <span lang="pt-BR"><strong>PC corporativo gerenciado?</strong> Se a política da empresa bloqueia software não aprovado, vá ao <a href="#path2" style="color:var(--indigo);font-weight:600">Caminho 2 (Sem Software Novo) ↓</a> em Markdown + Git puros.</span>
+        </p>
+      </div>
+      <div class="metric-strip">
+        <div class="metric-tile">
+          <strong lang="en-US">1,305 → 8</strong><strong lang="pt-BR">1.305 → 8</strong>
+          <span class="metric-sub"><span lang="en-US">observations to Round-1 patches</span><span lang="pt-BR">observações para patches da Rodada 1</span></span>
+        </div>
+        <div class="metric-tile">
+          <strong lang="en-US">2,603 / 0</strong><strong lang="pt-BR">2.603 / 0</strong>
+          <span class="metric-sub"><span lang="en-US">Codex threads / extracted memories</span><span lang="pt-BR">threads do Codex / memórias extraídas</span></span>
+        </div>
+        <div class="metric-tile">
+          <strong lang="en-US">0.953</strong><strong lang="pt-BR">0,953</strong>
+          <span class="metric-sub"><span lang="en-US">ai-memory hit@5 zero-LLM (LongMemEval-S)</span><span lang="pt-BR">hit@5 zero-LLM no benchmark LongMemEval-S</span></span>
+        </div>
+        <div class="metric-tile">
+          <strong lang="en-US">3</strong><strong lang="pt-BR">3</strong>
+          <span class="metric-sub"><span lang="en-US">global symlinks to public ai-kit</span><span lang="pt-BR">symlinks globais para o ai-kit público</span></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="atlas-grid">
+      <div class="stage-card">
+        <div class="stage-head">
+          <h3><span lang="en-US">Interactive System Strata</span><span lang="pt-BR">Camadas Interativas do Sistema</span></h3>
+          <span class="stage-label"><span lang="en-US">Click any stratum to inspect ownership</span><span lang="pt-BR">Clique em uma camada para inspecionar</span></span>
+        </div>
+        <svg viewBox="0 0 620 416" width="100%" role="img">
+          <defs>
+            <linearGradient id="gIndigo" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#3b49df" stop-opacity="0.18"/>
+              <stop offset="100%" stop-color="#3b49df" stop-opacity="0.06"/>
+            </linearGradient>
+            <linearGradient id="gTeal" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#0d7a6f" stop-opacity="0.20"/>
+              <stop offset="100%" stop-color="#0d7a6f" stop-opacity="0.06"/>
+            </linearGradient>
+            <linearGradient id="gAmber" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#a14a08" stop-opacity="0.18"/>
+              <stop offset="100%" stop-color="#a14a08" stop-opacity="0.06"/>
+            </linearGradient>
+            <linearGradient id="gCrimson" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#be123c" stop-opacity="0.16"/>
+              <stop offset="100%" stop-color="#be123c" stop-opacity="0.05"/>
+            </linearGradient>
+          </defs>
+
+          <g class="strata-node" data-layer="harnesses" tabindex="0" role="button">
+            <polygon class="strata-plate" points="44,32 556,32 580,92 20,92" fill="url(#gIndigo)" stroke="var(--indigo)" stroke-width="2"/>
+            <rect x="44" y="48" width="24" height="24" rx="5" fill="none" stroke="var(--indigo)" stroke-width="1.8"/>
+            <path d="M51,60 L56,64 L63,55" fill="none" stroke="var(--indigo)" stroke-width="1.8"/>
+            <g lang="en-US">
+              <text x="80" y="59" fill="var(--text)" font-size="14" font-weight="700">1. Active Harnesses (Native Windows)</text>
+              <text x="80" y="79" fill="var(--muted)" font-size="11.8">Claude Code · Codex CLI 0.180 · Antigravity CLI · Orca hooks</text>
+            </g>
+            <g lang="pt-BR">
+              <text x="80" y="59" fill="var(--text)" font-size="14" font-weight="700">1. Agentes Ativos (Windows Nativo)</text>
+              <text x="80" y="79" fill="var(--muted)" font-size="11.8">Claude Code · Codex CLI 0.180 · Antigravity CLI · hooks do Orca</text>
+            </g>
+          </g>
+
+          <path d="M190,92 V132" fill="none" stroke="var(--teal)" stroke-width="2" stroke-dasharray="4 3"/>
+          <path d="M570,78 C608,112 608,210 570,248" fill="none" stroke="var(--amber)" stroke-width="2" stroke-dasharray="4 3"/>
+
+          <g class="strata-node" data-layer="memory" tabindex="0" role="button">
+            <polygon class="strata-plate" points="44,134 556,134 580,196 20,196" fill="url(#gTeal)" stroke="var(--teal)" stroke-width="2.6"/>
+            <ellipse cx="56" cy="154" rx="12" ry="5" fill="none" stroke="var(--teal)" stroke-width="1.8"/>
+            <path d="M44,154 V172 C44,175 68,175 68,172 V154" fill="none" stroke="var(--teal)" stroke-width="1.8"/>
+            <g lang="en-US">
+              <text x="80" y="160" fill="var(--text)" font-size="14" font-weight="700">2. Operational Memory Plane (ai-memory)</text>
+              <text x="80" y="180" fill="var(--muted)" font-size="11.8">Docker 127.0.0.1:49374 · Git Wiki (OKF v0.3) · FTS5 + Handoffs · 12 tools</text>
+            </g>
+            <g lang="pt-BR">
+              <text x="80" y="160" fill="var(--text)" font-size="14" font-weight="700">2. Plano de Memória Operacional (ai-memory)</text>
+              <text x="80" y="180" fill="var(--muted)" font-size="11.8">Docker 127.0.0.1:49374 · Wiki Git (OKF v0.3) · FTS5 + Handoffs · 12 tools</text>
+            </g>
+          </g>
+
+          <path d="M300,196 V230" fill="none" stroke="var(--amber)" stroke-width="1.8" stroke-dasharray="3 3"/>
+
+          <g class="strata-node" data-layer="governance" tabindex="0" role="button">
+            <polygon class="strata-plate" points="44,232 556,232 580,294 20,294" fill="url(#gAmber)" stroke="var(--amber)" stroke-width="2"/>
+            <polygon points="56,249 68,255 68,270 56,277 44,270 44,255" fill="none" stroke="var(--amber)" stroke-width="1.8"/>
+            <g lang="en-US">
+              <text x="80" y="258" fill="var(--text)" font-size="14" font-weight="700">3. Meta-Workflow Governance (ai-kit + ~/.agents)</text>
+              <text x="80" y="278" fill="var(--muted)" font-size="11.8">Slim /close (friction only) · /improve · /render-view · /write-skills</text>
+            </g>
+            <g lang="pt-BR">
+              <text x="80" y="258" fill="var(--text)" font-size="14" font-weight="700">3. Governança de Fluxos (ai-kit + ~/.agents)</text>
+              <text x="80" y="278" fill="var(--muted)" font-size="11.8">/close enxuto (só atritos) · /improve · /render-view · /write-skills</text>
+            </g>
+          </g>
+
+          <g class="strata-node" data-layer="boundary" tabindex="0" role="button">
+            <polygon class="strata-plate" points="44,328 556,328 580,390 20,390" fill="url(#gCrimson)" stroke="var(--crimson)" stroke-width="2"/>
+            <rect x="45" y="349" width="22" height="17" rx="3" fill="none" stroke="var(--crimson)" stroke-width="1.8"/>
+            <path d="M50,349 V344 C50,339 62,339 62,344 V349" fill="none" stroke="var(--crimson)" stroke-width="1.8"/>
+            <g lang="en-US">
+              <text x="80" y="355" fill="var(--text)" font-size="14" font-weight="700">4. Public / Private Isolation Boundary</text>
+              <text x="80" y="375" fill="var(--muted)" font-size="11.8">Public ai-kit/root/AGENTS.md (3 symlinks!) · Private ~/.agents · NDA opt-outs</text>
+            </g>
+            <g lang="pt-BR">
+              <text x="80" y="355" fill="var(--text)" font-size="14" font-weight="700">4. Fronteira Público / Privado</text>
+              <text x="80" y="375" fill="var(--muted)" font-size="11.8">ai-kit/root/AGENTS.md público (3 symlinks!) · ~/.agents privado · opt-outs</text>
+            </g>
+          </g>
+        </svg>
+      </div>
+
+      <aside class="inspector-card" aria-live="polite">
+        <div class="stage-head">
+          <span class="inspector-badge" id="insBadge"></span>
+          <div class="depth-toggle" role="group">
+            <button type="button" class="active" data-depth="plain"><span lang="en-US">Plain</span><span lang="pt-BR">Direto</span></button>
+            <button type="button" data-depth="tech"><span lang="en-US">Technical</span><span lang="pt-BR">Técnico</span></button>
+          </div>
+        </div>
+        <h3 id="insTitle"></h3>
+        <p class="prose" id="insSummary" style="font-size:14.5px;margin-bottom:10px"></p>
+        <ul class="inspector-list" id="insDetails"></ul>
+      </aside>
+    </div>
+
+    <details class="deep-dive">
+      <summary>
+        <span lang="en-US">Confidence score breakdown (92%) and remaining uncertainties</span>
+        <span lang="pt-BR">Detalhamento da confiança (92%) e incertezas restantes</span>
+      </summary>
+      <div class="table-wrap" style="margin-top:8px">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th><span lang="en-US">Factor</span><span lang="pt-BR">Fator</span></th>
+              <th><span lang="en-US">Score</span><span lang="pt-BR">Nota</span></th>
+              <th><span lang="en-US">Evidence &amp; Remaining Gap</span><span lang="pt-BR">Evidência e Lacuna Restante</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><span lang="en-US">Documentation clarity (30%)</span><span lang="pt-BR">Clareza da documentação (30%)</span></td>
+              <td><code>29/30</code></td>
+              <td><span lang="en-US">Verified live <code>ai-kit</code> skills, <code>sync-skills.py</code>, <code>~/.agents</code> records, and <code>ai-memory</code> v3.8.3 source directly.</span><span lang="pt-BR">Verificação direta das skills do <code>ai-kit</code>, <code>sync-skills.py</code>, registros de <code>~/.agents</code> e código-fonte do <code>ai-memory</code> v3.8.3.</span></td>
+            </tr>
+            <tr>
+              <td><span lang="en-US">Similar patterns (25%)</span><span lang="pt-BR">Padrões semelhantes (25%)</span></td>
+              <td><code>24/25</code></td>
+              <td><span lang="en-US">Aligned with parked <code>adr-0001-repo-memory-layer.md</code>, Round-1 <code>REVIEW.md</code>, and <code>ai-memory</code> <button type="button" class="term" data-term="okf"><span lang="en-US">OKF v0.3</span><span lang="pt-BR">OKF v0.3</span></button> comparisons.</span><span lang="pt-BR">Alinhado com <code>adr-0001-repo-memory-layer.md</code> estacionado, <code>REVIEW.md</code> da Rodada 1 e comparativos <button type="button" class="term" data-term="okf"><span lang="en-US">OKF v0.3</span><span lang="pt-BR">OKF v0.3</span></button> do <code>ai-memory</code>.</span></td>
+            </tr>
+            <tr>
+              <td><span lang="en-US">Data flow &amp; dependencies (20%)</span><span lang="pt-BR">Fluxo de dados e dependências (20%)</span></td>
+              <td><code>18/20</code></td>
+              <td><span lang="en-US">Verified junctions, symlinks, SQLite counts, and Orca hooks; dual-hook latency on Windows is unmeasured until Phase 0.</span><span lang="pt-BR">Junctions, symlinks, contagens SQLite e hooks do Orca verificados; latência de hooks duplos no Windows será medida na Fase 0.</span></td>
+            </tr>
+            <tr>
+              <td><span lang="en-US">Change complexity &amp; impact (25%)</span><span lang="pt-BR">Complexidade e impacto (25%)</span></td>
+              <td><code>21/25</code></td>
+              <td><span lang="en-US">Smart App Control enforcement on unsigned <code>ai-memory.exe</code> not probed; if blocked, use WSL2 or wait for SignPath <code>#2772</code>.</span><span lang="pt-BR">Política do Smart App Control para o <code>ai-memory.exe</code> sem assinatura não testada; se bloquear, use WSL2 ou aguarde SignPath <code>#2772</code>.</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </details>
+  </section>
+
+  <section id="hosts">
+    <p class="eyebrow">
+      <span lang="en-US">Local Environment Audit · 4 Homes</span>
+      <span lang="pt-BR">Auditoria Local · 4 Diretórios</span>
+    </p>
+    <h2>
+      <span lang="en-US">Your Four Coding-Agent Homes Today</span>
+      <span lang="pt-BR">Seus Quatro Ambientes de Agentes Hoje</span>
+    </h2>
+    <p class="prose">
+      <span lang="en-US">All 3 CLIs share one synced <code>root/AGENTS.md</code> and already run Orca hooks, yet their memory stores and non-kit skills remain fragmented. Switch lenses below to isolate each live issue.</span>
+      <span lang="pt-BR">Os 3 CLIs compartilham o mesmo <code>root/AGENTS.md</code> e já rodam hooks do Orca, mas suas memórias e skills externas continuam fragmentadas. Alterne as lentes abaixo para isolar cada problema real.</span>
+    </p>
+
+    <div class="filter-bar" role="group">
+      <button type="button" class="filter-btn active" data-lens="silos"><span lang="en-US">Memory Silos</span><span lang="pt-BR">Silos de Memória</span></button>
+      <button type="button" class="filter-btn" data-lens="skills"><span lang="en-US">Skill &amp; MCP Drift</span><span lang="pt-BR">Deriva de Skills e MCP</span></button>
+      <button type="button" class="filter-btn" data-lens="orca"><span lang="en-US">Existing Orca Hooks</span><span lang="pt-BR">Hooks Atuais do Orca</span></button>
+      <button type="button" class="filter-btn" data-lens="hazard"><span lang="en-US">Public-Repo Symlink Trap</span><span lang="pt-BR">Armadilha dos Symlinks</span></button>
+    </div>
+
+    <div class="stage-card">
+      <svg id="hostSvg" viewBox="0 0 1000 374" width="100%" role="img">
+        <g id="wire-links">
+          <path id="w-claude-kit" d="M210,112 C280,54 345,48 400,48" fill="none" stroke="var(--border-strong)" stroke-width="2"/>
+          <path id="w-codex-kit" d="M495,112 V78" fill="none" stroke="var(--border-strong)" stroke-width="2"/>
+          <path id="w-agents-kit" d="M775,112 C705,54 645,48 590,48" fill="none" stroke="var(--border-strong)" stroke-width="2"/>
+          <path id="w-gemini-kit" d="M676,274 C622,274 606,126 578,78" fill="none" stroke="var(--border-strong)" stroke-width="1.8" stroke-dasharray="5 4"/>
+          <path id="w-codex-agents" d="M582,166 H676" fill="none" stroke="var(--teal)" stroke-width="2"/>
+          <path id="w-orca-c" d="M135,238 V260" fill="none" stroke="var(--amber)" stroke-width="2" stroke-dasharray="3 3"/>
+          <path id="w-orca-x" d="M466,238 V260" fill="none" stroke="var(--amber)" stroke-width="2" stroke-dasharray="3 3"/>
+          <path id="w-orca-g" d="M582,290 H676" fill="none" stroke="var(--amber)" stroke-width="2" stroke-dasharray="3 3"/>
+        </g>
+
+        <rect x="400" y="18" width="190" height="60" rx="10" fill="var(--surface-alt)" stroke="var(--indigo)" stroke-width="2"/>
+        <g lang="en-US">
+          <text x="495" y="42" text-anchor="middle" fill="var(--text)" font-size="13.5" font-weight="700">Public ai-kit Repo</text>
+          <text x="495" y="61" text-anchor="middle" fill="var(--muted)" font-size="11.5">23 skills · root/AGENTS.md</text>
+        </g>
+        <g lang="pt-BR">
+          <text x="495" y="42" text-anchor="middle" fill="var(--text)" font-size="13.5" font-weight="700">Repo ai-kit (Público)</text>
+          <text x="495" y="61" text-anchor="middle" fill="var(--muted)" font-size="11.5">23 skills · root/AGENTS.md</text>
+        </g>
+
+        <g id="node-claude">
+          <rect x="20" y="112" width="244" height="126" rx="12" fill="var(--surface)" stroke="var(--border-strong)" stroke-width="2"/>
+          <g lang="en-US">
+            <text x="36" y="137" fill="var(--text)" font-size="13.8" font-weight="700">~/.claude (Claude Code)</text>
+            <text x="36" y="158" fill="var(--muted)" font-size="11.8">24 projects · 27 memory .md (54 KB)</text>
+            <text x="36" y="177" fill="var(--muted)" font-size="11.8">47 skills (23 junc + 24 AWS copies)</text>
+            <text x="36" y="196" fill="var(--muted)" font-size="11.8">16 Orca hooks + ccstatusline</text>
+            <text x="36" y="218" fill="var(--indigo)" font-size="11.5" font-weight="600">CLAUDE.md → symlink to ai-kit</text>
+          </g>
+          <g lang="pt-BR">
+            <text x="36" y="137" fill="var(--text)" font-size="13.8" font-weight="700">~/.claude (Claude Code)</text>
+            <text x="36" y="158" fill="var(--muted)" font-size="11.8">24 projetos · 27 .md de memória (54 KB)</text>
+            <text x="36" y="177" fill="var(--muted)" font-size="11.8">47 skills (23 junc + 24 cópias AWS)</text>
+            <text x="36" y="196" fill="var(--muted)" font-size="11.8">16 hooks Orca + ccstatusline</text>
+            <text x="36" y="218" fill="var(--indigo)" font-size="11.5" font-weight="600">CLAUDE.md → symlink p/ ai-kit</text>
+          </g>
+        </g>
+
+        <g id="node-codex">
+          <rect x="336" y="112" width="246" height="126" rx="12" fill="var(--surface)" stroke="var(--border-strong)" stroke-width="2"/>
+          <g lang="en-US">
+            <text x="352" y="137" fill="var(--text)" font-size="13.8" font-weight="700">~/.codex (Codex 0.180)</text>
+            <text x="352" y="158" fill="var(--crimson)" font-size="11.8" font-weight="600">2,603 threads (1.08 GB) · 0 mem</text>
+            <text x="352" y="177" fill="var(--muted)" font-size="11.8">Reads 51 skills via ~/.agents/skills</text>
+            <text x="352" y="196" fill="var(--muted)" font-size="11.8">9 Orca hooks (SHA-256 trusted)</text>
+            <text x="352" y="218" fill="var(--indigo)" font-size="11.5" font-weight="600">AGENTS.md → symlink to ai-kit</text>
+          </g>
+          <g lang="pt-BR">
+            <text x="352" y="137" fill="var(--text)" font-size="13.8" font-weight="700">~/.codex (Codex 0.180)</text>
+            <text x="352" y="158" fill="var(--crimson)" font-size="11.8" font-weight="600">2.603 threads (1,08 GB) · 0 mem</text>
+            <text x="352" y="177" fill="var(--muted)" font-size="11.8">Lê 51 skills via ~/.agents/skills</text>
+            <text x="352" y="196" fill="var(--muted)" font-size="11.8">9 hooks Orca (SHA-256 aprovados)</text>
+            <text x="352" y="218" fill="var(--indigo)" font-size="11.5" font-weight="600">AGENTS.md → symlink p/ ai-kit</text>
+          </g>
+        </g>
+
+        <g id="node-agents">
+          <rect x="676" y="112" width="304" height="104" rx="12" fill="var(--surface)" stroke="var(--border-strong)" stroke-width="2"/>
+          <g lang="en-US">
+            <text x="692" y="136" fill="var(--text)" font-size="13.8" font-weight="700">~/.agents (Private Feedback Hub)</text>
+            <text x="692" y="157" fill="var(--muted)" font-size="11.8">1,305 obs (116 pending) · 1 improve round</text>
+            <text x="692" y="176" fill="var(--muted)" font-size="11.8">memory/ &amp; learning/: 0 files (README only)</text>
+            <text x="692" y="196" fill="var(--indigo)" font-size="11.5" font-weight="600">AGENTS.md → symlink · 51 skills (4 not in CC)</text>
+          </g>
+          <g lang="pt-BR">
+            <text x="692" y="136" fill="var(--text)" font-size="13.8" font-weight="700">~/.agents (Hub Privado de Feedback)</text>
+            <text x="692" y="157" fill="var(--muted)" font-size="11.8">1.305 obs (116 pendentes) · 1 rodada improve</text>
+            <text x="692" y="176" fill="var(--muted)" font-size="11.8">memory/ e learning/: 0 arquivos (só README)</text>
+            <text x="692" y="196" fill="var(--indigo)" font-size="11.5" font-weight="600">AGENTS.md → symlink · 51 skills (4 fora CC)</text>
+          </g>
+        </g>
+
+        <g id="node-gemini">
+          <rect x="676" y="232" width="304" height="88" rx="12" fill="var(--surface)" stroke="var(--border-strong)" stroke-width="2"/>
+          <g lang="en-US">
+            <text x="692" y="256" fill="var(--text)" font-size="13.8" font-weight="700">~/.gemini (Antigravity / Gemini)</text>
+            <text x="692" y="276" fill="var(--muted)" font-size="11.8">98 brain dirs · 100 SQLite summaries (2.7 MB)</text>
+            <text x="692" y="296" fill="var(--muted)" font-size="11.8">4 Orca hooks · 3 MCP files · AGENTS.md copy</text>
+          </g>
+          <g lang="pt-BR">
+            <text x="692" y="256" fill="var(--text)" font-size="13.8" font-weight="700">~/.gemini (Antigravity / Gemini)</text>
+            <text x="692" y="276" fill="var(--muted)" font-size="11.8">98 pastas brain · 100 resumos SQLite (2,7 MB)</text>
+            <text x="692" y="296" fill="var(--muted)" font-size="11.8">4 hooks Orca · 3 MCPs · cópia AGENTS.md</text>
+          </g>
+        </g>
+
+        <rect x="20" y="260" width="562" height="60" rx="10" fill="var(--amber-soft)" stroke="var(--amber)" stroke-width="1.5"/>
+        <g lang="en-US">
+          <text x="36" y="283" fill="var(--amber)" font-size="12.5" font-weight="700">SHARED HOOK LAYER · ~/.orca/agent-hooks/</text>
+          <text x="36" y="303" fill="var(--text)" font-size="11.8">Active across Claude (16), Codex (9), and Antigravity (4 + title). ai-memory merges beside it.</text>
+        </g>
+        <g lang="pt-BR">
+          <text x="36" y="283" fill="var(--amber)" font-size="12.5" font-weight="700">CAMADA DE HOOKS ATIVA · ~/.orca/agent-hooks/</text>
+          <text x="36" y="303" fill="var(--text)" font-size="11.8">Ativo no Claude (16), Codex (9) e Antigravity (4 + title). O ai-memory coexiste ao lado.</text>
+        </g>
+
+        <g transform="translate(20, 338)">
+          <line x1="0" y1="12" x2="26" y2="12" stroke="var(--border-strong)" stroke-width="2.2"/>
+          <text x="34" y="16" fill="var(--muted)" font-size="11.5" lang="en-US">AGENTS.md symlink (red = leak risk)</text>
+          <text x="34" y="16" fill="var(--muted)" font-size="11.5" lang="pt-BR">Symlink AGENTS.md (vermelho = vazamento)</text>
+          <line x1="286" y1="12" x2="312" y2="12" stroke="var(--border-strong)" stroke-width="1.8" stroke-dasharray="5 4"/>
+          <text x="320" y="16" fill="var(--muted)" font-size="11.5" lang="en-US">AGENTS.md copy</text>
+          <text x="320" y="16" fill="var(--muted)" font-size="11.5" lang="pt-BR">Cópia AGENTS.md</text>
+          <line x1="454" y1="12" x2="480" y2="12" stroke="var(--teal)" stroke-width="2.2"/>
+          <text x="488" y="16" fill="var(--muted)" font-size="11.5" lang="en-US">Shared skills lookup</text>
+          <text x="488" y="16" fill="var(--muted)" font-size="11.5" lang="pt-BR">Leitura de skills</text>
+          <line x1="650" y1="12" x2="676" y2="12" stroke="var(--amber)" stroke-width="2.2" stroke-dasharray="3 3"/>
+          <text x="684" y="16" fill="var(--muted)" font-size="11.5" lang="en-US">Existing Orca hook wiring</text>
+          <text x="684" y="16" fill="var(--muted)" font-size="11.5" lang="pt-BR">Hooks Orca existentes</text>
+        </g>
+      </svg>
+      <div class="lens-caption" id="lensCaption"></div>
+    </div>
+
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th><span lang="en-US">Home</span><span lang="pt-BR">Diretório</span></th>
+            <th><span lang="en-US">Instructions</span><span lang="pt-BR">Instruções</span></th>
+            <th><span lang="en-US">Skills &amp; Plugins</span><span lang="pt-BR">Skills e Plugins</span></th>
+            <th><span lang="en-US">Native Memory Silo</span><span lang="pt-BR">Silo Nativo de Memória</span></th>
+            <th><span lang="en-US">Key Cleanup / Integration Note</span><span lang="pt-BR">Ação / Nota de Integração</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>~/.claude</code></td>
+            <td><span lang="en-US"><code>CLAUDE.md</code> symlink</span><span lang="pt-BR">symlink <code>CLAUDE.md</code></span></td>
+            <td><span lang="en-US">47 (23 <button type="button" class="term" data-term="junction"><span lang="en-US">junctions</span><span lang="pt-BR">junctions</span></button> + 24 AWS copies) · <code>hyperframes</code></span><span lang="pt-BR">47 (23 <button type="button" class="term" data-term="junction"><span lang="en-US">junctions</span><span lang="pt-BR">junctions</span></button> + 24 cópias AWS) · <code>hyperframes</code></span></td>
+            <td><span lang="en-US">24 projects · 27 memory <code>.md</code> (54 KB) · 143 cloud backups</span><span lang="pt-BR">24 projetos · 27 <code>.md</code> de memória (54 KB) · 143 backups</span></td>
+            <td><span lang="en-US">Skip global <code>install-instructions</code> (edits public <code>root/AGENTS.md</code> via symlink); deduplicate 24 AWS copies; check missing 4 third-party skills.</span><span lang="pt-BR">Pule <code>install-instructions</code> global (altera o <code>root/AGENTS.md</code> público via symlink); elimine 24 cópias AWS; avalie 4 skills ausentes.</span></td>
+          </tr>
+          <tr>
+            <td><code>~/.codex</code></td>
+            <td><span lang="en-US"><code>AGENTS.md</code> symlink</span><span lang="pt-BR">symlink <code>AGENTS.md</code></span></td>
+            <td><span lang="en-US">Reads 51 via <code>~/.agents/skills</code> · 12 bundled plugins</span><span lang="pt-BR">Lê 51 via <code>~/.agents/skills</code> · 12 plugins nativos</span></td>
+            <td><span lang="en-US">2,603 threads (1.08 GB) · <code>memories_1.sqlite</code>: 0 outputs</span><span lang="pt-BR">2.603 threads (1,08 GB) · <code>memories_1.sqlite</code>: 0 saídas</span></td>
+            <td><span lang="en-US">Native <code>SessionEnd</code> ready on 0.180; approve new hook hashes in <code>/hooks</code>.</span><span lang="pt-BR"><code>SessionEnd</code> nativo pronto na 0.180; aprove novos hashes em <code>/hooks</code>.</span></td>
+          </tr>
+          <tr>
+            <td><code>~/.gemini</code></td>
+            <td><span lang="en-US"><code>config/AGENTS.md</code> copy</span><span lang="pt-BR">cópia <code>config/AGENTS.md</code></span></td>
+            <td><span lang="en-US">23 via <code>skills.json</code> + 24 AWS from <code>~/.agents</code> · <code>swarm</code></span><span lang="pt-BR">23 via <code>skills.json</code> + 24 AWS de <code>~/.agents</code> · <code>swarm</code></span></td>
+            <td><span lang="en-US">98 brain dirs · 100 SQLite summaries (2.7 MB)</span><span lang="pt-BR">98 pastas brain · 100 resumos SQLite (2,7 MB)</span></td>
+            <td><span lang="en-US">No native <code>SessionEnd</code>; <code>statusLine</code> slot is free; MCP configs split across 3 files.</span><span lang="pt-BR">Sem <code>SessionEnd</code> nativo; slot <code>statusLine</code> livre; MCPs divididos em 3 arquivos.</span></td>
+          </tr>
+          <tr>
+            <td><code>~/.agents</code></td>
+            <td><span lang="en-US"><code>AGENTS.md</code> symlink</span><span lang="pt-BR">symlink <code>AGENTS.md</code></span></td>
+            <td><span lang="en-US">51 skills plus <code>.cursor/</code> (<code>impeccable</code>)</span><span lang="pt-BR">51 skills e <code>.cursor/</code> (<code>impeccable</code>)</span></td>
+            <td><span lang="en-US">1,305 obs (116 pending) · <code>memory/</code> &amp; <code>learning/</code> empty</span><span lang="pt-BR">1.305 obs (116 pendentes) · <code>memory/</code> e <code>learning/</code> vazios</span></td>
+            <td><span lang="en-US">Restore CSV <code>Disposition</code> column; narrow future notes to skill/workflow friction only.</span><span lang="pt-BR">Restaure coluna <code>Disposition</code> no CSV; filtre notas futuras só para atritos de fluxo/skill.</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="compare">
+    <p class="eyebrow">
+      <span lang="en-US">Running Case &amp; Causal Flow</span>
+      <span lang="pt-BR">Caso Concreto e Fluxo Causal</span>
+    </p>
+    <h2>
+      <span lang="en-US">Same Workday, Three Architectures</span>
+      <span lang="pt-BR">Mesmo Dia de Trabalho, Três Arquiteturas</span>
+    </h2>
+    <p class="prose">
+      <span lang="en-US">Compare all 3 options on one real engineering day: (1) quitting <strong>Claude Code</strong> mid-decision and resuming in <strong>Codex CLI</strong>, and (2) catching a repo-local skill that forced agents to rewrite the same linter 3 times.</span>
+      <span lang="pt-BR">Compare as 3 opções no mesmo dia real: (1) sair do <strong>Claude Code</strong> no meio de uma decisão e continuar no <strong>Codex CLI</strong>, e (2) detectar uma skill local que fez agentes reescreverem o mesmo linter 3 vezes.</span>
+    </p>
+
+    <div class="option-tabs" role="tablist">
+      <button type="button" class="option-tab" data-opt="manual" role="tab" aria-selected="false">
+        <strong><span lang="en-US">Option 1 · Keep Manual</span><span lang="pt-BR">Opção 1 · Manter Manual</span></strong>
+        <span class="tab-sub"><span lang="en-US">Current /close + /improve only</span><span lang="pt-BR">Apenas /close + /improve atuais</span></span>
+      </button>
+      <button type="button" class="option-tab" data-opt="aimem" role="tab" aria-selected="false">
+        <strong><span lang="en-US">Option 2 · Replace with ai-memory</span><span lang="pt-BR">Opção 2 · Trocar por ai-memory</span></strong>
+        <span class="tab-sub"><span lang="en-US">Drop /close + /improve completely</span><span lang="pt-BR">Aposentar /close + /improve de vez</span></span>
+      </button>
+      <button type="button" class="option-tab active" data-opt="hybrid" role="tab" aria-selected="true">
+        <strong><span lang="en-US">Option 3 · Two-Plane Hybrid</span><span lang="pt-BR">Opção 3 · Híbrido em Dois Planos</span></strong>
+        <span class="tab-sub"><span lang="en-US">Recommended · ai-memory + slim /improve</span><span lang="pt-BR">Recomendada · ai-memory + /improve enxuto</span></span>
+      </button>
+    </div>
+
+    <div class="compare-panel panel" aria-live="polite">
+      <div>
+        <h3 id="optTitle"></h3>
+        <p class="prose" id="optDesc" style="font-size:14.5px"></p>
+        <ul class="inspector-list" id="optOutcomes"></ul>
+      </div>
+      <div>
+        <h3 style="margin-bottom:14px"><span lang="en-US">Scorecard on Your Constraints</span><span lang="pt-BR">Pontuação nas Suas Restrições</span></h3>
+        <div id="optBars"></div>
+      </div>
+    </div>
+
+    <h3 class="subhead">
+      <span lang="en-US">Step-Through Signal Trace: How Both Planes Work Together</span>
+      <span lang="pt-BR">Fluxo Passo a Passo: Como os Dois Planos Cooperam</span>
+    </h3>
+    <p class="prose">
+      <span lang="en-US">Play the trace or click any step directly. Plain <code>codex</code> claims the bounded server <button type="button" class="term" data-term="handoff"><span lang="en-US">claim-once handoff</span><span lang="pt-BR">handoff de consumo único</span></button>, while <button type="button" class="term" data-term="workstream"><span lang="en-US">ai-memory run codex</span><span lang="pt-BR">ai-memory run codex</span></button> also projects Claude's native transcript locally. Only skill defects cross into Plane 2, where <code>/improve</code> patches both global <code>ai-kit</code> and repo-local skills.</span>
+      <span lang="pt-BR">Execute a animação ou clique em qualquer passo. O <code>codex</code> direto consome o <button type="button" class="term" data-term="handoff"><span lang="en-US">claim-once handoff</span><span lang="pt-BR">handoff de consumo único</span></button> do servidor, enquanto <button type="button" class="term" data-term="workstream"><span lang="en-US">ai-memory run codex</span><span lang="pt-BR">ai-memory run codex</span></button> também projeta o histórico nativo do Claude localmente. Só defeitos de skill cruzam para o Plano 2, onde <code>/improve</code> aplica patches em skills globais do <code>ai-kit</code> e locais de projeto.</span>
+    </p>
+
+    <div class="seq-wrap">
+      <div class="stage-card">
+        <div class="controls">
+          <button type="button" class="btn primary" id="btnPlay"><span lang="en-US">Play</span><span lang="pt-BR">Iniciar</span></button>
+          <button type="button" class="btn" id="btnPrev"><span lang="en-US">Prev</span><span lang="pt-BR">Anterior</span></button>
+          <button type="button" class="btn" id="btnNext"><span lang="en-US">Next</span><span lang="pt-BR">Próximo</span></button>
+          <button type="button" class="btn" id="btnSpeed"><code>1x</code></button>
+          <span id="stepCounter" style="font-family:var(--mono);font-size:12px;color:var(--muted);margin-left:auto"></span>
+        </div>
+
+        <svg id="seqSvg" viewBox="0 0 600 326" width="100%" role="img">
+          <rect x="20" y="22" width="126" height="54" rx="8" fill="var(--surface-alt)" stroke="var(--indigo)" stroke-width="1.8"/>
+          <g lang="en-US">
+            <text x="83" y="45" text-anchor="middle" fill="var(--text)" font-size="12.5" font-weight="700">Claude Code</text>
+            <text x="83" y="64" text-anchor="middle" fill="var(--muted)" font-size="11">Session A</text>
+          </g>
+          <g lang="pt-BR">
+            <text x="83" y="45" text-anchor="middle" fill="var(--text)" font-size="12.5" font-weight="700">Claude Code</text>
+            <text x="83" y="64" text-anchor="middle" fill="var(--muted)" font-size="11">Sessão A</text>
+          </g>
+
+          <rect x="232" y="22" width="136" height="54" rx="8" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="2"/>
+          <g lang="en-US">
+            <text x="300" y="45" text-anchor="middle" fill="var(--text)" font-size="12.5" font-weight="700">ai-memory</text>
+            <text x="300" y="64" text-anchor="middle" fill="var(--teal)" font-size="11">Plane 1 · Wiki+DB</text>
+          </g>
+          <g lang="pt-BR">
+            <text x="300" y="45" text-anchor="middle" fill="var(--text)" font-size="12.5" font-weight="700">ai-memory</text>
+            <text x="300" y="64" text-anchor="middle" fill="var(--teal)" font-size="11">Plano 1 · Wiki+DB</text>
+          </g>
+
+          <rect x="454" y="22" width="126" height="54" rx="8" fill="var(--surface-alt)" stroke="var(--indigo)" stroke-width="1.8"/>
+          <g lang="en-US">
+            <text x="517" y="45" text-anchor="middle" fill="var(--text)" font-size="12.5" font-weight="700">Codex CLI</text>
+            <text x="517" y="64" text-anchor="middle" fill="var(--muted)" font-size="11">Session B</text>
+          </g>
+          <g lang="pt-BR">
+            <text x="517" y="45" text-anchor="middle" fill="var(--text)" font-size="12.5" font-weight="700">Codex CLI</text>
+            <text x="517" y="64" text-anchor="middle" fill="var(--muted)" font-size="11">Sessão B</text>
+          </g>
+
+          <rect x="206" y="242" width="188" height="60" rx="8" fill="var(--amber-soft)" stroke="var(--amber)" stroke-width="2"/>
+          <g lang="en-US">
+            <text x="300" y="267" text-anchor="middle" fill="var(--text)" font-size="12.5" font-weight="700">/improve + render-view</text>
+            <text x="300" y="287" text-anchor="middle" fill="var(--amber)" font-size="11">Plane 2 · Owner Gate</text>
+          </g>
+          <g lang="pt-BR">
+            <text x="300" y="267" text-anchor="middle" fill="var(--text)" font-size="12.5" font-weight="700">/improve + render-view</text>
+            <text x="300" y="287" text-anchor="middle" fill="var(--amber)" font-size="11">Plano 2 · Aprovação Humana</text>
+          </g>
+
+          <rect x="444" y="242" width="136" height="60" rx="8" fill="var(--surface-alt)" stroke="var(--border-strong)" stroke-width="1.8"/>
+          <g lang="en-US">
+            <text x="512" y="267" text-anchor="middle" fill="var(--text)" font-size="12.5" font-weight="700">SKILL.md</text>
+            <text x="512" y="287" text-anchor="middle" fill="var(--muted)" font-size="11">Bundled linter</text>
+          </g>
+          <g lang="pt-BR">
+            <text x="512" y="267" text-anchor="middle" fill="var(--text)" font-size="12.5" font-weight="700">SKILL.md</text>
+            <text x="512" y="287" text-anchor="middle" fill="var(--muted)" font-size="11">Linter integrado</text>
+          </g>
+
+          <path id="p0" d="M146,49 C180,49 198,49 232,49" fill="none" stroke="var(--border-strong)" stroke-width="2.5"/>
+          <path id="p1" d="M332,76 C362,148 238,148 268,76" fill="none" stroke="var(--border-strong)" stroke-width="2.5"/>
+          <g lang="en-US">
+            <text x="300" y="148" text-anchor="middle" fill="var(--muted)" font-size="10.5" font-family="var(--mono)">SessionEnd · compile + baton</text>
+          </g>
+          <g lang="pt-BR">
+            <text x="300" y="148" text-anchor="middle" fill="var(--muted)" font-size="10.5" font-family="var(--mono)">SessionEnd · compila + bastão</text>
+          </g>
+          <path id="p2" d="M368,49 C402,49 420,49 454,49" fill="none" stroke="var(--border-strong)" stroke-width="2.5"/>
+          <path id="p3" d="M517,76 C517,164 396,174 330,242" fill="none" stroke="var(--border-strong)" stroke-width="2.5"/>
+          <path id="p4" d="M394,272 H444" fill="none" stroke="var(--border-strong)" stroke-width="2.5"/>
+
+          <rect x="20" y="146" width="174" height="46" rx="8" fill="var(--surface-alt)" stroke="var(--border)" stroke-width="1.4"/>
+          <g lang="en-US">
+            <text x="107" y="166" text-anchor="middle" fill="var(--muted)" font-size="10.5" font-family="var(--mono)">PRIVACY BOUNDARY</text>
+            <text x="107" y="183" text-anchor="middle" fill="var(--text)" font-size="11">Sanitizer + trust_class</text>
+          </g>
+          <g lang="pt-BR">
+            <text x="107" y="166" text-anchor="middle" fill="var(--muted)" font-size="10.5" font-family="var(--mono)">FRONTEIRA DE PRIVACIDADE</text>
+            <text x="107" y="183" text-anchor="middle" fill="var(--text)" font-size="11">Sanitizador + trust_class</text>
+          </g>
+
+          <circle id="packet" cx="185" cy="49" r="7" fill="var(--teal)" stroke="var(--surface)" stroke-width="2"/>
+        </svg>
+        <p id="seqCaption" class="prose" style="font-size:14px;margin:10px 0 0;color:var(--muted)"></p>
+      </div>
+
+      <div class="step-rail" id="stepRail"></div>
+    </div>
+
+    <details class="deep-dive">
+      <summary>
+        <span lang="en-US">Under the hood: ai-memory v3.8.3 codebase &amp; measured retrieval benchmarks</span>
+        <span lang="pt-BR">Por baixo do capô: código do ai-memory v3.8.3 e benchmarks medidos</span>
+      </summary>
+      <div class="table-wrap" style="margin-top:8px">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th><span lang="en-US">Dimension</span><span lang="pt-BR">Dimensão</span></th>
+              <th><span lang="en-US">Verified Measurement (v3.8.3 · 2026-12-26)</span><span lang="pt-BR">Medição Verificada (v3.8.3 · 2026-12-26)</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><span lang="en-US">Codebase &amp; test discipline</span><span lang="pt-BR">Código-fonte e disciplina de testes</span></td>
+              <td><span lang="en-US">11 Rust crates plus <code>evals</code>; 637 <code>.rs</code> files totaling 808,703 lines (~179,906 production + ~628,797 tests; <code>unsafe_code = "forbid"</code>).</span><span lang="pt-BR">11 crates Rust e <code>evals</code>; 637 arquivos <code>.rs</code> com 808.703 linhas (~179.906 produção + ~628.797 testes; <code>unsafe_code = "forbid"</code>).</span></td>
+            </tr>
+            <tr>
+              <td><span lang="en-US">Zero-LLM retrieval (<button type="button" class="term" data-term="rrf"><span lang="en-US">RRF</span><span lang="pt-BR">RRF</span></button> + <button type="button" class="term" data-term="obs-stream"><span lang="en-US">observation_stream</span><span lang="pt-BR">observation_stream</span></button>)</span><span lang="pt-BR">Busca zero-LLM (<button type="button" class="term" data-term="rrf"><span lang="en-US">RRF</span><span lang="pt-BR">RRF</span></button> + <button type="button" class="term" data-term="obs-stream"><span lang="en-US">observation_stream</span><span lang="pt-BR">observation_stream</span></button>)</span></td>
+              <td><span lang="en-US">LongMemEval-S v3.5.0 hit@5 = <strong>0.953</strong> zero-LLM (<strong>0.940</strong> local vectors); coding-v1 MCP latency p50 = <strong>7–10 ms</strong>.</span><span lang="pt-BR">LongMemEval-S v3.5.0 hit@5 = <strong>0,953</strong> sem LLM (<strong>0,940</strong> vetores locais); latência MCP coding-v1 p50 = <strong>7–10 ms</strong>.</span></td>
+            </tr>
+            <tr>
+              <td><span lang="en-US">Security &amp; anti-poisoning</span><span lang="pt-BR">Segurança e antienvenenamento</span></td>
+              <td><span lang="en-US">Loopback bind + bearer token file; monotonic <button type="button" class="term" data-term="trust-class"><span lang="en-US">trust_class</span><span lang="pt-BR">trust_class</span></button> demotes tool output (0.85x) and blocks uncorroborated tool results from <code>_rules/</code>.</span><span lang="pt-BR">Bind em loopback + arquivo de token; <button type="button" class="term" data-term="trust-class"><span lang="en-US">trust_class</span><span lang="pt-BR">trust_class</span></button> monotônica reduz peso de tool output (0,85x) e bloqueia resultados sem corroboração em <code>_rules/</code>.</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </details>
+  </section>
+
+  <section id="scope">
+    <p class="eyebrow">
+      <span lang="en-US">Anti-Overengineering &amp; Isolation</span>
+      <span lang="pt-BR">Anticomplexidade e Isolamento</span>
+    </p>
+    <h2>
+      <span lang="en-US">Adopt Only What Earns Its Weight</span>
+      <span lang="pt-BR">Adote Só o Que Justifica o Peso</span>
+    </h2>
+    <p class="prose">
+      <span lang="en-US">Toggle each optional layer below to test how it changes continuity, skill governance, context overhead, and public-repo safety. Start on the <strong>Phase 0</strong> preset before turning on any LLM feature.</span>
+      <span lang="pt-BR">Ative ou desative cada camada opcional para medir o efeito em continuidade, governança, custo de contexto e risco ao repositório público. Comece no preset <strong>Fase 0</strong> antes de ligar qualquer LLM.</span>
+    </p>
+
+    <div class="lab-grid">
+      <div class="panel">
+        <div class="preset-bar" role="group">
+          <button type="button" class="preset-btn active" data-preset="phase0"><span lang="en-US">Phase 0 · Zero-LLM (Recommended)</span><span lang="pt-BR">Fase 0 · Zero-LLM (Recomendado)</span></button>
+          <button type="button" class="preset-btn" data-preset="phase1"><span lang="en-US">Phase 1 · Guardrailed LLM</span><span lang="pt-BR">Fase 1 · LLM com Trava Humana</span></button>
+          <button type="button" class="preset-btn" data-preset="kitchen"><span lang="en-US">Kitchen Sink (Overengineered)</span><span lang="pt-BR">Tudo Ligado (Excesso)</span></button>
+        </div>
+
+        <div class="toggle-list">
+          <label class="toggle-row">
+            <input type="checkbox" id="f_core" checked>
+            <div>
+              <strong><span lang="en-US">Docker Server + 12-Tool <button type="button" class="term" data-term="core-mcp"><span lang="en-US">Core MCP Profile</span><span lang="pt-BR">Perfil MCP Core</span></button></span><span lang="pt-BR">Servidor Docker + <button type="button" class="term" data-term="core-mcp"><span lang="en-US">Core MCP Profile</span><span lang="pt-BR">Perfil MCP Core</span></button> (12 tools)</span></strong>
+              <span class="toggle-sub"><span lang="en-US">Zero-LLM hook capture, FTS5 + observation search (0.953 hit@5), claim-once handoffs.</span><span lang="pt-BR">Captura por hooks sem LLM, busca FTS5 + observações (0,953 hit@5) e handoffs de uso único.</span></span>
+            </div>
+            <span class="pill pill-adopt"><span lang="en-US">ADOPT</span><span lang="pt-BR">ADOTAR</span></span>
+          </label>
+          <label class="toggle-row">
+            <input type="checkbox" id="f_keep_improve" checked>
+            <div>
+              <strong><span lang="en-US">Keep Slim <code>/close</code> + <code>/improve</code> + <code>render-view</code></span><span lang="pt-BR">Manter <code>/close</code> enxuto + <code>/improve</code> + <code>render-view</code></span></strong>
+              <span class="toggle-sub"><span lang="en-US">Owns your 23 <code>ai-kit</code> skills and capped <code>root/AGENTS.md</code> via explicit approval.</span><span lang="pt-BR">Governa suas 23 skills do <code>ai-kit</code> e o <code>root/AGENTS.md</code> enxuto via aprovação explícita.</span></span>
+            </div>
+            <span class="pill pill-keep"><span lang="en-US">KEEP</span><span lang="pt-BR">MANTER</span></span>
+          </label>
+          <label class="toggle-row">
+            <input type="checkbox" id="f_llm_gated">
+            <div>
+              <strong><span lang="en-US">LLM Consolidation + <code>auto_improve</code> (<code>require_approval = true</code>)</span><span lang="pt-BR">Consolidação LLM + <code>auto_improve</code> (<code>require_approval = true</code>)</span></strong>
+              <span class="toggle-sub"><span lang="en-US">Drafts <code>gotchas/</code>, <code>decisions/</code>, <code>_rules/</code> into <code>_pending/</code> with <code>builtin = "structure"</code> gate.</span><span lang="pt-BR">Rascunha <code>gotchas/</code>, <code>decisions/</code> e <code>_rules/</code> em <code>_pending/</code> com gate <code>builtin = "structure"</code>.</span></span>
+            </div>
+            <span class="pill pill-phase1"><span lang="en-US">PHASE 1</span><span lang="pt-BR">FASE 1</span></span>
+          </label>
+          <label class="toggle-row">
+            <input type="checkbox" id="f_profile">
+            <div>
+              <strong><span lang="en-US"><button type="button" class="term" data-term="profile">Cross-Project Profile</button> (<code>share = "workspace"</code>)</span><span lang="pt-BR"><button type="button" class="term" data-term="profile">Perfil Entre Projetos</button> (<code>share = "workspace"</code>)</span></strong>
+              <span class="toggle-sub"><span lang="en-US">Replaces empty <code>~/.agents/memory/</code> with stack-filtered habits; NDA repos opt out.</span><span lang="pt-BR">Substitui <code>~/.agents/memory/</code> vazio por hábitos filtrados por stack; repos NDA ficam de fora.</span></span>
+            </div>
+            <span class="pill pill-phase1"><span lang="en-US">PHASE 1</span><span lang="pt-BR">FASE 1</span></span>
+          </label>
+          <label class="toggle-row">
+            <input type="checkbox" id="f_all_tools">
+            <div>
+              <strong><span lang="en-US">All 27 MCP Tools + 7 Bundled <code>ai-memory</code> Skills</span><span lang="pt-BR">Todas as 27 Tools MCP + 7 Skills do <code>ai-memory</code></span></strong>
+              <span class="toggle-sub"><span lang="en-US">Adds 15 extra schemas and 7 skills on top of your 47–51 existing host skills.</span><span lang="pt-BR">Adiciona 15 schemas extras e 7 skills sobre as 47–51 skills já carregadas nos hosts.</span></span>
+            </div>
+            <span class="pill pill-skip"><span lang="en-US">SKIP FIRST</span><span lang="pt-BR">ADIAR</span></span>
+          </label>
+          <label class="toggle-row">
+            <input type="checkbox" id="f_global_instr">
+            <div>
+              <strong><span lang="en-US">Run <code>install-instructions</code> / <code>profile apply</code> Globally</span><span lang="pt-BR">Rodar <code>install-instructions</code> / <code>profile apply</code> Globalmente</span></strong>
+              <span class="toggle-sub"><span lang="en-US">Writes through global symlinks straight into public <code>ai-kit/root/AGENTS.md</code>.</span><span lang="pt-BR">Grava através dos symlinks globais direto no <code>ai-kit/root/AGENTS.md</code> público.</span></span>
+            </div>
+            <span class="pill pill-skip"><span lang="en-US">HAZARD</span><span lang="pt-BR">RISCO</span></span>
+          </label>
+        </div>
+      </div>
+
+      <div class="panel" aria-live="polite">
+        <h3 style="margin-bottom:14px"><span lang="en-US">Live Architecture Impact</span><span lang="pt-BR">Impacto Arquitetural ao Vivo</span></h3>
+        <div class="gauge">
+          <div class="gauge-head"><span><span lang="en-US">Cross-Agent Continuity &amp; Recall</span><span lang="pt-BR">Continuidade e Busca Entre Agentes</span></span><span id="v_recall"></span></div>
+          <div class="gauge-track"><div class="gauge-fill" id="g_recall"></div></div>
+        </div>
+        <div class="gauge">
+          <div class="gauge-head"><span><span lang="en-US">Skill &amp; Rule Governance Strength</span><span lang="pt-BR">Força da Governança de Skills e Regras</span></span><span id="v_gov"></span></div>
+          <div class="gauge-track"><div class="gauge-fill" id="g_gov"></div></div>
+        </div>
+        <div class="gauge">
+          <div class="gauge-head"><span><span lang="en-US">Context &amp; Maintenance Overhead</span><span lang="pt-BR">Peso de Contexto e Manutenção</span></span><span id="v_tax"></span></div>
+          <div class="gauge-track"><div class="gauge-fill" id="g_tax"></div></div>
+        </div>
+        <div class="gauge">
+          <div class="gauge-head"><span><span lang="en-US">Public-Repo / Unreviewed Mutation Risk</span><span lang="pt-BR">Risco de Vazamento / Edição Sem Revisão</span></span><span id="v_risk"></span></div>
+          <div class="gauge-track"><div class="gauge-fill" id="g_risk"></div></div>
+        </div>
+        <div class="verdict-box" id="labVerdict"></div>
+      </div>
+    </div>
+
+    <h3 class="subhead">
+      <span lang="en-US">Wrong vs. Right: Avoiding the Public-Repo Symlink Trap</span>
+      <span lang="pt-BR">Errado vs. Certo: Evitando a Armadilha dos Symlinks</span>
+    </h3>
+    <p class="prose">
+      <span lang="en-US">Because 3 global instruction files symlink directly to tracked <code>ai-kit/root/AGENTS.md</code>, never run global instruction writers. Compare the leaky default against the safe Phase 0 wiring.</span>
+      <span lang="pt-BR">Como 3 arquivos globais de instrução são symlinks diretos para o <code>ai-kit/root/AGENTS.md</code> versionado, nunca rode gravadores globais de instrução. Compare o padrão inseguro com a Fase 0 isolada.</span>
+    </p>
+
+    <div class="cutaway-grid">
+      <div class="cutaway wrong">
+        <div class="cutaway-head">
+          <span><span lang="en-US">WRONG · DEFAULT GLOBAL WIRING</span><span lang="pt-BR">ERRADO · INSTALAÇÃO GLOBAL PADRÃO</span></span>
+          <span><span lang="en-US">LEAKS TO PUBLIC REPO</span><span lang="pt-BR">VAZA PARA O REPO PÚBLICO</span></span>
+        </div>
+        <pre class="code-box"><span class="code-line">~/.claude/CLAUDE.md  -&gt; ai-kit/root/AGENTS.md</span><span class="code-line">~/.codex/AGENTS.md   -&gt; ai-kit/root/AGENTS.md</span><span class="code-line bad">ai-memory install-instructions --apply</span><span class="code-line bad">ai-memory profile apply</span><span class="code-line bad">ai-memory install-mcp --client claude-code --apply</span></pre>
+        <div class="cutaway-foot">
+          <span lang="en-US"><strong>Why it fails:</strong> <code>ai-memory</code> preserves symlinks and edits target bytes in place — writing tool blocks or personal habits into public <code>ai-kit</code>, while exposing all 27 MCP tools on every turn.</span>
+          <span lang="pt-BR"><strong>Por que falha:</strong> o <code>ai-memory</code> preserva symlinks e edita o arquivo destino no lugar — gravando blocos de ferramenta ou hábitos pessoais no <code>ai-kit</code> público, além de expor todas as 27 tools MCP em todo turno.</span>
+        </div>
+      </div>
+
+      <div class="cutaway right">
+        <div class="cutaway-head">
+          <span><span lang="en-US">RIGHT · PHASE 0 ISOLATED SETUP</span><span lang="pt-BR">CERTO · FASE 0 ISOLADA</span></span>
+          <span><span lang="en-US">SAFE &amp; REVERSIBLE</span><span lang="pt-BR">SEGURO E REVERSÍVEL</span></span>
+        </div>
+        <pre class="code-box"><span class="code-line good">ai-memory install-mcp --client claude-code --tool-profile core --apply</span><span class="code-line good">ai-memory install-hooks --agent claude-code --apply</span><span class="code-line"># .ai-memory.toml inside public ai-kit &amp; NDA repos:</span><span class="code-line good">[profile]</span><span class="code-line good">contribute = false</span></pre>
+        <div class="cutaway-foot">
+          <span lang="en-US"><strong>Result:</strong> Public <code>root/AGENTS.md</code> stays untouched, Orca hooks remain intact, MCP stays lean (12 tools), and zero LLM calls run until you opt in with <code>require_approval = true</code>.</span>
+          <span lang="pt-BR"><strong>Resultado:</strong> o <code>root/AGENTS.md</code> público fica intacto, os hooks do Orca seguem ativos, o MCP fica enxuto (12 tools) e nenhuma chamada LLM roda até você ativar com <code>require_approval = true</code>.</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th><span lang="en-US">Component</span><span lang="pt-BR">Componente</span></th>
+            <th><span lang="en-US">Decision</span><span lang="pt-BR">Decisão</span></th>
+            <th><span lang="en-US">Why (Performance, Maintainability, Security)</span><span lang="pt-BR">Motivo (Performance, Manutenção, Segurança)</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><span lang="en-US"><code>ai-memory</code> zero-LLM capture + FTS5/observation search + handoffs</span><span lang="pt-BR"><code>ai-memory</code> captura zero-LLM + busca FTS5/observações + handoffs</span></td>
+            <td><span class="pill pill-adopt"><span lang="en-US">ADOPT · PHASE 0</span><span lang="pt-BR">ADOTAR · FASE 0</span></span></td>
+            <td><span lang="en-US">Ends the 3-harness silo at $0 API cost, 7–10 ms search latency, and zero automatic wiki rewrites.</span><span lang="pt-BR">Elimina o silo dos 3 agentes com custo $0 de API, busca de 7–10 ms e zero reescritas automáticas na wiki.</span></td>
+          </tr>
+          <tr>
+            <td><span lang="en-US"><code>/improve</code> + <code>render-view</code> + <code>write-skills</code></span><span lang="pt-BR"><code>/improve</code> + <code>render-view</code> + <code>write-skills</code></span></td>
+            <td><span class="pill pill-keep"><span lang="en-US">KEEP · CORE</span><span lang="pt-BR">MANTER · CORE</span></span></td>
+            <td><span lang="en-US">Only owner-gated system for 23 <code>ai-kit</code> skills and <code>root/AGENTS.md</code>; <code>ai-memory</code> excludes <code>SKILL.md</code>.</span><span lang="pt-BR">Único sistema com aprovação humana para as 23 skills do <code>ai-kit</code> e <code>root/AGENTS.md</code>; o <code>ai-memory</code> exclui <code>SKILL.md</code>.</span></td>
+          </tr>
+          <tr>
+            <td><span lang="en-US">Slim <code>/close</code> &amp; retire <code>consolidate-sessions</code></span><span lang="pt-BR">Enxugar <code>/close</code> e aposentar <code>consolidate-sessions</code></span></td>
+            <td><span class="pill pill-phase1"><span lang="en-US">REFACTOR · PHASE 2</span><span lang="pt-BR">REFATORAR · FASE 2</span></span></td>
+            <td><span lang="en-US">Cuts observation noise by 80%+ and removes the 17-session manual weekly cleanup chore.</span><span lang="pt-BR">Corta mais de 80% do ruído nas observações e elimina a tarefa manual semanal das 17 sessões acumuladas.</span></td>
+          </tr>
+          <tr>
+            <td><span lang="en-US">LLM "dream" pass, external rerankers, web management UI</span><span lang="pt-BR">Modo "dream" LLM, rerankers externos, painel web de gestão</span></td>
+            <td><span class="pill pill-skip"><span lang="en-US">SKIP NOW</span><span lang="pt-BR">PULAR AGORA</span></span></td>
+            <td><span lang="en-US">Unnecessary operational surface and API cost until zero-LLM recall proves a real miss.</span><span lang="pt-BR">Superfície operacional e custo de API desnecessários até que a busca zero-LLM mostre uma lacuna real.</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="rollout">
+    <p class="eyebrow">
+      <span lang="en-US">Day-14 Handbook &amp; Gotchas</span>
+      <span lang="pt-BR">Manual do Dia 14 e Armadilhas</span>
+    </p>
+    <h2>
+      <span lang="en-US">Phased Rollout Blueprint &amp; Windows Traps</span>
+      <span lang="pt-BR">Plano de Implantação em Fases e Armadilhas no Windows</span>
+    </h2>
+    <p class="prose">
+      <span lang="en-US">Every step stays openly visible and copyable for Day-14 lookup. Run Phase 0 for 1 full week in Docker Desktop before enabling any LLM consolidation or modifying <code>/close</code>.</span>
+      <span lang="pt-BR">Cada passo fica aberto e copiável para consulta rápida no Dia 14. Rode a Fase 0 por 1 semana inteira no Docker Desktop antes de ligar qualquer consolidação LLM ou alterar o <code>/close</code>.</span>
+    </p>
+
+    <div class="phase-grid">
+      <div class="phase-card">
+        <span class="phase-num"><span lang="en-US">PHASE 0 · WEEK 1</span><span lang="pt-BR">FASE 0 · SEMANA 1</span></span>
+        <h3><span lang="en-US">Zero-LLM Docker Pilot</span><span lang="pt-BR">Piloto Docker Zero-LLM</span></h3>
+        <p style="font-size:13.5px;margin:0;color:var(--muted)"><span lang="en-US">Start loopback server with bearer auth, verify unsigned <code>ai-memory.exe</code> under Smart App Control, wire <code>core</code> MCP + hooks on Claude, Codex, and Antigravity.</span><span lang="pt-BR">Suba o servidor em loopback com token bearer, valide o <code>ai-memory.exe</code> no Smart App Control e conecte o perfil <code>core</code> + hooks no Claude, Codex e Antigravity.</span></p>
+        <span class="cmd-label"><span lang="en-US">PowerShell (host terminal)</span><span lang="pt-BR">PowerShell (terminal local)</span></span>
+        <pre class="cmd-block"><button type="button" class="copy-btn" data-copy="c0"><span lang="en-US">Copy</span><span lang="pt-BR">Copiar</span></button><code id="c0">docker run -d --name ai-memory `
+  --restart unless-stopped `
+  -p 127.0.0.1:49374:49374 `
+  -v ai-memory-data:/data `
+  -e AI_MEMORY_AUTH_TOKEN="$TOKEN" `
+  docker.io/akitaonrails/ai-memory:latest
+
+ai-memory install-mcp --client claude-code `
+  --tool-profile core --apply
+ai-memory install-hooks `
+  --agent claude-code --apply
+ai-memory install-mcp --client codex `
+  --tool-profile core --apply
+ai-memory install-hooks `
+  --agent codex --apply</code></pre>
+      </div>
+
+      <div class="phase-card">
+        <span class="phase-num"><span lang="en-US">PHASE 1 · WEEKS 2–3</span><span lang="pt-BR">FASE 1 · SEMANAS 2–3</span></span>
+        <h3><span lang="en-US">Guardrailed Smarts</span><span lang="pt-BR">Automação com Travas</span></h3>
+        <p style="font-size:13.5px;margin:0;color:var(--muted)"><span lang="en-US">Optional LLM extraction populates <code>procedures/</code> and <code>_rules/</code> (retrieval-only wiki pages, never editing <code>root/AGENTS.md</code>). Including <code>decisions/</code> and <code>gotchas/</code> in <code>patchable_page_prefixes</code> prevents duplicate proposals; <code>builtin = "structure"</code> rejects malformed or TODO drafts.</span><span lang="pt-BR">A extração LLM opcional popula <code>procedures/</code> e <code>_rules/</code> (páginas de busca na wiki, sem editar <code>root/AGENTS.md</code>). Incluir <code>decisions/</code> e <code>gotchas/</code> em <code>patchable_page_prefixes</code> evita duplicatas; <code>builtin = "structure"</code> bloqueia rascunhos incompletos ou com TODO.</span></p>
+        <span class="cmd-label"><span lang="en-US">Server config.toml (inside /data)</span><span lang="pt-BR">config.toml do servidor (em /data)</span></span>
+        <pre class="cmd-block"><button type="button" class="copy-btn" data-copy="c1"><span lang="en-US">Copy</span><span lang="pt-BR">Copiar</span></button><code id="c1">[auto_improve]
+require_approval = true
+patchable_page_prefixes = [
+  "_rules/",
+  "procedures/",
+  "decisions/",
+  "gotchas/"
+]
+
+[auto_improve.eval]
+enabled = true
+builtin = "structure"
+
+[profile]
+share = "workspace"</code></pre>
+      </div>
+
+      <div class="phase-card">
+        <span class="phase-num"><span lang="en-US">PHASE 2 · WEEKS 3–4</span><span lang="pt-BR">FASE 2 · SEMANAS 3–4</span></span>
+        <h3><span lang="en-US">Slim /close &amp; Bridge /improve</span><span lang="pt-BR">Enxugar /close e Ligar /improve</span></h3>
+        <p style="font-size:13.5px;margin:0;color:var(--muted)"><span lang="en-US">Drop manual session boilerplate from <code>/close</code>, query <code>_rules/</code> and <code>procedures/</code> inside <code>/improve</code> with "Code / Hook Before Prose" + "Replace, Don't Append" gates, extend <code>improve_queue.mjs</code> with pure-<code>fs</code> <code>audit</code>, and clear the 116-note backlog.</span><span lang="pt-BR">Remova o boilerplate de sessão do <code>/close</code>, consulte <code>_rules/</code> e <code>procedures/</code> no <code>/improve</code> com as travas "Código / Hook Antes de Prosa" + "Substituir, Não Acumular", estenda <code>improve_queue.mjs</code> com <code>audit</code> em <code>fs</code> puro e processe as 116 notas pendentes.</span></p>
+        <span class="cmd-label"><span lang="en-US">Save as .ai-memory.toml (NDA &amp; public ai-kit)</span><span lang="pt-BR">Salve em .ai-memory.toml (repos NDA e ai-kit)</span></span>
+        <pre class="cmd-block"><button type="button" class="copy-btn" data-copy="c2a"><span lang="en-US">Copy</span><span lang="pt-BR">Copiar</span></button><code id="c2a">[profile]
+contribute = false</code></pre>
+        <span class="cmd-label"><span lang="en-US">Daily CLI commands (PowerShell)</span><span lang="pt-BR">Comandos diários (PowerShell)</span></span>
+        <pre class="cmd-block"><button type="button" class="copy-btn" data-copy="c2b"><span lang="en-US">Copy</span><span lang="pt-BR">Copiar</span></button><code id="c2b">ai-memory finalize-session `
+  --agent antigravity-cli
+ai-memory run codex
+ai-memory pending-writes list
+ai-memory pending-writes approve &lt;id&gt;</code></pre>
+      </div>
+    </div>
+
+    <div class="gotcha-banner">
+      <span lang="en-US"><strong>Non-negotiable Windows check:</strong> Never launch <code>ai-memory.exe serve</code> from Task Scheduler via <code>Start-Process</code> — Windows tears down the job object when PowerShell exits, killing the server silently while reporting <code>LastTaskResult = 0</code>. Use Docker Desktop (already installed) or WinSW running as your owning user account.</span>
+      <span lang="pt-BR"><strong>Checagem obrigatória no Windows:</strong> nunca inicie <code>ai-memory.exe serve</code> pelo Agendador de Tarefas com <code>Start-Process</code> — o Windows encerra o job object assim que o PowerShell fecha, matando o servidor em silêncio com <code>LastTaskResult = 0</code>. Use Docker Desktop (já instalado) ou WinSW rodando na sua conta de usuário.</span>
+    </div>
+
+    <h3 class="subhead">
+      <span lang="en-US">Multi-PC Sync: Personal PC + Work PC + New Machines</span>
+      <span lang="pt-BR">Sincronização Entre PCs: Pessoal + Trabalho + Máquinas Novas</span>
+    </h3>
+    <p class="prose">
+      <span lang="en-US"><code>ai-kit</code> + <code>sync-skills.py</code> stays your new-PC bootstrap, and your private <code>~/.agents</code> Git repo keeps Plane 2 synced everywhere. For Plane 1 memory, <strong>never share one live <code>&lt;data_dir&gt;</code> over Git, OneDrive, or Dropbox</strong> (two live SQLite writers corrupt the store) — pick 1 of the 3 supported topologies below based on employer policy.</span>
+      <span lang="pt-BR"><code>ai-kit</code> + <code>sync-skills.py</code> continua sendo seu bootstrap em máquinas novas, e seu repo Git privado em <code>~/.agents</code> mantém o Plano 2 sincronizado. Para a memória do Plano 1, <strong>nunca compartilhe o <code>&lt;data_dir&gt;</code> ativo via Git, OneDrive ou Dropbox</strong> (dois escritores SQLite corrompem o banco) — escolha 1 das 3 topologias abaixo conforme a política do trabalho.</span>
+    </p>
+
+    <div class="table-wrap" style="margin-top:10px">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th><span lang="en-US">Topology</span><span lang="pt-BR">Topologia</span></th>
+            <th><span lang="en-US">How Both PCs Sync</span><span lang="pt-BR">Como Ambos os PCs Sincronizam</span></th>
+            <th><span lang="en-US">Live Cross-PC Sessions?</span><span lang="pt-BR">Sessões ao Vivo Entre PCs?</span></th>
+            <th><span lang="en-US">Work-PC / NDA Fit</span><span lang="pt-BR">Adequação a PC de Trabalho / NDA</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong><span lang="en-US">A. One Remote Server</span><span lang="pt-BR">A. Um Servidor Remoto</span></strong><br><span class="pill pill-adopt"><span lang="en-US">NATIVE MULTI-PC</span><span lang="pt-BR">MULTI-PC NATIVO</span></span></td>
+            <td><span lang="en-US">1 container on a VPS/homelab behind Cloudflare Tunnel (<code>docker/compose.tls.cloudflared.yml</code>, 0 open ports) or Caddy + HTTPS + bearer token; point both PCs via <code>AI_MEMORY_SERVER_URL</code>.</span><span lang="pt-BR">1 container em VPS/homelab atrás de Cloudflare Tunnel (<code>docker/compose.tls.cloudflared.yml</code>, 0 portas abertas) ou Caddy + HTTPS + token bearer; ambos os PCs apontam via <code>AI_MEMORY_SERVER_URL</code>.</span></td>
+            <td><span lang="en-US"><strong>Yes, live.</strong> Same sessions, wiki, and handoffs on both PCs (<code>ai-memory run</code> raw local transcripts stay on the source PC).</span><span lang="pt-BR"><strong>Sim, ao vivo.</strong> Mesmas sessões, wiki e handoffs em ambos os PCs (o histórico bruto local do <code>ai-memory run</code> fica no PC de origem).</span></td>
+            <td><span lang="en-US"><strong>Verify employer policy:</strong> work prompts transit your server; set <code>[profile] share = "workspace"</code>.</span><span lang="pt-BR"><strong>Valide a política da empresa:</strong> prompts de trabalho passam pelo seu servidor; use <code>[profile] share = "workspace"</code>.</span></td>
+          </tr>
+          <tr>
+            <td><strong><span lang="en-US">B. Two Local Servers + <button type="button" class="term" data-term="wikisync"><span lang="en-US">ai-memory-wikisync</span><span lang="pt-BR">ai-memory-wikisync</span></button></span><span lang="pt-BR">B. Dois Servidores Locais + <button type="button" class="term" data-term="wikisync"><span lang="en-US">ai-memory-wikisync</span><span lang="pt-BR">ai-memory-wikisync</span></button></span></strong><br><span class="pill pill-phase1"><span lang="en-US">GIT MARKDOWN ONLY</span><span lang="pt-BR">SÓ MARKDOWN GIT</span></span></td>
+            <td><span lang="en-US">Local Docker server on each PC + standalone Cargo companion syncing allowlisted folders (<code>--include _rules --include decisions</code>) via private Git (add <code>*.md -text</code> in <code>.gitattributes</code>).</span><span lang="pt-BR">Servidor Docker local em cada PC + binário Cargo sincronizando pastas liberadas (<code>--include _rules --include decisions</code>) via Git privado (adicione <code>*.md -text</code> no <code>.gitattributes</code>).</span></td>
+            <td><span lang="en-US"><strong>Partial only.</strong> Syncs curated pages per project, not raw sessions or live handoffs; blocks overwrite of extra metadata keys.</span><span lang="pt-BR"><strong>Apenas parcial.</strong> Sincroniza páginas curadas por projeto, não sessões brutas nem handoffs ao vivo; bloqueia sobrescrita de metadados extras.</span></td>
+            <td><span lang="en-US"><strong>High</strong> for non-NDA repos; requires building companion with <code>cargo</code>.</span><span lang="pt-BR"><strong>Alta</strong> para repos sem NDA; exige compilar o binário auxiliar com <code>cargo</code>.</span></td>
+          </tr>
+          <tr>
+            <td><strong><span lang="en-US">C. Isolated Work Server + Personal Server</span><span lang="pt-BR">C. Servidor Isolado no Trabalho + Pessoal</span></strong><br><span class="pill pill-keep"><span lang="en-US">SAFEST FOR WORK PC</span><span lang="pt-BR">MAIS SEGURO P/ TRABALHO</span></span></td>
+            <td><span lang="en-US">Work PC stays strictly local (<code>127.0.0.1:49374</code>); personal PC uses local or VPS server. Multi-org PCs route per repo via <code>ai-memory server add</code> + <code>server = "&lt;name&gt;"</code> in <code>.ai-memory.toml</code>.</span><span lang="pt-BR">PC de trabalho fica estritamente local (<code>127.0.0.1:49374</code>); PC pessoal usa servidor local ou VPS. PCs multi-org roteiam por repo via <code>ai-memory server add</code> + <code>server = "&lt;name&gt;"</code> no <code>.ai-memory.toml</code>.</span></td>
+            <td><span lang="en-US"><strong>No</strong> for work sessions on personal PC (by design); <strong>Yes</strong> for skill/workflow improvements via private <code>~/.agents</code> Git + <code>ai-kit</code>.</span><span lang="pt-BR"><strong>Não</strong> para sessões de trabalho no PC pessoal (por segurança); <strong>Sim</strong> para melhorias de skills/fluxos via Git privado em <code>~/.agents</code> + <code>ai-kit</code>.</span></td>
+            <td><span lang="en-US"><strong>Safest:</strong> work code never leaves the work PC; <code>backup-agents</code> / <code>restore-agents</code> snapshots host MCP/plugin configs for new PCs.</span><span lang="pt-BR"><strong>Mais seguro:</strong> código de trabalho nunca sai do PC corporativo; <code>backup-agents</code> / <code>restore-agents</code> ajuda a migrar MCPs e plugins para PCs novos.</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3 class="subhead" id="path2">
+      <span lang="en-US">Path 2: Zero-New-Software Alternative (Managed Work PCs)</span>
+      <span lang="pt-BR">Caminho 2: Alternativa Sem Software Novo (PCs Corporativos)</span>
+    </h3>
+    <p class="prose">
+      <span lang="en-US">If corporate EDR or approved-software policy blocks unsigned <code>ai-memory.exe</code> (<code>#2772</code>), Docker Hub images, or tunnels, run Phase 0 on your personal PC only — or apply <strong>Path 2</strong> across both PCs using plain Markdown + Git with 0 new binaries, daemons, or containers (~60–70% of the benefit, 0 SecOps risk).</span>
+      <span lang="pt-BR">Se o EDR corporativo ou a política de software aprovado bloqueia o <code>ai-memory.exe</code> sem assinatura (<code>#2772</code>), imagens do Docker Hub ou túneis, rode a Fase 0 só no PC pessoal — ou aplique o <strong>Caminho 2</strong> nos dois PCs usando Markdown + Git puros com 0 binários, daemons ou containers novos (~60–70% do benefício, 0 risco de SecOps).</span>
+    </p>
+
+    <div class="path2-grid">
+      <div class="phase-card">
+        <span class="phase-num"><span lang="en-US">PATH 2 · STEP 1</span><span lang="pt-BR">CAMINHO 2 · PASSO 1</span></span>
+        <h3><span lang="en-US">Slim /close + Fixed HANDOFF.md</span><span lang="pt-BR">Enxugar /close + HANDOFF.md Fixo</span></h3>
+        <p style="font-size:13.5px;margin:0;color:var(--muted)"><span lang="en-US">Overwrite 1 fixed <code>sessions/HANDOFF.md</code> per repo and add 1 pickup rule in <code>root/AGENTS.md</code>. Route durable facts to <code>docs/gotchas/</code> and <code>docs/decisions/</code>, and restrict <code>~/.agents/observations/</code> to skill/workflow friction only (5-field YAML + <code>YYYYMMDDHHMMSS_&lt;target&gt;_&lt;slug&gt;.md</code>).</span><span lang="pt-BR">Sobrescreva 1 arquivo fixo <code>sessions/HANDOFF.md</code> por repo e adicione 1 regra de retomada no <code>root/AGENTS.md</code>. Direcione fatos duráveis para <code>docs/gotchas/</code> e <code>docs/decisions/</code>, e restrinja <code>~/.agents/observations/</code> só a atritos de skill/fluxo (YAML de 5 campos + <code>YYYYMMDDHHMMSS_&lt;target&gt;_&lt;slug&gt;.md</code>).</span></p>
+        <span class="cmd-label"><span lang="en-US">5-field observation header (12 feedback.md tags)</span><span lang="pt-BR">Cabeçalho de 5 campos (12 tags do feedback.md)</span></span>
+        <pre class="cmd-block"><button type="button" class="copy-btn" data-copy="c_p2_yaml"><span lang="en-US">Copy</span><span lang="pt-BR">Copiar</span></button><code id="c_p2_yaml">---
+date: 2026-12-27
+target: ai-kit/close
+tag: doc_drift
+follow_up_to: none
+confidence: 92
+---</code></pre>
+      </div>
+
+      <div class="phase-card">
+        <span class="phase-num"><span lang="en-US">PATH 2 · STEP 2</span><span lang="pt-BR">CAMINHO 2 · PASSO 2</span></span>
+        <h3><span lang="en-US">Upgrade /improve + Anti-Rot Gates</span><span lang="pt-BR">Evoluir /improve + Travas Antideriva</span></h3>
+        <p style="font-size:13.5px;margin:0;color:var(--muted)"><span lang="en-US">Extend existing <code>skills/improve/scripts/improve_queue.mjs</code> (no second script; <code>node</code> is on Windows <code>PATH</code> while <code>python</code> hits the Store stub): parse YAML headers alongside slugs (<code>&gt;= 2</code> targets), add a pure-<code>fs</code> <code>audit</code> subcommand (&lt; 100 ms: always-loaded bytes, non-kit copies, <code>SKILL.md</code> &gt; 200 lines / 12 KB), add <code>~/.agents/improvements/REJECTED.md</code>, and clear the 116 pending notes.</span><span lang="pt-BR">Estenda o <code>skills/improve/scripts/improve_queue.mjs</code> já existente (sem segundo script; <code>node</code> está no <code>PATH</code> do Windows enquanto <code>python</code> cai no stub da Store): leia cabeçalhos YAML junto com slugs (alvos <code>&gt;= 2</code>), adicione o subcomando <code>audit</code> em <code>fs</code> puro (&lt; 100 ms: bytes sempre carregados, cópias fora do kit, <code>SKILL.md</code> &gt; 200 linhas / 12 KB), crie <code>~/.agents/improvements/REJECTED.md</code> e processe as 116 notas pendentes.</span></p>
+        <ul class="harvest-list">
+          <li><span lang="en-US"><strong>Code / Hook Before Prose:</strong> safety rule failed &gt;= 2x → propose a hook/linter (<code>scripts/safety-guard.mjs</code>); scratch script rewritten &gt;= 2x → promote to <code>scripts/</code> and cut replaced prose.</span><span lang="pt-BR"><strong>Código / Hook Antes de Prosa:</strong> regra de segurança falhou &gt;= 2x → proponha hook/linter (<code>scripts/safety-guard.mjs</code>); script reescrito &gt;= 2x → promova para <code>scripts/</code> e corte a prosa substituída.</span></li>
+          <li><span lang="en-US"><strong>Replace, Don't Append:</strong> any prose added to <code>root/AGENTS.md</code> or <code>SKILL.md</code> must state why code cannot enforce it and name stale prose to trim.</span><span lang="pt-BR"><strong>Substituir, Não Acumular:</strong> qualquer prosa nova em <code>root/AGENTS.md</code> ou <code>SKILL.md</code> precisa justificar por que código não resolve e indicar prosa antiga para cortar.</span></li>
+          <li><span lang="en-US"><strong>Anti-overengineering trim:</strong> keep <code>audit</code> pure <code>fs</code> — skip 60-day multi-host log scrapers and Python wrappers inside Node; keep <code>check_portability.py</code> and <code>sync-skills.py --check</code> direct.</span><span lang="pt-BR"><strong>Corte contra excesso:</strong> mantenha <code>audit</code> em <code>fs</code> puro — evite raspadores de logs multi-host de 60 dias e wrappers Python no Node; rode <code>check_portability.py</code> e <code>sync-skills.py --check</code> direto.</span></li>
+        </ul>
+      </div>
+
+      <div class="phase-card">
+        <span class="phase-num"><span lang="en-US">PATH 2 · STEP 3</span><span lang="pt-BR">CAMINHO 2 · PASSO 3</span></span>
+        <h3><span lang="en-US">One-Off Full sessions/ Harvest &amp; Cleanup</span><span lang="pt-BR">Colheita Única Total de sessions/ e Limpeza</span></h3>
+        <p style="font-size:13.5px;margin:0;color:var(--muted)"><span lang="en-US">Run 1 reusable checklist per repo (not a permanent 24th skill) before archiving <code>consolidate-sessions</code> to <code>archive/v3/</code>, dry-running on <code>ai-kit</code>'s 17 folders first:</span><span lang="pt-BR">Rode 1 checklist reutilizável por repo (não uma 24ª skill fixa) antes de arquivar <code>consolidate-sessions</code> em <code>archive/v3/</code>, testando primeiro nas 17 pastas do <code>ai-kit</code>:</span></p>
+        <ol class="harvest-list">
+          <li><span lang="en-US"><strong>Inventory + link scan:</strong> scan all raw and weekly <code>sessions/</code> folders and grep the repo/KB for external links into <code>sessions/...</code>.</span><span lang="pt-BR"><strong>Inventário + varredura de links:</strong> liste todas as pastas brutas e semanais em <code>sessions/</code> e busque links externos para <code>sessions/...</code> no repo/KB.</span></li>
+          <li><span lang="en-US"><strong>Distill into 4 buckets:</strong> active decisions → <code>docs/decisions/</code>; durable facts/pitfalls → <code>docs/gotchas/</code>; skill drafts → grouped candidates (keep versions until approved); newest open <code>LOGS.md</code> → <code>sessions/HANDOFF.md</code>.</span><span lang="pt-BR"><strong>Destile em 4 destinos:</strong> decisões ativas → <code>docs/decisions/</code>; fatos e armadilhas → <code>docs/gotchas/</code>; rascunhos de skill → grupos candidatos (mantendo versões até aprovação); <code>LOGS.md</code> mais novo → <code>sessions/HANDOFF.md</code>.</span></li>
+          <li><span lang="en-US"><strong>Owner harvest review:</strong> approve scanned counts, new/edited files, link rewrites, drops, and the exact delete list first.</span><span lang="pt-BR"><strong>Revisão do dono:</strong> aprove antes a contagem varrida, arquivos novos/editados, reescritas de link, descartes e a lista exata de exclusão.</span></li>
+          <li><span lang="en-US"><strong>Apply &amp; rewrite links:</strong> write distilled files, update external references, and verify 0 broken links.</span><span lang="pt-BR"><strong>Aplicar e corrigir links:</strong> grave os arquivos destilados, atualize referências externas e valide 0 links quebrados.</span></li>
+          <li><span lang="en-US"><strong>Confirm delete safely:</strong> remove legacy <code>sessions/</code> folders only after inspection (recoverable via <code>git log -- sessions/</code>; flag any non-Git folder).</span><span lang="pt-BR"><strong>Confirmar exclusão segura:</strong> apague pastas antigas de <code>sessions/</code> só após revisão (recuperável via <code>git log -- sessions/</code>; alerte qualquer pasta fora do Git).</span></li>
+        </ol>
+      </div>
+
+      <div class="phase-card">
+        <span class="phase-num"><span lang="en-US">PATH 2 · STEP 4</span><span lang="pt-BR">CAMINHO 2 · PASSO 4</span></span>
+        <h3><span lang="en-US">Personal Profile &amp; Remaining Hygiene</span><span lang="pt-BR">Perfil Pessoal e Higiene Restante</span></h3>
+        <p style="font-size:13.5px;margin:0;color:var(--muted)"><span lang="en-US">Finish the remaining baseline cleanup across both PCs without adding external tools (2026-12-27 update):</span><span lang="pt-BR">Conclua o restante da higiene nos dois PCs sem adicionar ferramentas externas (atualização 2026-12-27):</span></p>
+        <ul class="harvest-list">
+          <li><span lang="en-US"><strong>Already done (2026-12-27):</strong> retired <code>tasks-breakdown</code> (22 live skills), trimmed <code>root/AGENTS.md</code> to 7,120 B, removed 24 AWS copies, 4 third-party skills, <code>~/.agents/.cursor/</code>, <code>~/.claude/skills/.trash/</code>, and disabled global <code>hyperframes</code>.</span><span lang="pt-BR"><strong>Já concluído (2026-12-27):</strong> arquivou <code>tasks-breakdown</code> (22 skills ativas), enxugou <code>root/AGENTS.md</code> para 7.120 B, removeu 24 cópias AWS, 4 skills externas, <code>~/.agents/.cursor/</code>, <code>~/.claude/skills/.trash/</code> e desativou <code>hyperframes</code> global.</span></li>
+          <li><span lang="en-US"><strong>Cross-project defaults:</strong> populate <code>~/.agents/memory/profile.md</code> (&lt;= 40 lines, retrieval-only, Git-synced to both PCs) instead of empty <code>README.md</code>.</span><span lang="pt-BR"><strong>Padrões entre projetos:</strong> preencha <code>~/.agents/memory/profile.md</code> (&lt;= 40 linhas, só sob consulta, via Git nos dois PCs) no lugar do <code>README.md</code> vazio.</span></li>
+          <li><span lang="en-US"><strong>Remaining leftovers:</strong> clear 2 leftover <code>tasks-breakdown</code> junctions, prune empty <code>~/.agents/learning/</code>, align MCP entries across 3 <code>~/.gemini</code> files, and make <code>improve_queue.mjs</code> paths relative in <code>improve/SKILL.md</code>.</span><span lang="pt-BR"><strong>Sobras restantes:</strong> remova 2 junctions antigas de <code>tasks-breakdown</code>, limpe <code>~/.agents/learning/</code> vazio, alinhe MCPs nos 3 arquivos de <code>~/.gemini</code> e torne relativos os caminhos de <code>improve_queue.mjs</code> no <code>improve/SKILL.md</code>.</span></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="tradeoff-banner">
+      <span lang="en-US"><strong>Honest Trade-Off (Path 2 vs. <code>ai-memory</code>):</strong> Path 2 gives you 0 SecOps/EDR risk, 0 daemons, and 100% Personal ↔ Work PC parity. The 2 capabilities you consciously give up are: <strong>(1) crash / quota-cutoff survival</strong> (abrupt exits before <code>/close</code> miss unsaved state in <code>sessions/HANDOFF.md</code>) and <strong>(2) full-text search across raw past turns</strong> (relying on native host history or distilled <code>docs/gotchas/</code> + <code>docs/decisions/</code>).</span>
+      <span lang="pt-BR"><strong>Troca Honesta (Caminho 2 vs. <code>ai-memory</code>):</strong> o Caminho 2 entrega 0 risco de SecOps/EDR, 0 daemons e 100% de paridade entre PC pessoal e corporativo. As 2 capacidades cedidas de forma consciente são: <strong>(1) sobreviver a quedas / limites de cota</strong> (saídas abruptas antes do <code>/close</code> não gravam em <code>sessions/HANDOFF.md</code>) e <strong>(2) busca textual em turnos brutos antigos</strong> (dependendo do histórico nativo ou de <code>docs/gotchas/</code> + <code>docs/decisions/</code> destilados).</span>
+    </div>
+
+    <h3 class="subhead">
+      <span lang="en-US">Day-14 Error &amp; Gotcha Lookup</span>
+      <span lang="pt-BR">Consulta Rápida de Erros e Armadilhas (Dia 14)</span>
+    </h3>
+    <div class="filter-bar" role="group">
+      <button type="button" class="filter-btn active" data-gcat="all"><span lang="en-US">All (8)</span><span lang="pt-BR">Todos (8)</span></button>
+      <button type="button" class="filter-btn" data-gcat="windows"><span lang="en-US">Windows</span><span lang="pt-BR">Windows</span></button>
+      <button type="button" class="filter-btn" data-gcat="hosts"><span lang="en-US">Codex &amp; Antigravity</span><span lang="pt-BR">Codex e Antigravity</span></button>
+      <button type="button" class="filter-btn" data-gcat="safety"><span lang="en-US">Safety &amp; Auto-Improve</span><span lang="pt-BR">Segurança e Auto-Improve</span></button>
+    </div>
+
+    <div class="table-wrap" style="margin-top:8px">
+      <table class="data-table" id="gotchaTable">
+        <thead>
+          <tr>
+            <th><span lang="en-US">Symptom / Exact Error</span><span lang="pt-BR">Sintoma / Erro Exato</span></th>
+            <th><span lang="en-US">Root Cause</span><span lang="pt-BR">Causa Raiz</span></th>
+            <th><span lang="en-US">Exact Fix</span><span lang="pt-BR">Correção Exata</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr data-gcat="windows">
+            <td><code>0xC0E90002</code> · <span lang="en-US">Smart App Control / AV quarantine (<code>logon_binary_missing</code>)</span><span lang="pt-BR">Smart App Control / quarentena de AV (<code>logon_binary_missing</code>)</span></td>
+            <td><span lang="en-US"><code>ai-memory.exe</code> is unsigned through v3.8.3 (SignPath <code>#2772</code>); logon <code>Run</code> key triggers EDR.</span><span lang="pt-BR"><code>ai-memory.exe</code> não tem assinatura até v3.8.3 (SignPath <code>#2772</code>); entrada <code>Run</code> de logon dispara EDR.</span></td>
+            <td><span lang="en-US">Run server in Docker Desktop; pass <code>ai-memory setup --no-service</code>; if native hooks are blocked, move agents to WSL2 (<code>Supported</code>).</span><span lang="pt-BR">Rode o servidor no Docker Desktop; passe <code>ai-memory setup --no-service</code>; se hooks nativos bloquearem, migre para WSL2 (<code>Supported</code>).</span></td>
+          </tr>
+          <tr data-gcat="windows">
+            <td><code>Invalid chunk size line: missing size digit</code></td>
+            <td><span lang="en-US">Consumer security suites (Norton/Avast/AVG Safe AI) rewrite plain HTTP MCP responses for recognized AI apps.</span><span lang="pt-BR">Suítes de segurança (Norton/Avast/AVG Safe AI) reescrevem respostas HTTP do MCP para apps de IA reconhecidos.</span></td>
+            <td><span lang="en-US">Disable the AI network filter (Safe AI) and restart the agent; file exclusions alone do not stop it.</span><span lang="pt-BR">Desative o filtro de rede de IA (Safe AI) e reinicie o agente; exclusão de pasta não resolve.</span></td>
+          </tr>
+          <tr data-gcat="safety">
+            <td><span lang="en-US">Unexpected diff in public <code>ai-kit/root/AGENTS.md</code></span><span lang="pt-BR">Diff inesperado no <code>ai-kit/root/AGENTS.md</code> público</span></td>
+            <td><span lang="en-US"><code>~/.claude/CLAUDE.md</code> and <code>~/.codex/AGENTS.md</code> symlink straight to <code>root/AGENTS.md</code>.</span><span lang="pt-BR"><code>~/.claude/CLAUDE.md</code> e <code>~/.codex/AGENTS.md</code> são symlinks diretos para <code>root/AGENTS.md</code>.</span></td>
+            <td><span lang="en-US">Never run global <code>install-instructions</code> or <code>profile apply</code>; revert via Git diff review and use per-repo <code>.ai-memory.toml</code>.</span><span lang="pt-BR">Nunca rode <code>install-instructions</code> ou <code>profile apply</code> globalmente; reverta no Git e use <code>.ai-memory.toml</code> por repo.</span></td>
+          </tr>
+          <tr data-gcat="hosts">
+            <td><span lang="en-US">Antigravity handoff not visible immediately after closing chat</span><span lang="pt-BR">Handoff do Antigravity não aparece logo ao fechar o chat</span></td>
+            <td><span lang="en-US">Antigravity CLI has no native <code>SessionEnd</code> event; <code>Stop</code> checkpoints appear after 10 min idle.</span><span lang="pt-BR">O Antigravity CLI não tem evento nativo <code>SessionEnd</code>; checkpoints de <code>Stop</code> aparecem após 10 min ocioso.</span></td>
+            <td><span lang="en-US">Run <code>ai-memory finalize-session --agent antigravity-cli</code> or launch via <button type="button" class="term" data-term="workstream"><span lang="en-US">ai-memory run antigravity</span><span lang="pt-BR">ai-memory run antigravity</span></button>.</span><span lang="pt-BR">Rode <code>ai-memory finalize-session --agent antigravity-cli</code> ou abra via <button type="button" class="term" data-term="workstream"><span lang="en-US">ai-memory run antigravity</span><span lang="pt-BR">ai-memory run antigravity</span></button>.</span></td>
+          </tr>
+          <tr data-gcat="hosts">
+            <td><span lang="en-US">Codex hooks ignored or slow tool turns</span><span lang="pt-BR">Hooks do Codex ignorados ou turnos lentos</span></td>
+            <td><span lang="en-US">Codex gates new <code>hooks.json</code> entries behind SHA-256 trust hashes; Orca already runs 9 hooks.</span><span lang="pt-BR">O Codex exige aprovação SHA-256 para entradas novas em <code>hooks.json</code>; o Orca já roda 9 hooks.</span></td>
+            <td><span lang="en-US">Approve new entries in Codex <code>/hooks</code> and time <code>PreToolUse</code>/<code>PostToolUse</code> with both hook binaries active.</span><span lang="pt-BR">Aprove as entradas novas no <code>/hooks</code> do Codex e meça <code>PreToolUse</code>/<code>PostToolUse</code> com ambos os binários ativos.</span></td>
+          </tr>
+          <tr data-gcat="safety">
+            <td><span lang="en-US">Auto-improve writes duplicate rules without asking</span><span lang="pt-BR">Auto-improve grava regras duplicadas sem pedir aprovação</span></td>
+            <td><span lang="en-US"><code>require_approval</code> defaults to <code>false</code>, and <code>patchable_page_prefixes</code> defaults only to <code>_rules/</code> &amp; <code>procedures/</code>.</span><span lang="pt-BR"><code>require_approval</code> vem <code>false</code> por padrão, e <code>patchable_page_prefixes</code> lê só <code>_rules/</code> e <code>procedures/</code>.</span></td>
+            <td><span lang="en-US">Set <code>require_approval = true</code> and include <code>decisions/</code> and <code>gotchas/</code> in <code>patchable_page_prefixes</code>.</span><span lang="pt-BR">Defina <code>require_approval = true</code> e inclua <code>decisions/</code> e <code>gotchas/</code> em <code>patchable_page_prefixes</code>.</span></td>
+          </tr>
+          <tr data-gcat="safety">
+            <td><span lang="en-US">Corrupted SQLite or Git lock errors when syncing 2 PCs</span><span lang="pt-BR">SQLite corrompido ou erro de lock Git ao sincronizar 2 PCs</span></td>
+            <td><span lang="en-US">Two running <code>ai-memory</code> servers pointed at the same synced <code>&lt;data_dir&gt;</code> (Git, OneDrive, or Dropbox).</span><span lang="pt-BR">Dois servidores <code>ai-memory</code> ativos apontando para o mesmo <code>&lt;data_dir&gt;</code> sincronizado (Git, OneDrive ou Dropbox).</span></td>
+            <td><span lang="en-US">Enforce 1 server per <code>&lt;data_dir&gt;</code>: use 1 remote HTTPS server (Option A), <code>ai-memory-wikisync</code> (Option B), or separate local servers (Option C).</span><span lang="pt-BR">Mantenha 1 servidor por <code>&lt;data_dir&gt;</code>: use 1 servidor HTTPS remoto (Opção A), <code>ai-memory-wikisync</code> (Opção B) ou servidores locais isolados (Opção C).</span></td>
+          </tr>
+          <tr data-gcat="safety">
+            <td><span lang="en-US">Managed work PC blocks unsigned binaries, Docker Hub, or outbound tunnels (EDR / SecOps)</span><span lang="pt-BR">PC corporativo bloqueia binários sem assinatura, Docker Hub ou túneis externos (EDR / SecOps)</span></td>
+            <td><span lang="en-US"><code>ai-memory</code> is not approved corporate software; hooks spawning <code>ai-memory.exe</code> or external VPS traffic trigger DLP/EDR.</span><span lang="pt-BR">O <code>ai-memory</code> não é software corporativo aprovado; hooks executando <code>ai-memory.exe</code> ou tráfego a VPS disparam DLP/EDR.</span></td>
+            <td><span lang="en-US">Switch to <strong>Path 2</strong> (above) for plain Markdown + Git parity on both PCs, or run Phase 0 on your personal PC only.</span><span lang="pt-BR">Adote o <strong>Caminho 2</strong> (acima) para paridade em Markdown + Git nos dois PCs, ou teste a Fase 0 apenas no PC pessoal.</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="glossary">
+    <p class="eyebrow">
+      <span lang="en-US">Reference Layer · 11 Domain Terms</span>
+      <span lang="pt-BR">Camada de Referência · 11 Termos de Domínio</span>
+    </p>
+    <h2>
+      <span lang="en-US">Searchable Glossary</span>
+      <span lang="pt-BR">Glossário Pesquisável</span>
+    </h2>
+    <p class="prose">
+      <span lang="en-US">Every dotted-underline term in this document opens an inline definition and jumps here. Filter by category or search in either language.</span>
+      <span lang="pt-BR">Todo termo com sublinhado pontilhado neste documento abre uma definição rápida e aponta para cá. Filtre por categoria ou busque nos dois idiomas.</span>
+    </p>
+
+    <div class="glossary-controls">
+      <input type="search" id="glossSearch" class="glossary-search" data-placeholder-en="Filter terms, e.g. RRF, handoff, trust_class, OKF..." data-placeholder-pt="Filtrar termos, ex: RRF, handoff, trust_class, OKF...">
+      <div class="filter-bar" style="margin-bottom:0" role="group" id="glossCats">
+        <button type="button" class="filter-btn active" data-cat="all"><span lang="en-US">All</span><span lang="pt-BR">Todos</span></button>
+        <button type="button" class="filter-btn" data-cat="architecture"><span lang="en-US">Architecture</span><span lang="pt-BR">Arquitetura</span></button>
+        <button type="button" class="filter-btn" data-cat="retrieval"><span lang="en-US">Retrieval</span><span lang="pt-BR">Busca</span></button>
+        <button type="button" class="filter-btn" data-cat="continuity"><span lang="en-US">Continuity</span><span lang="pt-BR">Continuidade</span></button>
+        <button type="button" class="filter-btn" data-cat="security"><span lang="en-US">Security</span><span lang="pt-BR">Segurança</span></button>
+        <button type="button" class="filter-btn" data-cat="windows"><span lang="en-US">Windows</span><span lang="pt-BR">Windows</span></button>
+      </div>
+    </div>
+
+    <div class="glossary-grid" id="glossGrid"></div>
+  </section>
+</main>
+
+<div class="popover" id="popover" role="tooltip"></div>
+
+<script>
+const root = document.documentElement;
+const both = ([en, pt], tag = 'span') => `<${tag} lang="en-US">${en}</${tag}><${tag} lang="pt-BR">${pt}</${tag}>`;
+
+const TITLES = {
+  'en-US': 'Evolving the Feedback Framework with ai-memory',
+  'pt-BR': 'Evoluindo o Framework de Feedback com ai-memory'
+};
+
+function syncDynamicLanguage(language) {
+  document.title = TITLES[language] || TITLES['en-US'];
+  document.querySelectorAll('[data-placeholder-en][data-placeholder-pt]').forEach(el => {
+    el.placeholder = el.dataset[language === 'pt-BR' ? 'placeholderPt' : 'placeholderEn'];
+  });
+  updateStepCounter();
+  if (activePopTerm) showPop(activePopTerm);
+}
+
+function switchLanguage(language) {
+  const seen = [...document.body.querySelectorAll(`[lang="${root.lang}"]`)].find(el => el.getBoundingClientRect().bottom > 80);
+  const twin = seen && [seen.nextElementSibling, seen.previousElementSibling].find(el => el?.getAttribute('lang') === language);
+  const top = seen?.getBoundingClientRect().top;
+  root.lang = language;
+  syncDynamicLanguage(language);
+  if (twin) scrollBy({ top: twin.getBoundingClientRect().top - top, behavior: 'instant' });
+}
+
+document.querySelectorAll('.switch input').forEach(inp => {
+  inp.checked = inp.value === (inp.name === 'language' ? root.lang : (root.dataset.theme || 'system'));
+});
+document.addEventListener('change', e => {
+  const { name, value } = e.target;
+  if (name === 'language') switchLanguage(value);
+  else if (name === 'theme') root.dataset.theme = value;
+  else return;
+  try { localStorage.setItem(`visual-doc-${name}`, value); } catch {}
+});
+
+const progress = document.getElementById('progress');
+const navAnchors = [...document.querySelectorAll('.nav-links a')];
+const sections = [...document.querySelectorAll('main > section')];
+window.addEventListener('scroll', () => {
+  const max = document.documentElement.scrollHeight - window.innerHeight;
+  progress.style.width = max > 0 ? `${Math.min(100, (scrollY / max) * 100)}%` : '0%';
+  const y = scrollY + 110;
+  let currentId = sections[0].id;
+  for (const sec of sections) {
+    if (sec.offsetTop <= y) currentId = sec.id;
+  }
+  navAnchors.forEach(a => a.classList.toggle('active', a.getAttribute('href') === `#${currentId}`));
+}, { passive: true });
+
+const LAYERS = {
+  harnesses: {
+    badge: ['LAYER 1 · HARNESSES', 'CAMADA 1 · AGENTES'],
+    color: 'var(--indigo)',
+    soft: 'var(--indigo-soft)',
+    title: ['Active Harnesses (Native Windows)', 'Agentes Ativos (Windows Nativo)'],
+    plain: [
+      'Your daily coding CLIs emit silent lifecycle hooks and call a trimmed 12-tool MCP profile without changing how you work.',
+      'Seus CLIs diários emitem hooks silenciosos e chamam um perfil enxuto de 12 ferramentas MCP sem mudar sua rotina.'
+    ],
+    tech: [
+      'claude.exe, codex.exe (v0.180.0 standalone), and agy.exe run natively on Windows; each already executes ~/.orca/agent-hooks/ on tool events.',
+      'claude.exe, codex.exe (v0.180.0 standalone) e agy.exe rodam nativamente no Windows; cada um já executa ~/.orca/agent-hooks/ em eventos de ferramenta.'
+    ],
+    plainItems: [
+      [['Claude Code', 'Claude Code'], ['12 hook events + session-aware stdio MCP bridge + optional direct-launch workstream attach.', '12 eventos de hook + ponte MCP stdio por sessão + anexo opcional em execuções diretas.']],
+      [['Codex CLI 0.180', 'Codex CLI 0.180'], ['Native SessionEnd (since 0.145) + Interrupt hook; approve new hook hashes in /hooks.', 'SessionEnd nativo (desde 0.145) + hook Interrupt; aprove os novos hashes em /hooks.']],
+      [['Antigravity CLI', 'Antigravity CLI'], ['Transcript-backed prompt capture + Stop turn-checkpoints (10-min idle visibility) + chained statusLine observer.', 'Captura de prompts via transcript + checkpoints de Stop (visíveis após 10 min ocioso) + statusLine encadeada.']]
+    ],
+    techItems: [
+      [['Hook Coexistence', 'Coexistência de Hooks'], ['ai-memory install-hooks merges alongside ~/.orca/agent-hooks/ and chains existing Antigravity statusLine commands.', 'ai-memory install-hooks mescla ao lado de ~/.orca/agent-hooks/ e encadeia comandos existentes na statusLine do Antigravity.']],
+      [['Context Hygiene', 'Higiene de Contexto'], ['Use --tool-profile core (12 tools vs 27) and hold off installing ai-memory\'s 7 bundled skills on top of your 47–51 skills.', 'Use --tool-profile core (12 tools contra 27) e adie instalar as 7 skills do ai-memory sobre suas 47–51 skills atuais.']],
+      [['Antigravity SessionEnd Gap', 'Lacuna de SessionEnd no Antigravity'], ['No native conversation-end hook; close immediately with ai-memory finalize-session --agent antigravity-cli or ai-memory run antigravity.', 'Sem hook nativo de fim de conversa; feche na hora com ai-memory finalize-session --agent antigravity-cli ou ai-memory run antigravity.']]
+    ]
+  },
+  memory: {
+    badge: ['PLANE 1 · OPERATIONAL', 'PLANO 1 · OPERACIONAL'],
+    color: 'var(--teal)',
+    soft: 'var(--teal-soft)',
+    title: ['Operational Memory Plane (ai-memory)', 'Plano de Memória Operacional (ai-memory)'],
+    plain: [
+      'Captures sessions automatically, passes work cleanly from Claude to Codex or Antigravity, and makes project decisions searchable in milliseconds.',
+      'Captura sessões automaticamente, transfere trabalho do Claude para o Codex ou Antigravity e torna decisões pesquisáveis em milissegundos.'
+    ],
+    tech: [
+      'Single Rust binary (~180k prod / ~629k test LOC, unsafe forbidden) running in Docker Desktop on 127.0.0.1:49374 with bearer auth, OKF v0.3 Git wiki truth, and rebuildable SQLite FTS5/graph index.',
+      'Binário Rust único (~180k linhas prod / ~629k testes, sem unsafe) rodando no Docker Desktop em 127.0.0.1:49374 com token bearer, wiki Git OKF v0.3 como fonte da verdade e índice SQLite FTS5/grafo reconstruível.'
+    ],
+    plainItems: [
+      [['Zero-LLM Baseline', 'Base Zero-LLM'], ['0.953 hit@5 on LongMemEval-S (v3.5.0) and 7–10 ms coding-v1 search with zero API keys.', '0,953 de hit@5 no LongMemEval-S (v3.5.0) e busca de 7–10 ms no coding-v1 sem chave de API.']],
+      [['Cross-Agent Continuity', 'Continuidade Entre Agentes'], ['Typed claim-once handoffs plus ai-memory run workstreams carrying local native transcript projections.', 'Handoffs tipados de consumo único e workstreams ai-memory run levando projeções locais do histórico nativo.']],
+      [['Reversible Aging', 'Envelhecimento Reversível'], ['Access-weighted retention, extractive compaction, and supersede-not-delete via Git + restore-page.', 'Retenção ponderada por acesso, compactação extrativa e substituição sem exclusão via Git + restore-page.']]
+    ],
+    techItems: [
+      [['Anti-Poisoning', 'Antienvenenamento'], ['Immutable trust_class (operator_authored vs tool_result 0.85x demotion) blocks uncorroborated tool results from _rules/.', 'trust_class imutável (operator_authored vs tool_result com peso 0,85x) impede que saídas de ferramentas virem _rules/.']],
+      [['Opt-in Auto-Improve', 'Auto-Improve Opcional'], ['Set require_approval = true, patchable_page_prefixes = ["_rules/","procedures/","decisions/","gotchas/"], builtin = "structure".', 'Defina require_approval = true, patchable_page_prefixes = ["_rules/","procedures/","decisions/","gotchas/"] e builtin = "structure".']],
+      [['Windows Runtime Reality', 'Realidade no Windows'], ['Native ai-memory.exe is Experimental and unsigned through v3.8.3 (SignPath #2772); Docker Desktop Scenario B avoids AV/service traps.', 'O ai-memory.exe nativo é Experimental e sem assinatura até a v3.8.3 (SignPath #2772); Docker Desktop (Cenário B) evita armadilhas de AV e serviço.']]
+    ]
+  },
+  governance: {
+    badge: ['PLANE 2 · GOVERNANCE', 'PLANO 2 · GOVERNANÇA'],
+    color: 'var(--amber)',
+    soft: 'var(--amber-soft)',
+    title: ['Meta-Workflow Governance (ai-kit + ~/.agents)', 'Governança de Fluxos (ai-kit + ~/.agents)'],
+    plain: [
+      'Stays in charge of improving how your agents work — editing skills and global rules only after your explicit review in render-view.',
+      'Continua responsável por evoluir como seus agentes trabalham — alterando skills e regras globais só após sua aprovação no render-view.'
+    ],
+    tech: [
+      'Slimmed /close logs only meta-workflow friction into ~/.agents/observations/; /improve combines those notes with ai-memory MCP queries over _rules/, procedures/, and gotchas/.',
+      'Um /close enxuto grava apenas atritos de processo em ~/.agents/observations/; /improve cruza essas notas com consultas MCP ao ai-memory em _rules/, procedures/ e gotchas/.'
+    ],
+    plainItems: [
+      [['Why ai-memory Cannot Replace It', 'Por Que o ai-memory Não Substitui'], ['ai-memory explicitly targets project wiki pages, not SKILL.md packages; its AGENTS.md rule-promotion design is unimplemented.', 'O ai-memory foca páginas de wiki por projeto, não pacotes SKILL.md; seu design de promoção para AGENTS.md não está implementado.']],
+      [['80%+ Less Noise', '80%+ Menos Ruído'], ['Moving session logs and domain facts to Plane 1 stops another 1,305-note backlog with a 4.4% Round-1 yield.', 'Mover logs de sessão e fatos de domínio para o Plano 1 evita outro acúmulo de 1.305 notas com 4,4% de aproveitamento na Rodada 1.']],
+      [['Retire Manual Chores', 'Aposente Tarefas Manuais'], ['consolidate-sessions and empty ~/.agents/memory/ shells become unnecessary once ./sessions/ stops growing daily.', 'consolidate-sessions e pastas vazias em ~/.agents/memory/ deixam de ser necessários quando ./sessions/ parar de crescer diariamente.']]
+    ],
+    techItems: [
+      [['Schema Alignment', 'Alinhamento de Schema'], ['Restore the Disposition column in yyyyMMdd_observations.csv and enforce a 5-field YAML header matching feedback.md.', 'Restaure a coluna Disposition em yyyyMMdd_observations.csv e adote cabeçalho YAML de 5 campos alinhado ao feedback.md.']],
+      [['Signal Bridge', 'Ponte de Sinais'], ['Query memory_recent(path_prefix: "_rules/") and _pending/auto-improve/ during /improve to promote recurring workarounds into skills.', 'Consulte memory_recent(path_prefix: "_rules/") e _pending/auto-improve/ no /improve para transformar retrabalhos recorrentes em skills.']],
+      [['Audit Trail Intact', 'Trilha de Auditoria Intacta'], ['Preserve BACKLOG.md, REVIEW.md, render-view decision rounds, and applied/*.patch receipts unchanged.', 'Preserve BACKLOG.md, REVIEW.md, rodadas de decisão no render-view e recibos applied/*.patch sem alteração.']]
+    ]
+  },
+  boundary: {
+    badge: ['ISOLATION BOUNDARY', 'FRONTEIRA DE ISOLAMENTO'],
+    color: 'var(--crimson)',
+    soft: 'var(--crimson-soft)',
+    title: ['Public / Private Isolation Boundary', 'Fronteira Público / Privado'],
+    plain: [
+      'Protects your public ai-kit repository and private client work from accidental leaks when automatic memory hooks turn on.',
+      'Protege seu repositório público ai-kit e projetos privados contra vazamentos acidentais quando os hooks automáticos forem ativados.'
+    ],
+    tech: [
+      'sync-skills.py symlinks ~/.claude/CLAUDE.md, ~/.codex/AGENTS.md, and ~/.agents/AGENTS.md directly to public ai-kit/root/AGENTS.md (7,292 B).',
+      'sync-skills.py aponta ~/.claude/CLAUDE.md, ~/.codex/AGENTS.md e ~/.agents/AGENTS.md por symlink direto para o arquivo público ai-kit/root/AGENTS.md (7.292 B).'
+    ],
+    plainItems: [
+      [['Critical Symlink Guardrail', 'Bloqueio Crítico de Symlink'], ['Never run ai-memory install-instructions or profile apply against global symlinked instruction files.', 'Nunca rode ai-memory install-instructions nem profile apply nos arquivos globais ligados por symlink.']],
+      [['Workspace Isolation', 'Isolamento por Workspace'], ['Set [profile] share = "workspace" so work, personal, and public habits never mix across projects.', 'Configure [profile] share = "workspace" para que hábitos de trabalho, pessoais e públicos nunca se misturem.']],
+      [['Per-Repo Opt-Outs', 'Opt-Outs por Repositório'], ['Put [profile] contribute = false and [capture] ignore_paths in .ai-memory.toml for NDA repos and public ai-kit.', 'Adicione [profile] contribute = false e [capture] ignore_paths em .ai-memory.toml para repos sob NDA e o ai-kit público.']]
+    ],
+    techItems: [
+      [['Why It Bites', 'Por Que É Perigoso'], ['ai-memory installers preserve symlinks and edit target bytes in place — mutating your tracked ai-kit working tree directly.', 'Os instaladores do ai-memory preservam symlinks e alteram o arquivo alvo no lugar — modificando direto a árvore versionada do ai-kit.']],
+      [['Client-Side Exclusions', 'Exclusões no Cliente'], ['Only native ai-memory.exe hook commands enforce [capture] ignore_paths before spooling; legacy .ps1/.sh fallbacks do not.', 'Apenas os hooks nativos ai-memory.exe aplicam [capture] ignore_paths antes do spool; os fallbacks .ps1/.sh não aplicam.']],
+      [['Public Hygiene', 'Higiene Pública'], ['Keep ai-kit docs free of usernames, private repo names, and secrets at all times.', 'Mantenha os documentos do ai-kit sempre livres de nomes de usuário, repositórios privados e credenciais.']]
+    ]
+  }
+};
+
+let activeLayer = 'memory';
+let activeDepth = 'plain';
+
+function renderInspector() {
+  const d = LAYERS[activeLayer];
+  const badge = document.getElementById('insBadge');
+  badge.innerHTML = both(d.badge);
+  badge.style.background = d.soft;
+  badge.style.color = d.color;
+  document.getElementById('insTitle').innerHTML = both(d.title);
+  document.getElementById('insSummary').innerHTML = both(activeDepth === 'plain' ? d.plain : d.tech);
+  const items = activeDepth === 'plain' ? d.plainItems : d.techItems;
+  document.getElementById('insDetails').innerHTML = items.map(([k, v]) => `<li><strong>${both(k)}</strong>${both(v)}</li>`).join('');
+  document.querySelectorAll('.strata-node').forEach(node => {
+    const plate = node.querySelector('.strata-plate');
+    const isSel = node.dataset.layer === activeLayer;
+    plate.setAttribute('stroke-width', isSel ? '3' : '1.5');
+    plate.setAttribute('opacity', isSel ? '1' : '0.68');
+  });
+}
+
+document.querySelectorAll('.strata-node').forEach(node => {
+  node.addEventListener('click', () => { activeLayer = node.dataset.layer; renderInspector(); });
+  node.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); activeLayer = node.dataset.layer; renderInspector(); } });
+});
+document.querySelectorAll('.depth-toggle button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    activeDepth = btn.dataset.depth;
+    document.querySelectorAll('.depth-toggle button').forEach(b => b.classList.toggle('active', b === btn));
+    renderInspector();
+  });
+});
+renderInspector();
+
+const LENSES = {
+  silos: {
+    hazard: false,
+    text: [
+      'Memory Silos: Claude holds 27 isolated memory files (54 KB), Antigravity holds 98 brain dirs and 100 SQLite summaries, and Codex holds 2,603 threads (1.08 GB) with 0 extracted memories. None share context.',
+      'Silos de Memória: o Claude guarda 27 arquivos isolados (54 KB), o Antigravity guarda 98 pastas brain e 100 resumos SQLite, e o Codex acumula 2.603 threads (1,08 GB) com 0 memórias extraídas. Nenhum compartilha contexto.'
+    ],
+    highlight: ['node-claude', 'node-codex', 'node-gemini']
+  },
+  skills: {
+    hazard: false,
+    text: [
+      'Skill & MCP Drift: 23 ai-kit skills sync cleanly, but 24 AWS skills are duplicated as full copies in both ~/.agents/skills and ~/.claude/skills, 4 third-party skills are missing from Claude Code, and MCP configs split across 3 Gemini files plus Codex.',
+      'Deriva de Skills e MCP: as 23 skills do ai-kit sincronizam bem, mas 24 skills AWS estão duplicadas em ~/.agents/skills e ~/.claude/skills, 4 skills externas faltam no Claude Code e os MCPs se espalham por 3 arquivos do Gemini e pelo Codex.'
+    ],
+    highlight: ['node-claude', 'node-agents', 'node-gemini']
+  },
+  orca: {
+    hazard: false,
+    text: [
+      'Existing Orca Hooks: ~/.orca/agent-hooks/ already runs across Claude (16 events), Codex (9 events, SHA-256 trusted), and Antigravity (4 events + title). ai-memory merges beside Orca, so verify PreToolUse/PostToolUse latency on Windows.',
+      'Hooks Atuais do Orca: ~/.orca/agent-hooks/ já roda no Claude (16 eventos), Codex (9 eventos com SHA-256) e Antigravity (4 eventos + title). O ai-memory se mescla ao lado dele, então vale medir a latência de PreToolUse/PostToolUse no Windows.'
+    ],
+    highlight: ['node-claude', 'node-codex', 'node-gemini']
+  },
+  hazard: {
+    hazard: true,
+    text: [
+      'Public-Repo Symlink Trap: ~/.claude/CLAUDE.md, ~/.codex/AGENTS.md, and ~/.agents/AGENTS.md symlink directly to public ai-kit/root/AGENTS.md. Never let ai-memory install-instructions or profile apply edit those 3 global paths.',
+      'Armadilha dos Symlinks: ~/.claude/CLAUDE.md, ~/.codex/AGENTS.md e ~/.agents/AGENTS.md são symlinks diretos para o ai-kit/root/AGENTS.md público. Nunca deixe ai-memory install-instructions ou profile apply gravarem nesses 3 caminhos globais.'
+    ],
+    highlight: ['node-claude', 'node-codex', 'node-agents']
+  }
+};
+
+function setLens(lens) {
+  const cfg = LENSES[lens];
+  document.querySelectorAll('.filter-btn[data-lens]').forEach(b => b.classList.toggle('active', b.dataset.lens === lens));
+  const cap = document.getElementById('lensCaption');
+  cap.innerHTML = both(cfg.text);
+  cap.classList.toggle('hazard', cfg.hazard);
+  ['node-claude', 'node-codex', 'node-agents', 'node-gemini'].forEach(id => {
+    const rect = document.querySelector(`#${id} rect`);
+    const hit = cfg.highlight.includes(id);
+    rect.setAttribute('stroke', hit ? (cfg.hazard ? 'var(--crimson)' : 'var(--indigo)') : 'var(--border)');
+    rect.setAttribute('stroke-width', hit ? '2.5' : '1.5');
+  });
+  ['w-claude-kit', 'w-codex-kit', 'w-agents-kit'].forEach(id => {
+    const el = document.getElementById(id);
+    el.setAttribute('stroke', lens === 'hazard' ? 'var(--crimson)' : 'var(--border-strong)');
+    el.setAttribute('stroke-width', lens === 'hazard' ? '3' : '2');
+  });
+}
+document.querySelectorAll('.filter-btn[data-lens]').forEach(b => b.addEventListener('click', () => setLens(b.dataset.lens)));
+setLens('silos');
+
+const OPTIONS = {
+  manual: {
+    title: ['Option 1 · Keep Manual (/close + /improve only)', 'Opção 1 · Manter Manual (só /close + /improve)'],
+    desc: [
+      'Zero new infrastructure, but every cross-harness switch stays manual and your observation queue grows faster than batch reviews.',
+      'Zero infraestrutura nova, mas toda troca de agente continua manual e a fila de observações cresce mais rápido que as revisões.'
+    ],
+    outcomes: [
+      [['Claude → Codex Switch', 'Troca Claude → Codex'], ['Manual: you must run /close before quitting and point Codex at LOGS.md. Quota cutoffs lose context.', 'Manual: você precisa rodar /close antes de sair e apontar o LOGS.md no Codex. Limites de cota perdem contexto.']],
+      [['3x Linter Rewrite Friction', 'Atrito do Linter Reescrito 3x'], ['Buried as raw prose inside 1,305 mixed observations — waits weeks for the next manual /improve batch.', 'Soterrado como texto solto entre 1.305 observações mistas — espera semanas pela próxima rodada manual do /improve.']],
+      [['Instruction Safety', 'Segurança das Instruções'], ['High: owner-approved patches only, zero risk of automated symlink mutation.', 'Alta: só patches aprovados pelo dono, risco zero de alteração automática nos symlinks.']]
+    ],
+    bars: [
+      [['Cross-Agent Recall', 'Busca Entre Agentes'], 18, 'var(--crimson)'],
+      [['Skill Governance', 'Governança de Skills'], 88, 'var(--teal)'],
+      [['Low Manual Tax', 'Baixo Esforço Manual'], 25, 'var(--crimson)'],
+      [['Operational Simplicity', 'Simplicidade Operacional'], 95, 'var(--teal)']
+    ]
+  },
+  aimem: {
+    title: ['Option 2 · Replace Entirely with ai-memory', 'Opção 2 · Substituir Tudo pelo ai-memory'],
+    desc: [
+      'Eliminates agent silos and manual session logs, but drops structured skill evolution and leaves root/AGENTS.md governance unowned.',
+      'Elimina os silos de agentes e logs manuais, mas abandona a evolução de skills e deixa a governança do root/AGENTS.md sem dono.'
+    ],
+    outcomes: [
+      [['Claude → Codex Switch', 'Troca Claude → Codex'], ['Automatic: hooks + claim-once handoff + ai-memory run carry context with zero manual /close.', 'Automática: hooks + handoff de uso único + ai-memory run transferem o contexto sem rodar /close.']],
+      [['3x Linter Rewrite Friction', 'Atrito do Linter Reescrito 3x'], ['May draft a project procedures/ wiki page, but never refactors the broken SKILL.md or runs portability checks.', 'Pode gerar uma página procedures/ na wiki, mas nunca refatora o SKILL.md nem roda checagens de portabilidade.']],
+      [['Instruction Safety', 'Segurança das Instruções'], ['Medium-Low with defaults: auto-improve auto-approves by default and global install-instructions writes into public ai-kit.', 'Média-baixa no padrão: auto-improve aprova sozinho e install-instructions global grava no ai-kit público.']]
+    ],
+    bars: [
+      [['Cross-Agent Recall', 'Busca Entre Agentes'], 94, 'var(--teal)'],
+      [['Skill Governance', 'Governança de Skills'], 22, 'var(--crimson)'],
+      [['Low Manual Tax', 'Baixo Esforço Manual'], 90, 'var(--teal)'],
+      [['Operational Simplicity', 'Simplicidade Operacional'], 62, 'var(--amber)']
+    ]
+  },
+  hybrid: {
+    title: ['Option 3 · Two-Plane Hybrid (Recommended)', 'Opção 3 · Híbrido em Dois Planos (Recomendada)'],
+    desc: [
+      'ai-memory owns automatic capture, search, and handoffs in Docker (12 core tools, zero-LLM first); slimmed /close + /improve + render-view owns skill and AGENTS.md patches.',
+      'O ai-memory assume captura, busca e handoffs no Docker (12 tools core, zero-LLM primeiro); /close enxuto + /improve + render-view cuidam dos patches de skills e AGENTS.md.'
+    ],
+    outcomes: [
+      [['Claude → Codex Switch', 'Troca Claude → Codex'], ['Automatic: silent capture + claim-once handoffs across Claude, Codex, and Antigravity at 7–10 ms search latency.', 'Automática: captura silenciosa + handoffs de uso único entre Claude, Codex e Antigravity com busca em 7–10 ms.']],
+      [['3x Linter Rewrite Friction', 'Atrito do Linter Reescrito 3x'], ['Captured in ai-memory procedures/ AND surfaced cleanly to /improve → render-view → permanent SKILL.md fix.', 'Registrado em procedures/ do ai-memory e levado de forma limpa para /improve → render-view → correção fixa no SKILL.md.']],
+      [['Instruction Safety', 'Segurança das Instruções'], ['High: global symlinks untouched, NDA repos opted out via .ai-memory.toml, owner approval required for skills and rules.', 'Alta: symlinks globais intactos, repos NDA fora via .ai-memory.toml e aprovação humana obrigatória para skills e regras.']]
+    ],
+    bars: [
+      [['Cross-Agent Recall', 'Busca Entre Agentes'], 94, 'var(--teal)'],
+      [['Skill Governance', 'Governança de Skills'], 96, 'var(--teal)'],
+      [['Low Manual Tax', 'Baixo Esforço Manual'], 84, 'var(--teal)'],
+      [['Operational Simplicity', 'Simplicidade Operacional'], 76, 'var(--indigo)']
+    ]
+  }
+};
+
+function renderOption(key) {
+  const o = OPTIONS[key];
+  document.querySelectorAll('.option-tab').forEach(t => {
+    const on = t.dataset.opt === key;
+    t.classList.toggle('active', on);
+    t.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
+  document.getElementById('optTitle').innerHTML = both(o.title);
+  document.getElementById('optDesc').innerHTML = both(o.desc);
+  document.getElementById('optOutcomes').innerHTML = o.outcomes.map(([k, v]) => `<li><strong>${both(k)}</strong>${both(v)}</li>`).join('');
+  document.getElementById('optBars').innerHTML = o.bars.map(([label, pct, col]) => `
+    <div class="score-row">
+      <span>${both(label)}</span>
+      <div class="bar-bg"><div class="bar-fill" style="width:${pct}%;background:${col}"></div></div>
+      <strong style="text-align:right;font-variant-numeric:tabular-nums">${pct}%</strong>
+    </div>`).join('');
+}
+document.querySelectorAll('.option-tab').forEach(t => t.addEventListener('click', () => renderOption(t.dataset.opt)));
+renderOption('hybrid');
+
+const STEPS = [
+  {
+    path: 'p0', color: 'var(--teal)',
+    title: ['1. Silent Capture in Claude Code', '1. Captura Silenciosa no Claude Code'],
+    sub: ['Hooks spool prompts & tool calls past privacy sanitizer (zero LLM).', 'Hooks gravam prompts e chamadas após o sanitizador (zero LLM).'],
+    caption: ['Claude Code hooks fire alongside Orca. Native capture sanitizes payloads and tags operator_authored vs tool_result provenance before storing.', 'Os hooks do Claude Code rodam ao lado do Orca. A captura nativa sanitiza os dados e marca a procedência operator_authored vs tool_result antes de salvar.']
+  },
+  {
+    path: 'p1', color: 'var(--teal)',
+    title: ['2. SessionEnd Compiles Wiki + Baton', '2. SessionEnd Compila Wiki e Bastão'],
+    sub: ['Writes sessions/&lt;id&gt;.md and opens 1 claim-once handoff automatically.', 'Gera sessions/&lt;id&gt;.md e abre 1 handoff de consumo único automaticamente.'],
+    caption: ['At SessionEnd, the single SQLite writer commits sessions/&lt;id&gt;.md into the Git wiki and creates 1 claim-once handoff baton.', 'No SessionEnd, o escritor único SQLite commita sessions/&lt;id&gt;.md na wiki Git e cria 1 bastão de handoff de uso único.']
+  },
+  {
+    path: 'p2', color: 'var(--teal)',
+    title: ['3. Codex Resumes Without Re-Explaining', '3. Codex Retoma Sem Reexplicar Nada'],
+    sub: ['SessionStart claims the baton; memory_query answers in 7–10 ms.', 'SessionStart consome o bastão; memory_query responde em 7–10 ms.'],
+    caption: ['Opening Codex CLI in the same directory claims that baton once and queries prior decisions in 7–10 ms with no manual LOGS.md pointer.', 'Abrir o Codex CLI na mesma pasta consome o bastão uma vez e consulta decisões anteriores em 7–10 ms sem apontar LOGS.md manualmente.']
+  },
+  {
+    path: 'p3', color: 'var(--amber)',
+    title: ['4. Friction Signals Feed /improve', '4. Atritos Alimentam o /improve'],
+    sub: ['Slim /close logs the 3x linter rewrite; /improve also checks procedures/.', '/close enxuto grava o linter reescrito 3x; /improve consulta procedures/.'],
+    caption: ['Only meta-workflow friction (rewriting the same linter 3 times) enters ~/.agents/observations/; /improve cross-checks ai-memory procedures/.', 'Só atritos de fluxo (reescrever o mesmo linter 3 vezes) vão para ~/.agents/observations/; o /improve cruza isso com procedures/ do ai-memory.']
+  },
+  {
+    path: 'p4', color: 'var(--amber)',
+    title: ['5. Owner Approves Permanent Skill Fix', '5. Dono Aprova Correção Definitiva na Skill'],
+    sub: ['render-view decision round lands the bundled script cleanly in SKILL.md.', 'A rodada no render-view aplica o script integrado com segurança no SKILL.md.'],
+    caption: ['You review evidence in render-view and explicitly authorize patching SKILL.md — keeping Plane 2 human-gated and public-safe.', 'Você revisa as evidências no render-view e autoriza o patch no SKILL.md — mantendo o Plano 2 sob aprovação humana e seguro para o repo público.']
+  }
+];
+
+document.getElementById('stepRail').innerHTML = STEPS.map((s, i) => `
+  <button type="button" class="step-item${i === 0 ? ' active' : ''}" data-step="${i}">
+    <strong>${both(s.title)}</strong>
+    <span class="step-sub">${both(s.sub)}</span>
+  </button>`).join('');
+
+let curStep = 0;
+let playing = false;
+let speed = 1;
+let rafId = null;
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const packet = document.getElementById('packet');
+
+function updateStepCounter() {
+  const isPt = root.lang === 'pt-BR';
+  document.getElementById('stepCounter').textContent = isPt ? `Passo ${curStep + 1} / ${STEPS.length}` : `Step ${curStep + 1} / ${STEPS.length}`;
+}
+
+function setPlayLabel() {
+  document.getElementById('btnPlay').innerHTML = playing ? both(['Pause', 'Pausar']) : both(['Play', 'Iniciar']);
+}
+
+function renderStep(idx, animatePacket) {
+  curStep = (idx + STEPS.length) % STEPS.length;
+  const s = STEPS[curStep];
+  updateStepCounter();
+  document.getElementById('seqCaption').innerHTML = both(s.caption);
+  document.querySelectorAll('.step-item').forEach((b, i) => b.classList.toggle('active', i === curStep));
+  STEPS.forEach((st, i) => {
+    const el = document.getElementById(st.path);
+    el.setAttribute('stroke', i === curStep ? st.color : 'var(--border-strong)');
+    el.setAttribute('stroke-width', i === curStep ? '3.5' : '2');
+  });
+  packet.setAttribute('fill', s.color);
+  const pathEl = document.getElementById(s.path);
+  const len = pathEl.getTotalLength();
+  if (!animatePacket || reducedMotion) {
+    const pt = pathEl.getPointAtLength(len * 0.55);
+    packet.setAttribute('cx', pt.x);
+    packet.setAttribute('cy', pt.y);
+    return;
+  }
+  cancelAnimationFrame(rafId);
+  const start = performance.now();
+  const dur = 1600 / speed;
+  function tick(now) {
+    const t = Math.min(1, (now - start) / dur);
+    const pt = pathEl.getPointAtLength(len * t);
+    packet.setAttribute('cx', pt.x);
+    packet.setAttribute('cy', pt.y);
+    if (t < 1) rafId = requestAnimationFrame(tick);
+    else if (playing) renderStep(curStep + 1, true);
+  }
+  rafId = requestAnimationFrame(tick);
+}
+
+document.getElementById('btnPlay').addEventListener('click', () => {
+  playing = !playing;
+  setPlayLabel();
+  if (playing) renderStep(curStep, true);
+  else cancelAnimationFrame(rafId);
+});
+document.getElementById('btnPrev').addEventListener('click', () => { playing = false; setPlayLabel(); renderStep(curStep - 1, true); });
+document.getElementById('btnNext').addEventListener('click', () => { playing = false; setPlayLabel(); renderStep(curStep + 1, true); });
+document.getElementById('btnSpeed').addEventListener('click', e => {
+  speed = speed === 1 ? 1.75 : speed === 1.75 ? 0.65 : 1;
+  e.currentTarget.innerHTML = `<code>${speed}x</code>`;
+});
+document.querySelectorAll('.step-item').forEach(btn => {
+  btn.addEventListener('click', () => { playing = false; setPlayLabel(); renderStep(Number(btn.dataset.step), true); });
+});
+renderStep(0, false);
+
+const LAB_IDS = ['f_core', 'f_keep_improve', 'f_llm_gated', 'f_profile', 'f_all_tools', 'f_global_instr'];
+const PRESETS = {
+  phase0: { f_core: true, f_keep_improve: true, f_llm_gated: false, f_profile: false, f_all_tools: false, f_global_instr: false },
+  phase1: { f_core: true, f_keep_improve: true, f_llm_gated: true, f_profile: true, f_all_tools: false, f_global_instr: false },
+  kitchen: { f_core: true, f_keep_improve: false, f_llm_gated: true, f_profile: true, f_all_tools: true, f_global_instr: true }
+};
+
+function setGauge(valId, barId, pct, color) {
+  document.getElementById(valId).textContent = `${pct}%`;
+  const bar = document.getElementById(barId);
+  bar.style.width = `${pct}%`;
+  bar.style.background = color;
+}
+
+function recalcLab() {
+  const s = Object.fromEntries(LAB_IDS.map(id => [id, document.getElementById(id).checked]));
+  const recall = Math.max(0, Math.min(100, 15 + (s.f_core ? 72 : 0) + (s.f_llm_gated ? 8 : 0) + (s.f_profile ? 5 : 0)));
+  const gov = Math.max(0, Math.min(100, 15 + (s.f_keep_improve ? 75 : 0) + (s.f_llm_gated ? 8 : 0) - (s.f_global_instr ? 20 : 0)));
+  const tax = Math.max(0, Math.min(100, 12 + (s.f_core ? 14 : 0) + (s.f_llm_gated ? 16 : 0) + (s.f_profile ? 8 : 0) + (s.f_all_tools ? 28 : 0) + (s.f_global_instr ? 12 : 0)));
+  const risk = Math.max(0, Math.min(100, 8 + (s.f_global_instr ? 72 : 0) + (!s.f_keep_improve ? 18 : 0) + (s.f_all_tools ? 8 : 0)));
+
+  setGauge('v_recall', 'g_recall', recall, recall >= 75 ? 'var(--teal)' : 'var(--amber)');
+  setGauge('v_gov', 'g_gov', gov, gov >= 75 ? 'var(--teal)' : 'var(--crimson)');
+  setGauge('v_tax', 'g_tax', tax, tax <= 45 ? 'var(--indigo)' : tax <= 65 ? 'var(--amber)' : 'var(--crimson)');
+  setGauge('v_risk', 'g_risk', risk, risk <= 20 ? 'var(--teal)' : risk <= 45 ? 'var(--amber)' : 'var(--crimson)');
+
+  const box = document.getElementById('labVerdict');
+  if (s.f_global_instr) {
+    box.style.background = 'var(--crimson-soft)';
+    box.style.borderColor = 'var(--crimson)';
+    box.innerHTML = both([
+      '<strong>Warning · Public-Repo Symlink Leak:</strong> Global <code>install-instructions</code> or <code>profile apply</code> mutates public <code>ai-kit/root/AGENTS.md</code> through your symlinks. Turn this off.',
+      '<strong>Alerta · Vazamento via Symlink Público:</strong> <code>install-instructions</code> ou <code>profile apply</code> global altera o <code>ai-kit/root/AGENTS.md</code> público pelos seus symlinks. Desligue esta opção.'
+    ]);
+  } else if (!s.f_keep_improve) {
+    box.style.background = 'var(--amber-soft)';
+    box.style.borderColor = 'var(--amber)';
+    box.innerHTML = both([
+      '<strong>Governance Gap:</strong> Without <code>/improve</code> and <code>render-view</code>, nothing reviews or patches your 23 <code>ai-kit</code> skills or global instructions.',
+      '<strong>Lacuna de Governança:</strong> sem <code>/improve</code> e <code>render-view</code>, nada revisa ou corrige suas 23 skills do <code>ai-kit</code> nem suas instruções globais.'
+    ]);
+  } else if (s.f_core && !s.f_all_tools) {
+    box.style.background = 'var(--teal-soft)';
+    box.style.borderColor = 'var(--teal)';
+    box.innerHTML = s.f_llm_gated
+      ? both([
+          '<strong>Balanced Phase 1 Stack:</strong> Cross-agent memory, approval-gated LLM extraction, and workspace-isolated profile while keeping skills human-governed and symlinks safe.',
+          '<strong>Pilha Equilibrada (Fase 1):</strong> memória entre agentes, extração LLM com aprovação humana e perfil isolado por workspace, mantendo skills governadas e symlinks protegidos.'
+        ])
+      : both([
+          '<strong>Clean Phase 0 Sweet Spot:</strong> Solves the 3-harness silo at $0 LLM cost with 12 core MCP tools and zero risk to public <code>ai-kit</code>.',
+          '<strong>Ponto Ideal da Fase 0:</strong> resolve o silo dos 3 agentes com custo $0 de LLM, 12 tools MCP core e risco zero ao <code>ai-kit</code> público.'
+        ]);
+  } else {
+    box.style.background = 'var(--surface-alt)';
+    box.style.borderColor = 'var(--border)';
+    box.innerHTML = both([
+      '<strong>Custom Mix:</strong> Check whether the extra 15 MCP tool schemas and 7 bundled skills justify their context-window footprint before rolling out.',
+      '<strong>Combinação Personalizada:</strong> confirme se os 15 schemas MCP extras e as 7 skills adicionais justificam o consumo de janela de contexto antes de adotar.'
+    ]);
+  }
+}
+
+LAB_IDS.forEach(id => document.getElementById(id).addEventListener('change', () => {
+  document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+  recalcLab();
+}));
+document.querySelectorAll('.preset-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const p = PRESETS[btn.dataset.preset];
+    LAB_IDS.forEach(id => { document.getElementById(id).checked = p[id]; });
+    document.querySelectorAll('.preset-btn').forEach(b => b.classList.toggle('active', b === btn));
+    recalcLab();
+  });
+});
+recalcLab();
+
+document.querySelectorAll('.copy-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const text = document.getElementById(btn.dataset.copy).innerText;
+    navigator.clipboard?.writeText(text).then(() => {
+      btn.innerHTML = both(['Copied', 'Copiado']);
+      setTimeout(() => { btn.innerHTML = both(['Copy', 'Copiar']); }, 1400);
+    }).catch(() => {});
+  });
+});
+
+document.querySelectorAll('.filter-btn[data-gcat]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const cat = btn.dataset.gcat;
+    document.querySelectorAll('.filter-btn[data-gcat]').forEach(b => b.classList.toggle('active', b === btn));
+    document.querySelectorAll('#gotchaTable tbody tr').forEach(tr => {
+      tr.classList.toggle('hidden-row', cat !== 'all' && tr.dataset.gcat !== cat);
+    });
+  });
+});
+
+const GLOSSARY = [
+  { id: 'two-plane', cat: 'architecture', catLabel: ['Architecture', 'Arquitetura'], term: ['Two-Plane Split', 'Separação em Dois Planos'], def: ['Separating automatic operational memory (ai-memory: capture, search, handoffs) from periodic human-gated governance (ai-kit: SKILL.md and root/AGENTS.md).', 'Separar a memória operacional automática (ai-memory: captura, busca, handoffs) da governança humana periódica (ai-kit: SKILL.md e root/AGENTS.md).'] },
+  { id: 'okf', cat: 'architecture', catLabel: ['Architecture', 'Arquitetura'], term: ['OKF v0.3 (Open Knowledge Format)', 'OKF v0.3 (Open Knowledge Format)'], def: ['Plain Markdown plus YAML frontmatter with 1 concept per file and no runtime lock-in; used as ai-memory\'s native Git-versioned wiki format.', 'Markdown simples com frontmatter YAML, 1 conceito por arquivo e sem aprisionamento de runtime; formato nativo da wiki Git do ai-memory.'] },
+  { id: 'core-mcp', cat: 'architecture', catLabel: ['Architecture', 'Arquitetura'], term: ['Core MCP Profile', 'Perfil MCP Core'], def: ['Trimmed 12-tool MCP endpoint (--tool-profile core, down from 27 tools) that protects agent context tokens while keeping search, read/write, and handoffs.', 'Endpoint MCP enxuto de 12 ferramentas (--tool-profile core, em vez de 27) que preserva tokens de contexto mantendo busca, leitura/escrita e handoffs.'] },
+  { id: 'rrf', cat: 'retrieval', catLabel: ['Retrieval', 'Busca'], term: ['RRF (Reciprocal Rank Fusion)', 'RRF (Reciprocal Rank Fusion)'], def: ['Merges rankings from SQLite FTS5, entity matches, link neighbors, observation search, and optional vectors into 1 score without manual weight tuning.', 'Combina rankings de SQLite FTS5, entidades, vizinhos de links, busca de observações e vetores opcionais em 1 pontuação sem ajuste manual de pesos.'] },
+  { id: 'obs-stream', cat: 'retrieval', catLabel: ['Retrieval', 'Busca'], term: ['Observation Stream', 'Observation Stream'], def: ['Default-on FTS5 index over raw session observations that lifts a session page when its turns match; raises zero-LLM LongMemEval-S hit@5 from 0.666 to 0.953.', 'Índice FTS5 ativo por padrão sobre observações brutas da sessão que eleva a página da sessão quando turnos casam; sobe o hit@5 zero-LLM no LongMemEval-S de 0,666 para 0,953.'] },
+  { id: 'handoff', cat: 'continuity', catLabel: ['Continuity', 'Continuidade'], term: ['Claim-Once Handoff', 'Handoff de Consumo Único'], def: ['Typed session baton owned by 1 operator and consumed once at the next SessionStart so parallel agents do not collide.', 'Bastão tipado de sessão pertencente a 1 operador e consumido uma única vez no próximo SessionStart para evitar colisões entre agentes paralelos.'] },
+  { id: 'workstream', cat: 'continuity', catLabel: ['Continuity', 'Continuidade'], term: ['Managed Workstream (ai-memory run)', 'Workstream Gerenciado (ai-memory run)'], def: ['Cross-harness launcher that carries a portable server ledger plus an ephemeral local projection of the previous harness\'s native transcript across Claude, Codex, and Antigravity.', 'Inicializador entre agentes que carrega um registro portátil no servidor mais uma projeção local temporária do histórico nativo do agente anterior entre Claude, Codex e Antigravity.'] },
+  { id: 'profile', cat: 'continuity', catLabel: ['Continuity', 'Continuidade'], term: ['Cross-Project Profile', 'Perfil Entre Projetos'], def: ['Bounded digest (<= 3 KB) of recurring preferences harvested across >= 2 projects and >= 2 sessions, always ranked below repo AGENTS.md.', 'Resumo limitado (<= 3 KB) de preferências recorrentes colhidas em >= 2 projetos e >= 2 sessões, sempre abaixo do AGENTS.md do repositório.'] },
+  { id: 'wikisync', cat: 'continuity', catLabel: ['Continuity', 'Continuidade'], term: ['ai-memory-wikisync', 'ai-memory-wikisync'], def: ['Standalone Cargo companion for two-way conflict-aware Markdown sync of allowlisted families (_rules, decisions) between 1 local ai-memory server and a Git repository.', 'Binário Cargo auxiliar para sincronização bidirecional com detecção de conflitos de pastas liberadas (_rules, decisions) entre 1 servidor local ai-memory e um repositório Git.'] },
+  { id: 'trust-class', cat: 'security', catLabel: ['Security', 'Segurança'], term: ['trust_class Provenance', 'Procedência trust_class'], def: ['Immutable origin label (operator_authored, tool_result, model_generated) that demotes tool output (0.85x) in ranking and blocks uncorroborated tool results from _rules/.', 'Rótulo imutável de origem (operator_authored, tool_result, model_generated) que reduz o peso de tool outputs (0,85x) no ranking e bloqueia resultados sem corroboração em _rules/.'] },
+  { id: 'junction', cat: 'windows', catLabel: ['Windows', 'Windows'], term: ['NTFS Junction', 'NTFS Junction'], def: ['Windows directory link used by sync-skills.py so Claude Code and Codex share 1 canonical ai-kit/skills/ folder without duplicating files.', 'Link de diretório do Windows usado pelo sync-skills.py para que Claude Code e Codex compartilhem 1 pasta canônica ai-kit/skills/ sem duplicar arquivos.'] }
+];
+
+let glossCat = 'all';
+function renderGlossary() {
+  const q = document.getElementById('glossSearch').value.trim().toLowerCase();
+  const items = GLOSSARY.filter(g => {
+    const catOk = glossCat === 'all' || g.cat === glossCat;
+    const textOk = !q || g.term[0].toLowerCase().includes(q) || g.term[1].toLowerCase().includes(q) || g.def[0].toLowerCase().includes(q) || g.def[1].toLowerCase().includes(q);
+    return catOk && textOk;
+  });
+  document.getElementById('glossGrid').innerHTML = items.map(g => `
+    <article class="glossary-card" id="term-${g.id}">
+      <div class="glossary-head">
+        <h3 style="font-size:16px;margin:0">${both(g.term)}</h3>
+        <span class="pill pill-keep">${both(g.catLabel)}</span>
+      </div>
+      <p>${both(g.def)}</p>
+    </article>`).join('');
+}
+
+document.getElementById('glossSearch').addEventListener('input', renderGlossary);
+document.querySelectorAll('#glossCats .filter-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    glossCat = btn.dataset.cat;
+    document.querySelectorAll('#glossCats .filter-btn').forEach(b => b.classList.toggle('active', b === btn));
+    renderGlossary();
+  });
+});
+renderGlossary();
+
+const pop = document.getElementById('popover');
+let activePopTerm = null;
+let popPinned = false;
+function showPop(el) {
+  const entry = GLOSSARY.find(g => g.id === el.dataset.term);
+  if (!entry) return;
+  activePopTerm = el;
+  const idx = root.lang === 'pt-BR' ? 1 : 0;
+  pop.innerHTML = `<span class="popover-title">${entry.term[idx]}</span><span>${entry.def[idx]}</span><a class="popover-jump" href="#term-${entry.id}" data-jump="${entry.id}">${idx === 1 ? 'Ver no Glossário ↓' : 'View in Glossary ↓'}</a>`;
+  pop.style.display = 'block';
+  const r = el.getBoundingClientRect();
+  const left = Math.max(12, Math.min(window.innerWidth - pop.offsetWidth - 12, r.left));
+  const top = r.bottom + 8 + pop.offsetHeight > window.innerHeight ? r.top - pop.offsetHeight - 8 : r.bottom + 8;
+  pop.style.left = `${left}px`;
+  pop.style.top = `${Math.max(12, top)}px`;
+}
+function hidePop() { pop.style.display = 'none'; activePopTerm = null; popPinned = false; }
+function bindTerms(scope = document) {
+  scope.querySelectorAll('.term').forEach(el => {
+    if (el.dataset.bound) return;
+    el.dataset.bound = '1';
+    el.addEventListener('mouseenter', () => { if (!popPinned) showPop(el); });
+    el.addEventListener('mouseleave', () => setTimeout(() => { if (!popPinned && !pop.matches(':hover')) hidePop(); }, 130));
+    el.addEventListener('focus', () => { if (!popPinned) showPop(el); });
+    el.addEventListener('blur', () => { if (!popPinned) hidePop(); });
+    el.addEventListener('click', e => {
+      e.stopPropagation();
+      if (popPinned && activePopTerm === el) { hidePop(); }
+      else { popPinned = true; showPop(el); }
+    });
+  });
+}
+pop.addEventListener('mouseleave', () => { if (!popPinned) hidePop(); });
+pop.addEventListener('click', e => {
+  const link = e.target.closest('[data-jump]');
+  if (!link) return;
+  glossCat = 'all';
+  document.getElementById('glossSearch').value = '';
+  document.querySelectorAll('#glossCats .filter-btn').forEach(b => b.classList.toggle('active', b.dataset.cat === 'all'));
+  renderGlossary();
+  const target = document.getElementById(`term-${link.dataset.jump}`);
+  if (target) {
+    target.classList.add('flash');
+    setTimeout(() => target.classList.remove('flash'), 1600);
+  }
+  hidePop();
+});
+document.addEventListener('click', e => { if (!pop.contains(e.target) && !e.target.closest('.term')) hidePop(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') hidePop(); });
+bindTerms();
+syncDynamicLanguage(root.lang);
+</script>
+</body>
+</html>

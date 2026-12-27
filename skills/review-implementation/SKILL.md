@@ -77,26 +77,7 @@ Use subagents only when authorized and available. Give each reviewer a focused q
 
 #### Anti-overengineering
 
-This is a mandatory guidance that should be followed when reviewing the implementation, regardless if you are doing it or if independent subagents are doing it. In case of launching subagents, the following anti-overengineering guidance should be provided to them verbatim.
-
-Identify the following:
-
-- Overengineering, unnecessary abstractions, and unnecessary complexity
-- Excessive validation, safety checks, fallbacks, or defensive branches
-- Handling of unrealistic or unsupported edge cases
-- Duplicate checks or layers with no clear owner
-- Code made harder to understand for minor benefits
-- Unrelated cleanup
-- Excessive or unjustified test files and tests
-- Introducing new patterns/conventions instead of using existing ones
-- Variables and methods with names that doesn't follow existing naming conventions or patterns
-- Violations to the repo AI-assisted development guidance (AGENTS.md and associated rules)
-
-Once identified, evaluate what's really important and should be kept or not.
-
-- What's really important guidance: anything that **really** prevents performance, scalability, availability, maintainability, or security issues.
-
-When presenting the review result to the user, display the list of overengineering findings with confidence score and severity (critical/high/medium/low) for the user to decide what to keep and what to remove.
+Follow the **Anti-overengineering** rule in global `AGENTS.md` (and pass it to any independent review subagents), plus check for violations of repo-specific `AGENTS.md` rules. Present overengineering findings with confidence score and severity (`critical`/`high`/`medium`/`low`) so the user decides what to keep or remove.
 
 ### Verify findings
 
@@ -114,15 +95,7 @@ Before a finding is recorded or presented:
 
 ### Confidence score
 
-Calculate the confidence score for the review: one score for each review item and one score for the entire review result, according to the following guidance:
-
-- Use an explicit 0–100% assessment for the scoped conclusion or next workflow step. This is a structured judgment of evidence and remaining uncertainty, not a calibrated probability of correctness, success, or safety. A score never supplies facts, turns worker agreement into proof, passes an unrun/failed check, or grants authorization.
-
-- Confidence score factors and weights:
-  - Requirement/AC and changed-scope coverage 30%
-  - Direct source and executed-check evidence for the claimed stage 35%
-  - Data-flow, dependency and environment understanding 20%
-  - Risk and regressions 15%.
+Calculate the confidence score per global `AGENTS.md`: one score per finding and one overall review score.
 
 ### Present results
 
@@ -140,7 +113,7 @@ For a concurrency fix, repeat the failing operation order or workload in an auth
 
 ### Post-review
 
-1. After edits, recompute the confidence score using the same factors and weights.
+1. After edits, recompute the confidence score per global `AGENTS.md`.
 
 2. Report the mode, review coverage, decisions and pending items. Mark only actual edits as applied and state their verification results. In **Review only**, report in chat unless the user requested a report file.
 

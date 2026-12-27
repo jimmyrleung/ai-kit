@@ -155,13 +155,7 @@ Record all three subsections in the QA report.
 
 1. Gracefully stop any services or background processes you launched during this run (only the ones you launched; never touch processes belonging to the user or other worktrees).
 
-2. Calculate and record the confidence score in the QA report:
-   - Use an explicit 0–100% assessment for the scoped conclusion or next workflow step. This is a structured judgment of evidence and remaining uncertainty, not a calibrated probability of correctness, success, or safety. A score never supplies facts, turns worker agreement into proof, passes an unrun/failed check, or grants authorization.
-   - Factors and weights:
-     - Requirement/AC and changed-scope coverage: 30%
-     - Direct source and executed-check evidence for the claimed stage: 35%
-     - Data-flow, dependency, and environment understanding: 20%
-     - Risk and regressions: 15%
+2. Calculate and record the confidence score in the QA report per global `AGENTS.md`.
 
 3. Determine and record the final **GO / NO-GO** decision in the QA report:
    - Resolve every remaining deferred or unrun required check as `BLOCKED` with a reason. Include build, automated tests, live validation, accessibility, ACs, task closure and critical readiness checks.

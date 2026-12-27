@@ -103,19 +103,7 @@ Before asserting "no event / no error / not used / nobody sets this":
 
 1. Consolidate the investigation with one or more minimal solution proposals with causal evidence.
 
-2. Calculate the confidence score, according to the following guidance:
-
-- Use an explicit 0–100% assessment for the scoped conclusion or next workflow step.
-  This is a structured judgment of evidence and remaining uncertainty, not a calibrated
-  probability of correctness, success, or safety. A score never supplies facts, turns
-  worker agreement into proof, passes an unrun/failed check, or grants authorization.
-
-- Factors and weights:
-  - Causal clarity and evidence 40%
-  - Codebase/execution-path understanding 30%
-  - Proposed solution or next-probe simplicity and fit 15%
-  - Similar-pattern coverage 15%
-  - State whether the subject is a confirmed diagnosis, candidate hypothesis, or mitigation.
+2. Calculate the confidence score per global `AGENTS.md` (state whether the subject is a confirmed diagnosis, candidate hypothesis, or mitigation).
 
 3. Display to the user a concise summary, including:
 
@@ -136,4 +124,4 @@ So the user can make a decision: choose one of the proposals or iterate on the i
 Once the user decides on a given solution, write the final investigation document:
 
 - Read `./references/TEMPLATE.md` thoroughly - this is the final investigation document template
-- Write the investigation document following the template structure on `specs/[slug]/investigation.md`
+- Write the investigation document following the template structure on `investigations/[slug]/investigation.md`

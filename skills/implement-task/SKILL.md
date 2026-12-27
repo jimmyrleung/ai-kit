@@ -22,7 +22,7 @@ Accept whatever the invocation provides and understand what type of task are you
 - An ad-hoc implementation, like a straightforward implementation from a plan, investigation, or even inline prompt
 - A specific task from a tasks document, and it could be:
   - A single tasks document - in that case, identify what is the next task to be implemented
-  - If it is a task from a tasks document created with the `tasks-breakdown` skill, resolve both the `tasks.md` and the specific `task_[num].md` you are going to work next
+  - If it is a task from a tasks set created with `create-implementation-plan`, resolve both `tasks.md` and the specific `task_[num].md` you are going to work next
 
 If you can't resolve the target, ask rather than guess.
 
@@ -64,14 +64,7 @@ With the initial context resolved, ensure all items from the following list are 
 - Following the chosen approach and architecture
 - Following the repo's coding standards and rules
 
-2. Calculate the confidence score for the plan with the following guidance, factors, and weights.
-
-- Confidence score guidance: use an explicit 0–100% assessment for the scoped conclusion or next workflow step. This is a structured judgment of evidence and remaining uncertainty, not a calibrated probability of correctness, success, or safety. A score never supplies facts, turns worker agreement into proof, passes an unrun/failed check, or grants authorization.
-- Confidence score factors and weights:
-  - Requirement/AC and changed-scope coverage 30%
-  - Direct source and executed-check evidence for the claimed stage 35%
-  - Data-flow, dependency and environment understanding 20%
-  - Risk and regressions 15%.
+2. Calculate the confidence score for the plan per global `AGENTS.md`.
 
 3. Scope guard: when the implementation surfaces work beyond the task's boundaries:
 
@@ -111,12 +104,9 @@ Choose review depth by the consequences of a missed defect, even for a one-line 
 
 Use subagents only when authorized and available. Give each reviewer a focused question and ask for evidence without edits. If independent review is unavailable, run focused passes inline and disclose the missing independence. Leave any explicit independence requirement open. The lead verifies findings and owns authorized changes.
 
-Model recommendations when delegating, subject to the user's preferences and host capabilities:
+Model guidance when delegating, subject to the user's preferences and host capabilities:
 
-- Claude code: Fable high
-- Codex: Astra high
-- Cursor: Grok high or Fable high
-- Any other harness: ask the user
+- Prefer a high-reasoning model for independent review passes; if the host has no clear default or the user prefers a specific model, ask the user.
 
 ### Post-implementation
 
@@ -125,7 +115,7 @@ Model recommendations when delegating, subject to the user's preferences and hos
    - Mark checks `Executed` or `Reused` separately from the result. For each run, record the command or procedure, scope, result, relevant input versions or snapshot, and execution context. Group checks that share context.
    - For reuse, cite the original run and explain how you confirmed its inputs still match. Record unavailable checks as `Not run` with the reason. Distinguish executed and reused checks in the final summary.
 
-2. When the task is completed and not blocked/interrupted, re-calculate the confidence score using the same guidance, factors, and weights.
+2. When the task is completed and not blocked/interrupted, re-calculate the confidence score per global `AGENTS.md`.
 
 - Document it in the task notes comparing with the plan confidence score.
 - Once this process is complete, it is expected that you present the confidence summary to the user in the following format:

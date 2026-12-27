@@ -41,11 +41,7 @@ You **LOCATE and REPORT what exists** — you do **not** DESIGN, SPECIFY, or PLA
 
 2. Each subagent should be doing one focused exploration for reduced degradation.
 
-3. Subagents should use balanced models, for instance:
-
-- On Claude Code, use Opus agents
-- On Codex, use gpt 5.6 terra agents
-- On Cursor, use Grok agents
+3. Subagents should use the host's balanced exploration model (subject to user preferences and host capabilities).
 
 ### Search
 
