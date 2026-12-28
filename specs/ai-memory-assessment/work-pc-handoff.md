@@ -1,6 +1,7 @@
 # Work-PC Handoff — Path 2 Sync & Legacy `sessions/` Harvest
 
 - **Created:** 2026-12-27
+- **Status:** Completed on the Work PC on 2026-12-28. Skill sync is green and all 9 repositories are harvested. The repo table and results are in the private `~/.agents/memory/`. Reuse the steps below for a new machine.
 - **Purpose:** Permanent, standalone handoff for bringing the Work PC into full **Path 2 (Zero-New-Software)** parity with the Personal PC and distilling legacy `sessions/` folders across work repositories. Kept outside `sessions/HANDOFF.md` so normal `/close` runs never overwrite it.
 - **Prerequisite on Personal PC:** Commit and push the unstaged `2026-12-27` changes in `ai-kit` and `~/.agents` before starting on the Work PC.
 
@@ -12,7 +13,8 @@
 - **Protect public `ai-kit/root/AGENTS.md`:** `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, and `~/.agents/AGENTS.md` are symlinks to `ai-kit/root/AGENTS.md`. Never put client names, internal URLs, or private repo names into `ai-kit`.
 - **Leave Git changes unstaged:** Never run `git add`, `git commit`, or branch switches automatically.
 - **Explicit approval before destructive actions:** Always ask before running `--prune`, `Remove-Item`, `rm`, or deleting any `sessions/` folder.
-- **Windows runtime note:** Default `python`/`py` may hit the Microsoft Store stub; use `uv run --no-project python` for Python 3.12+ scripts and `node` for `.mjs` scripts.
+- **Safety hook:** If a local hook blocks an approved delete or restore, do not work around it. Give the owner the exact command to run.
+- **Windows runtime note:** Default `python`/`py` may hit the Microsoft Store stub; use `uv run --no-project python` for Python 3.12+ scripts and `node` for `.mjs` scripts. If `uv` is not installed, do not install it. Run `py -0p` to find an installed Python 3.12+ and use that `python.exe` in place of `uv run --no-project python` in the commands below.
 
 ---
 
@@ -62,7 +64,8 @@ function Scan-Dir([string]$dir, [int]$depth) {
       $script:results += [pscustomobject]@{
         Repo = $dir
         Git = $isGit
-        Raw = @($subs | Where-Object { $_.PSIsContainer -and $_.Name -match '^\d{14}_' }).Count
+        Raw = @($subs | Where-Object { $_.PSIsContainer -and $_.Name -match '^\d{8}(\d{6})?_' }).Count
+        Tracked = if ($isGit) { @(git -C $dir ls-files -- sessions).Count } else { -1 }
         Weekly = @($subs | Where-Object { $_.PSIsContainer -and ($_.Name -match '^\d{4}-W\d{2}|week|^\d{4}-\d{2}-\d{2}_to_') }).Count
         Handoff = Test-Path (Join-Path $it.FullName 'HANDOFF.md')
         Files = $allFiles.Count
@@ -75,7 +78,7 @@ function Scan-Dir([string]$dir, [int]$depth) {
   }
 }
 foreach ($r in $roots) { if (Test-Path $r) { Scan-Dir $r 0 } }
-$results | Sort-Object Files | Format-Table -AutoSize
+$results | Sort-Object Files | Format-Table -AutoSize | Out-String -Width 300
 ```
 
 ---
@@ -84,7 +87,7 @@ $results | Sort-Object Files | Format-Table -AutoSize
 
 Save the discovered Work-PC repo table inside the private `~/.agents/memory/` directory (never inside public `ai-kit`) using these exact tiers and order:
 
-1. **Tier 1 — Quick Wins (Execute First):** Small repos (`1–8` raw session folders) and any Non-Git directories. Flag every Non-Git directory explicitly because there is no `git log` recovery net.
+1. **Tier 1 — Quick Wins (Execute First):** Small repos (`1–8` raw session folders) and any Non-Git directories. Flag every Non-Git directory, and every Git repo where `Tracked` is lower than `Files`, because `git log` cannot recover those files. Many repos ignore `sessions/`.
 2. **Tier 2 — Standard App / Service Repos (Execute Second):** Larger Git-backed code repositories with low-to-moderate external `sessions/` references (`docs/` already present → merge into existing folder layout).
 3. **Tier 3 — Knowledge Bases / LLM-Wiki Vaults (HARD GATE: EXECUTE LAST):** Any repo with a `wiki/` directory or heavy external citations to `sessions/`.
    - **Precondition:** Finish all Tier 1 and Tier 2 repos first (unless explicitly waived by the owner).
@@ -105,4 +108,4 @@ Repeat this loop for each repository in Tier 1 → Tier 2 → Tier 3 order:
    - **Open state (`LOGS.md`):** Extract only the single newest still-open next step/blocker (if any) into fixed `sessions/HANDOFF.md`.
 3. **Owner Harvest Plan Review (mandatory stop):** Present scanned counts, exact files to create/update, external links to rewrite, drafts to drop, and the exact delete list. Wait for owner approval.
 4. **Apply Extractions & Fix External Links:** Write approved `docs/` files, `sessions/HANDOFF.md`, and link rewrites; verify `0` broken links (plus repo checks / KB `LINT`).
-5. **Confirm & Delete Legacy Folders:** Only after explicit owner confirmation, delete the approved legacy `sessions/` subfolders (recoverable via `git log -- sessions/` in Git repos; leave all changes unstaged for manual review and commit).
+5. **Confirm & Delete Legacy Folders:** Only after explicit owner confirmation, delete the approved legacy `sessions/` subfolders. `git log -- sessions/` recovers only files that were committed. For ignored, untracked or Non-Git files, first make a copy outside the repo and compare it with the original. Leave all changes unstaged for manual review and commit.

@@ -80,6 +80,9 @@ LIST_RE = re.compile(r"^(\s*)([-*+]|\d{1,9}[.)])(\s+|$)(.*)$")
 TABLE_SEP_RE = re.compile(r"^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$")
 HR_RE = re.compile(r"^\s{0,3}([-*_])(\s*\1){2,}\s*$")
 QUOTE_RE = re.compile(r"^\s{0,3}>\s?(.*)$")
+FOLD_OPEN_RE = re.compile(r"^\s{0,3}<details>\s*$", re.I)
+FOLD_CLOSE_RE = re.compile(r"^\s{0,3}</details>\s*$", re.I)
+SUMMARY_RE = re.compile(r"^\s*<summary>(.*?)</summary>\s*$", re.I)
 ID_RE = re.compile(r"(?<![\w/.#\-])([A-Z][A-Z0-9]{0,3}(?:-[A-Z]{1,3})?-?\d{1,3}[a-z]?)(?![\w\-])")
 ID_FULL_RE = re.compile(r"^[A-Z][A-Z0-9]{0,3}(?:-[A-Z]{1,3})?-?\d{1,3}[a-z]?$")
 PATH_RE = re.compile(
@@ -324,6 +327,8 @@ def blocks_text(blocks: list[dict[str, Any]]) -> str:
             parts.append(block["text"])
         elif block["t"] == "quote":
             parts.append(blocks_text(block["blocks"]))
+        elif block["t"] == "fold":
+            parts.extend((block["text"], blocks_text(block["blocks"])))
         elif block["t"] == "list":
             parts.extend(blocks_text(item) for item in block["items"])
         elif block["t"] == "table":
@@ -466,6 +471,8 @@ def starts_block(lines: list[str], index: int) -> bool:
     line = lines[index]
     if FENCE_RE.match(line) or HEADING_RE.match(line) or QUOTE_RE.match(line) or HR_RE.match(line):
         return True
+    if FOLD_OPEN_RE.match(line):
+        return True
     list_match = LIST_RE.match(line)
     if list_match and indent_of(line) <= 3 and list_match.group(4).strip():
         marker = list_match.group(2)
@@ -516,6 +523,28 @@ def parse_blocks(lines: list[str]) -> list[dict[str, Any]]:
         if HR_RE.match(line):
             blocks.append({"t": "hr"})
             index += 1
+            continue
+
+        if FOLD_OPEN_RE.match(line):
+            body = []
+            fence = ""
+            index += 1
+            while index < total and (fence or not FOLD_CLOSE_RE.match(lines[index])):
+                marker_match = FENCE_RE.match(lines[index])
+                if marker_match:
+                    marker = marker_match.group(2)
+                    if not fence:
+                        fence = marker
+                    elif marker.startswith(fence) and not marker_match.group(3).strip():
+                        fence = ""
+                body.append(lines[index])
+                index += 1
+            index += 1
+            while body and not body[0].strip():
+                body.pop(0)
+            summary = SUMMARY_RE.match(body[0]) if body else None
+            blocks.append({"t": "fold", "text": summary.group(1).strip() if summary else "Details",
+                           "blocks": parse_blocks(body[1:] if summary else body)})
             continue
 
         if QUOTE_RE.match(line):
@@ -1631,7 +1660,7 @@ def collect_aliases(docs: list[Doc]) -> list[tuple[str, str]]:
                     for row in block["rows"]:
                         if len(row) >= 2 and plain(row[0]) and plain(row[1]):
                             aliases.append((plain(row[0]), plain(row[1])))
-            elif block["t"] == "quote":
+            elif block["t"] in ("quote", "fold"):
                 visit(block["blocks"])
             elif block["t"] == "list":
                 for item in block["items"]:
@@ -2007,7 +2036,7 @@ class Index:
                 self._table(doc, block)
             elif kind == "list":
                 self._list(doc, block)
-            elif kind == "quote":
+            elif kind in ("quote", "fold"):
                 self._nested(doc, block["blocks"])
 
     def _table(self, doc: Doc, block: dict[str, Any]) -> None:
@@ -2036,6 +2065,8 @@ class Index:
                 self._list(doc, block)
             elif block["t"] == "table":
                 self._table(doc, block)
+            elif block["t"] == "fold":
+                self._nested(doc, block["blocks"])
 
     def claim(self, ident: str, doc: Doc) -> str | None:
         """Return the element id for the first definition of ident in doc, once."""
@@ -2190,6 +2221,9 @@ class Renderer:
             return self.code_block(block)
         if kind == "quote":
             return f"<blockquote>{self.blocks(block['blocks'])}</blockquote>"
+        if kind == "fold":
+            return (f'<details class="fold wide"><summary>{self.caret_icon()}<span>{self.inline(block["text"])}</span></summary>'
+                    f'<div class="fold-body">{self.blocks(block["blocks"])}</div></details>')
         if kind == "hr":
             return "<hr>"
         if kind == "list":
@@ -2900,18 +2934,27 @@ class Renderer:
                 '<button type="button" class="tool" data-sort aria-pressed="false">Largest first</button></div>'
                 f'<ul class="bars">{"".join(rows)}</ul><p hidden class="no-bars">No matching labels</p>')
 
+    @staticmethod
+    def lines(value: Any) -> list[Any]:
+        return value if isinstance(value, list) else [value or ""]
+
     def exhibit_compare(self, exhibit: Exhibit, data: dict[str, Any]) -> str:
         before = esc(str(data.get("before") or "Before"))
         after = esc(str(data.get("after") or "After"))
+        extra = esc(str(data.get("extra") or ""))
         rows = "".join(
             f'<tr><th scope="row">{self.inline(str(row["label"]))}{self.refs(row.get("refs"))}</th>'
-            f'<td>{self.inline(str(row["before"]))}</td><td>{self.inline(str(row["after"]))}</td></tr>'
+            f'<td>{self.inline(str(row["before"]))}</td><td>{self.inline(str(row["after"]))}</td>'
+            + (f'<td>{"<br>".join(self.inline(str(line)) for line in self.lines(row.get("extra")))}</td>' if extra else "")
+            + '</tr>'
             for row in data["rows"]
         )
-        return (f'<div class="seg compare-controls"><button data-side="both" aria-pressed="true">Both</button>'
+        extra_control = f'<button data-side="extra" aria-pressed="false">{extra}</button>' if extra else ""
+        extra_head = f'<th>{extra}</th>' if extra else ""
+        return (f'<div class="seg compare-controls"><button data-side="both" aria-pressed="true">{"All" if extra else "Both"}</button>'
                 f'<button data-side="before" aria-pressed="false">{before}</button>'
-                f'<button data-side="after" aria-pressed="false">{after}</button></div>'
-                f'<div class="tbl"><table><thead><tr><th>Aspect</th><th>{before}</th><th>{after}</th></tr></thead>'
+                f'<button data-side="after" aria-pressed="false">{after}</button>{extra_control}</div>'
+                f'<div class="tbl"><table><thead><tr><th>Aspect</th><th>{before}</th><th>{after}</th>{extra_head}</tr></thead>'
                 f'<tbody>{rows}</tbody></table></div>')
 
     def exhibit_experiment(self, exhibit: Exhibit, data: dict[str, Any]) -> str:

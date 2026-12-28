@@ -235,6 +235,11 @@ taking a number. Use separate `topology` scenarios or walks for mutually exclusi
   ] }
 ```
 
+## Folded source text
+
+A `<details>` block in the Markdown, with its `<summary>` on its own line, stays closed in Read until the
+reader opens it. Links into it and printing open it. Use Markdown inside it, but no headings.
+
 ## Code
 
 Code exhibits need `build --repo <code root>`. Paths use the spec's own spelling; a `| Prefix | Path |`
@@ -340,6 +345,9 @@ resources or working forms.
   { "label": "Payment after batch read", "before": "Email sent", "after": "Skip", "refs": ["D1"] }
 ] }
 ```
+
+An optional `"extra": "<heading>"` adds a third value column, for example the action that follows from
+the two sides. Each row then carries its own `"extra"` text, or a list of texts to show one per line.
 
 **chart** draws horizontal bars from zero. Use finite nonnegative numbers with one unit.
 Supply measured values, without normalizing or inventing missing data.

@@ -321,9 +321,10 @@ a.linked, .idref.linked { color: var(--signal); text-decoration: underline; }
 .connections .tool { background: var(--bg-sunken); }
 @media screen {
   body:not([data-mode=read]) .inspector + .dg-notes { display: none; }
-  .ex-compare[data-side=before] tr > :last-child, .ex-compare[data-side=after] tr > :nth-child(2) { display: none; }
+  .ex-compare[data-side=before] tr > :nth-child(n+3), .ex-compare[data-side=after] tr > :nth-child(2), .ex-compare[data-side=after] tr > :nth-child(4), .ex-compare[data-side=extra] tr > :nth-child(2), .ex-compare[data-side=extra] tr > :nth-child(3) { display: none; }
 }
 .bar-tools, .compare-controls { max-width: 100%; flex-wrap: wrap; }
+.ex-compare tbody th { overflow-wrap: normal; }
 .bar-tools { justify-content: space-between; }
 .bar-tools button[aria-pressed=true] { color: var(--signal); }
 .bar-tools input, .scenario select, .related select { max-width: 100%; min-width: 0; border: 1px solid var(--border-control); border-radius: 6px; padding: 7px; background: var(--bg); color: var(--ink); font: var(--text-ui); }

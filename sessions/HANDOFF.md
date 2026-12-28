@@ -1,12 +1,12 @@
 # Session Handoff
 
-- **Updated:** 2026-12-27
-- **Harness:** Antigravity
-- **Summary:** Adopted and completed all 4 steps of Path 2 (Zero-New-Software): slimmed `/close` to fixed `sessions/HANDOFF.md` + direct `docs/` routing + friction-only 5-field YAML observations, added the `sessions/HANDOFF.md` pickup rule in `root/AGENTS.md`, upgraded `/improve` + `improve_queue.mjs` (`audit` + YAML `cluster`) + `~/.agents/improvements/REJECTED.md`, harvested all 18 legacy `ai-kit/sessions/` folders into `docs/decisions/` (4 files) and `docs/gotchas/` (2 files), archived `consolidate-sessions` to `archive/v3/` (21 live skills, 42 host links, 0 orphan junctions), created `~/.agents/memory/profile.md`, wrote the private tiered harvest runbook (`~/.agents/memory/sessions-harvest-plan.md`), wrote the permanent Work-PC handoff (`specs/ai-memory-assessment/work-pc-handoff.md`), removed the 3 visual pilots, and updated + Playwright-verified `specs/ai-memory-assessment/assessment.md`, `visual/brief.md`, and `visual/index.html`.
+- **Updated:** 2026-12-28
+- **Harness:** Claude Code
+- **Summary:** The Path 2 rollout is complete on both PCs. The Work PC now has 21 skills in sync (42 host links), its legacy `sessions/` folders are harvested, and `specs/ai-memory-assessment/work-pc-handoff.md` is marked complete with fixes from the real run.
 - **Next:**
-  1. Review, commit, and push unstaged changes in `ai-kit` and `~/.agents` before starting on the Work PC tomorrow.
-  2. On the Work PC tomorrow, follow `specs/ai-memory-assessment/work-pc-handoff.md` (`git pull`, `sync-skills.py`, discover & harvest legacy `sessions/` in strict Tier 1 → Tier 2 → Tier 3 order).
-  3. On the Personal PC, run the next unchecked repo in `~/.agents/memory/sessions-harvest-plan.md` (Tier 1 → Tier 2 → Tier 3 hard gate) and run a dedicated `/improve` session on the 122 pending observations.
+  1. Review and commit the 3 corrected docs: `specs/ai-memory-assessment/work-pc-handoff.md`, `specs/ai-memory-assessment/assessment.md` and `docs/gotchas/windows-and-tooling.md`.
+  2. Finish or commit the 4 `skills/render-view/` changes. They were there before this session and add folded `<details>` text and a third column for `compare`. They were not reviewed or tested here.
+  3. Run `/improve` on the pending observations.
 - **Blockers:** none
-- **Didn't work:** Default Windows `python`/`py` (hits Microsoft Store stub; use `uv run --no-project python` or `node`); inline double-quoted `node -e` in PowerShell 5.1 (use PowerShell cmdlets or a `.mjs` file); recursive PowerShell `Select-String` across large vaults (use `git grep -l 'sessions/' -- ':!sessions/*' ':!raw/*'`); clicking visually-hidden `<input type="radio">` in Playwright on `index.html` (click its parent `<label>`).
-- **Key files / commits:** `specs/ai-memory-assessment/work-pc-handoff.md`, `specs/ai-memory-assessment/assessment.md`, `specs/ai-memory-assessment/visual/index.html`, `skills/close/SKILL.md`, `skills/improve/SKILL.md`, `skills/improve/scripts/improve_queue.mjs`, `docs/decisions/`, `docs/gotchas/`, `~/.agents/memory/sessions-harvest-plan.md`, `~/.agents/memory/profile.md`, `~/.agents/improvements/REJECTED.md`.
+- **Didn't work:** `uv` is not installed on the Work PC, so use its installed Python 3.12 directly. The local safety hook blocks `rm` and `git restore` in Bash even after approval, so the owner runs those commands.
+- **Key files / commits:** `specs/ai-memory-assessment/work-pc-handoff.md` (reuse it for a new machine), `sync-skills.py`, `scripts/check_portability.py`.

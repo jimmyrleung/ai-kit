@@ -3,7 +3,7 @@
 ## 1. Windows `python` / `py` resolves to the Microsoft Store stub
 
 - On Windows hosts without a system Python on `PATH`, `python` and `py` hit the unpopulated Microsoft Store alias (`exit 1`).
-- Use `uv run --no-project python <script>` for Python 3.12+ scripts in `ai-kit` (and `uv run --no-project --python 3.10 python -m py_compile <script>` when checking oldest claimed Python compatibility).
+- Use `uv run --no-project python <script>` for Python 3.12+ scripts in `ai-kit` (and `uv run --no-project --python 3.10 python -m py_compile <script>` when checking oldest claimed Python compatibility). If `uv` is not installed and cannot be added, run `py -0p` to find an installed Python 3.12+ and call that `python.exe` directly.
 - For new deterministic skill helper scripts, prefer **zero-dependency Node `.mjs`** (`node` is directly on `PATH` across personal and work Windows machines).
 
 ## 2. Never point global instruction mutators at symlinked `root/AGENTS.md`

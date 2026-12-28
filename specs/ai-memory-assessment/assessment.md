@@ -361,7 +361,7 @@ Unlike `consolidate-sessions` (which only rolls up the last week into weekly fol
    - *Current open state (`LOGS.md`):* Extract only the single newest still-open next step/blocker (if any) into `sessions/HANDOFF.md`.
 3. **Owner Harvest Plan Review (before writing or deleting):** Present one scannable summary per repo listing total folders/files scanned, exact files to create or update, external `sessions/` links to rewrite, drafts to drop, and the exact list of legacy `sessions/` folders queued for deletion.
 4. **Apply Extractions & Rewrite External Links:** Write approved `docs/decisions/`, `docs/gotchas/`, `sessions/HANDOFF.md`, and link rewrites; verify zero broken links remain across the repository.
-5. **Explicit Cleanup Confirmation (safe deletion):** Only after inspecting the distilled files, explicitly confirm deletion of the legacy `sessions/` subfolders (leaving only `sessions/HANDOFF.md`, or removing `sessions/` entirely if the repo has no active continuation state). In every Git repository, old session files remain recoverable via `git log -- sessions/`; any non-Git directory is flagged explicitly before deletion.
+5. **Explicit Cleanup Confirmation (safe deletion):** Only after inspecting the distilled files, explicitly confirm deletion of the legacy `sessions/` subfolders (leaving only `sessions/HANDOFF.md`, or removing `sessions/` entirely if the repo has no active continuation state). `git log -- sessions/` recovers only session files that were committed. Many repositories ignore `sessions/`, so ignored, untracked and non-Git files are flagged and backed up outside the repository before deletion.
 
 #### Honest Trade-Offs: Path 2 vs. `ai-memory`
 
@@ -430,4 +430,4 @@ flowchart LR
    - Check `~/.agents/improvements/REJECTED.md` first; apply **"Code / Hook Before Prose"** and **"Replace, Don't Append"** to every candidate; review proposals via `render-view`; record `Applied` patches and `Rejected` reasons separately.
 4. **Keeping Personal PC and Work PC in sync (and harvesting legacy repos):**
    - Pull `ai-kit` + `~/.agents` on the target PC and run `sync-skills.py --force` + `sync-skills.py --prune --force` (after `--dry-run` preview) + `sync-skills.py --check`.
-   - Run the private cross-PC harvest checklist in `~/.agents/sessions/HANDOFF.md` one repo at a time (smallest repos first, LLM-wiki/KB vaults last with external-link verification) until every legacy `sessions/` folder is cleanly distilled.
+   - Run the private cross-PC harvest checklist in `~/.agents/sessions/HANDOFF.md` one repo at a time (smallest repos first, LLM-wiki/KB vaults last with external-link verification) until every legacy `sessions/` folder is cleanly distilled. Completed on the Personal PC on `2026-12-27` and on the Work PC on `2026-12-28`.
