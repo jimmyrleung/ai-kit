@@ -158,6 +158,8 @@ clearest form, use prose.
 
 ## Closing a session
 
+When asked to continue or pick up where we left off, read `sessions/HANDOFF.md` first if it exists.
+
 Offer to run **`$close`** when ANY of these is true:
 
 - User says they're wrapping up / done / stopping / picking it up later.

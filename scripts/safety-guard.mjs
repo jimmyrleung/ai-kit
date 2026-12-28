@@ -38,7 +38,7 @@ const DESTRUCTIVE_CMD_RE = /\b(rm|del|delete|reset|remove|prune)\b/i;
 const DESTRUCTIVE_SCRIPT_RE =
   /\b(rm|del|Remove-Item|rmSync|rmdirSync|unlinkSync|shutil\.rmtree|os\.remove|os\.unlink|DELETE\s+FROM|prune)\b/i;
 
-const GIT_PREFIX = String.raw`\bgit\b(?:\s+(?:-C\s+(?:"[^"]+"|'[^']+'|\S+)|--git-dir(?:=\S+|\s+\S+)|--work-tree(?:=\S+|\s+\S+)|-c\s+\S+))*`;
+const GIT_PREFIX = String.raw`(?:^|[;&|\r\n(]\s*)git\b(?:\s+(?:-C\s+(?:"[^"]+"|'[^']+'|\S+)|--git-dir(?:=\S+|\s+\S+)|--work-tree(?:=\S+|\s+\S+)|-c\s+\S+))*`;
 const GIT_MUTATION_PATTERNS = [
   new RegExp(`${GIT_PREFIX}\\s+(add|commit|switch)\\b`, "i"),
   new RegExp(`${GIT_PREFIX}\\s+checkout\\s+(?:-[bB]|--orphan)\\b`, "i"),
@@ -155,21 +155,29 @@ function evaluate(toolName, args) {
   return null;
 }
 
-function formatResponse(isAntigravity, result) {
+function formatResponse(host, result) {
   if (!result) return {};
-  if (isAntigravity) {
+  if (host === "antigravity") {
     return {
       decision: result.decision === "ask" ? "force_ask" : result.decision,
       reason: result.reason,
     };
   }
+  const decision = host === "codex" && result.decision === "ask" ? "deny" : result.decision;
   return {
     hookSpecificOutput: {
       hookEventName: "PreToolUse",
-      permissionDecision: result.decision,
+      permissionDecision: decision,
       permissionDecisionReason: result.reason,
     },
   };
+}
+
+let hostArg = "";
+for (let i = 2; i < process.argv.length; i++) {
+  if (process.argv[i] === "--host" && process.argv[i + 1]) {
+    hostArg = process.argv[i + 1].toLowerCase();
+  }
 }
 
 let raw = "";
@@ -189,6 +197,7 @@ try {
 }
 
 const isAntigravity = Boolean(payload && typeof payload.toolCall === "object" && payload.toolCall !== null);
+const host = hostArg || (isAntigravity ? "antigravity" : "claude");
 const toolName = isAntigravity
   ? payload.toolCall.name
   : payload.tool_name || payload.toolName || payload.tool || "";
@@ -197,4 +206,4 @@ const args = isAntigravity
   : payload.tool_input || payload.toolInput || payload.input || {};
 
 const result = evaluate(toolName, args);
-process.stdout.write(JSON.stringify(formatResponse(isAntigravity, result)));
+process.stdout.write(JSON.stringify(formatResponse(host, result)));

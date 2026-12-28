@@ -1,6 +1,6 @@
 # Brief — Evolving the Feedback Framework with `ai-memory`
 
-> Step: done · 2026-12-26 (updated 2026-12-27 with Multi-PC Sync, Path 2 & `/improve` Anti-Rot Guardrails)
+> Step: done · 2026-12-26 (updated 2026-12-27 — Path 2 Adopted & Implemented across `ai-kit` and `~/.agents`)
 >
 > Confirmed by owner: output path `specs/ai-memory-assessment/visual/`, build 2–3 distinct HTML pilots first, primary use Decide + Day-14 reference, opening language `en-US` (final document ships complete `en-US` + `pt-BR` and Auto/Light/Dark themes).
 
@@ -89,7 +89,7 @@
 | `~/.agents/memory/` & `learning/`: 0 records (README-only); `ownership/`: 3 ADRs (incl. parked `adr-0001-repo-memory-layer.md`) | Read-only `~/.agents` audit · 2026-12-26 | Real |
 | Multi-PC sync: single server per `<data_dir>` rule; remote HTTPS/Cloudflare Tunnel (`docker/compose.tls.cloudflared.yml`); `ai-memory server add` fail-closed routing; `ai-memory-wikisync` allowlisted 2-way Markdown sync; `backup-agents`/`restore-agents` | `ai-memory` v3.8.3 `docs/deploy.md`, `docs/https-via-proxy.md`, `docs/marker-file.md`, `docs/design-backup-agent-assets.md`, `companions/ai-memory-wikisync/README.md` · 2026-12-27 | Real |
 | Path 2 constraints: `node` is on default Windows `PATH` while `python`/`py` hits the Microsoft Store stub; `consolidate-sessions` targets weekly rollups with KB link preservation and D6 draft-version retention | Local PATH probe + `skills/consolidate-sessions/SKILL.md` · 2026-12-27 | Real |
-| 2026-12-27 live host cleanup baseline: `22` live `ai-kit` skills (`tasks-breakdown` archived to `archive/v3/`), `root/AGENTS.md` = `7,120 B`, `24` AWS copies + `4` third-party skills + `~/.agents/.cursor/` + `~/.claude/skills/.trash/` removed, global `hyperframes` disabled, `skills/improve/scripts/improve_queue.mjs` + `scripts/safety-guard.mjs` + `scripts/check_portability.py` added | Live filesystem & config probe · 2026-12-27 | Real |
+| 2026-12-27 Path 2 completion baseline: **Option A (Path 2)** adopted & all 4 steps verified — `21` live `ai-kit` skills (`42` host junctions; `consolidate-sessions` & `tasks-breakdown` archived to `archive/v3/`), `root/AGENTS.md` = `7,223 B` (`168` lines, `sessions/HANDOFF.md` pickup rule), always-loaded = `16,349 B` (`improve_queue.mjs audit`), `18` `ai-kit/sessions/` folders (`83` files) harvested into `4` `docs/decisions/` + `2` `docs/gotchas/` + `sessions/HANDOFF.md`, `~/.agents/improvements/REJECTED.md` & `~/.agents/memory/profile.md` (`22` lines) created, `3` visual pilots deleted, `122` pending observations (`1,311` total) queued for next `/improve` round | `check_portability.py`, `sync-skills.py --check`, `improve_queue.mjs audit` & `pending` · 2026-12-27 | Real |
 
 ## References
 

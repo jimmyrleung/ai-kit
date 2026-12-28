@@ -5,7 +5,7 @@ Cursor CLI, and Antigravity (`agy`). The live catalog covers discovery, requirem
 implementation, review, QA, documentation, learning, interactive lessons, visual documents,
 presentations, review views, and session improvement.
 
-This is the current **v3** skill set. Its source of truth is the 22 tracked skills under
+This is the current **v3** skill set. Its source of truth is the 21 tracked skills under
 [`skills/`](skills/); each skill owns its process and any bundled templates or references.
 The complete v1 kit and material retired during the v3 review remain under
 [`archive/`](archive/).
@@ -14,7 +14,7 @@ The complete v1 kit and material retired during the v3 review remain under
 
 ```
 ai-kit/
-├── skills/          22 live skills, each rooted at skills/<name>/SKILL.md
+├── skills/          21 live skills, each rooted at skills/<name>/SKILL.md
 ├── root/            Global agent instructions (AGENTS.md) synced into the user home
 ├── adapters/        Codex and Cursor compatibility guidance and sync wrappers
 ├── loops/           Small reusable goal prompts
@@ -80,7 +80,7 @@ Documentation has its own related set: `docs-tasks-creator` inventories handlers
 - **Learning:** `breakout-session`, `triage-learning-content`, and `build-interactive-lessons` (turns any topic or material into a self-contained bilingual `en-US` / `pt-BR`, light-and-dark interactive HTML lesson with short guided screens, one Continue button, deterministic causal-motion diagrams, realistic mocks, and practice with causal feedback, verified frame by frame with Playwright).
 - **Visual documents and presentations:** `create-visual-doc` turns an idea, topic or rough notes into a calm, high-utility self-contained HTML guide, explainer or reference with bespoke diagrams, inline term help and a searchable glossary. `create-visual-presentation` turns a talk or demo into a stage-sized, presenter-paced interactive HTML presentation. Both interview you, pilot distinct directions, and ship complete English and Brazilian Portuguese plus light and dark themes in one offline HTML file.
 - **Review views** guide readers through a spec, techspec, decision round or implementation tour in a single offline HTML file. `render-view` follows a concrete example through interactive experiments, trade-offs and questions to challenge before approval. Read opens the full source. Review collects pending items. Return the Respond block to the originating skill or session for source updates. Comments and reading progress never imply approval.
-- **Maintenance and lifecycle:** `close`, `consolidate-sessions`, `improve`, and `write-skills`.
+- **Maintenance and lifecycle:** `close`, `improve`, and `write-skills`.
 
 Third-party skills installed locally—including `grill-me`, `grill-with-docs`,
 `improve-codebase-architecture`, and `teach` from
@@ -101,8 +101,8 @@ portability checks. See [`INVENTORY.md`](INVENTORY.md) for remaining external ha
 
 ## The self-improving loop
 
-1. `close` records session state and workflow friction. It links new evidence to an existing
-   skill candidate when the project and purpose match.
+1. `close` updates `sessions/HANDOFF.md`, routes durable gotchas and decisions to `docs/`,
+   and records friction-only workflow observations.
 2. `improve` compares observation filenames with prior CSV indexes, reviews a batch and
    keeps unresolved proposals in the owner’s backlog.
 3. The owner reviews proposed wording and authorizes live edits separately. Use
@@ -225,7 +225,7 @@ remain separate from the live skill inventory.
 
 The former `create-implementation-tasks` workflow is now `create-implementation-plan`.
 It also covers the archived `techspec` skill's design-only use case. Existing `techspec.md`
-files remain valid. Archived material and locally linked third-party skills are outside the 22 live skills.
+files remain valid. Archived material and locally linked third-party skills are outside the 21 live skills.
 
 ## License
 

@@ -682,6 +682,41 @@ table.data-table th {
   border: 1px solid var(--indigo);
   font-size: 14px;
 }
+.done-banner {
+  margin-top: 14px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--teal-soft);
+  border: 1px solid var(--teal);
+  font-size: 14px;
+}
+.workflow-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin-top: 14px;
+}
+.workflow-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--teal);
+  border-radius: 12px;
+  padding: 14px 15px;
+  display: grid;
+  gap: 6px;
+  align-content: start;
+}
+.workflow-card h4 {
+  margin: 0;
+  font-size: 14.5px;
+  color: var(--text);
+}
+.workflow-card p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.48;
+}
 .hidden-row { display: none; }
 
 .glossary-controls {
@@ -749,7 +784,7 @@ table.data-table th {
 .popover-jump { display: block; margin-top: 8px; font-size: 12px; font-weight: 600; color: var(--teal); text-decoration: none; }
 
 @media (max-width: 960px) {
-  .verdict-banner, .atlas-grid, .compare-panel, .seq-wrap, .lab-grid, .cutaway-grid, .phase-grid, .path2-grid, .glossary-grid { grid-template-columns: 1fr; }
+  .verdict-banner, .atlas-grid, .compare-panel, .seq-wrap, .lab-grid, .cutaway-grid, .phase-grid, .path2-grid, .workflow-grid, .glossary-grid { grid-template-columns: 1fr; }
   .option-tabs { grid-template-columns: 1fr; }
   h1 { font-size: 32px; }
   .topbar-inner { flex-wrap: wrap; }
@@ -791,8 +826,8 @@ table.data-table th {
 <main>
   <section id="verdict">
     <p class="eyebrow">
-      <span lang="en-US">Architecture Assessment · 2026-12-26 · Confidence 92%</span>
-      <span lang="pt-BR">Avaliação de Arquitetura · 2026-12-26 · Confiança 92%</span>
+      <span lang="en-US">Architecture Assessment · 2026-12-26 (Path 2 Live · 2026-12-27) · Confidence 92%</span>
+      <span lang="pt-BR">Avaliação de Arquitetura · 2026-12-26 (Caminho 2 Ativo · 2026-12-27) · Confiança 92%</span>
     </p>
     <h1>
       <span lang="en-US">Two Planes, One Clean Boundary</span>
@@ -818,8 +853,8 @@ table.data-table th {
           <span lang="pt-BR">Seu fluxo de <code>/close</code> mistura dois ciclos conflitantes: memória operacional da sessão e melhoria de processos. Adotar a <button type="button" class="term" data-term="two-plane"><span lang="en-US">Two-Plane Split</span><span lang="pt-BR">Separação em Dois Planos</span></button> deixa o <code>ai-memory</code> automatizar captura e busca sem custo de LLM, enquanto <code>/improve</code> e <code>render-view</code> mantêm controle humano rígido sobre <code>root/AGENTS.md</code> e suas 23 skills.</span>
         </p>
         <p style="font-size:13.5px;margin:10px 0 0;color:var(--muted)">
-          <span lang="en-US"><strong>Managed work PC?</strong> If corporate policy blocks unapproved software, jump to <a href="#path2" style="color:var(--indigo);font-weight:600">Path 2 (Zero-New-Software) ↓</a> for a plain Markdown + Git evolution.</span>
-          <span lang="pt-BR"><strong>PC corporativo gerenciado?</strong> Se a política da empresa bloqueia software não aprovado, vá ao <a href="#path2" style="color:var(--indigo);font-weight:600">Caminho 2 (Sem Software Novo) ↓</a> em Markdown + Git puros.</span>
+          <span lang="en-US"><strong>Implemented on 2026-12-27:</strong> You adopted <strong>Path 2 (Zero-New-Software)</strong> across both PCs and completed all 4 steps (21 live skills, <code>sessions/HANDOFF.md</code>, upgraded <code>/improve</code> + <code>audit</code>, 18 harvested folders, <code>profile.md</code>). <a href="#path2" style="color:var(--teal);font-weight:700">Jump to What Was Done &amp; How It Works Now ↓</a></span>
+          <span lang="pt-BR"><strong>Implementado em 2026-12-27:</strong> você adotou o <strong>Caminho 2 (Sem Software Novo)</strong> nos dois PCs e concluiu todos os 4 passos (21 skills ativas, <code>sessions/HANDOFF.md</code>, <code>/improve</code> + <code>audit</code> evoluídos, 18 pastas colhidas, <code>profile.md</code>). <a href="#path2" style="color:var(--teal);font-weight:700">Ir para O Que Foi Feito e Como Funciona Agora ↓</a></span>
         </p>
       </div>
       <div class="metric-strip">
@@ -1630,19 +1665,42 @@ ai-memory pending-writes approve &lt;id&gt;</code></pre>
     </div>
 
     <h3 class="subhead" id="path2">
-      <span lang="en-US">Path 2: Zero-New-Software Alternative (Managed Work PCs)</span>
-      <span lang="pt-BR">Caminho 2: Alternativa Sem Software Novo (PCs Corporativos)</span>
+      <span lang="en-US">Path 2 (Adopted &amp; Live · 2026-12-27): What Was Done &amp; How It Works Now</span>
+      <span lang="pt-BR">Caminho 2 (Adotado e Ativo · 2026-12-27): O Que Foi Feito e Como Funciona Agora</span>
     </h3>
-    <p class="prose">
-      <span lang="en-US">If corporate EDR or approved-software policy blocks unsigned <code>ai-memory.exe</code> (<code>#2772</code>), Docker Hub images, or tunnels, run Phase 0 on your personal PC only — or apply <strong>Path 2</strong> across both PCs using plain Markdown + Git with 0 new binaries, daemons, or containers (~60–70% of the benefit, 0 SecOps risk).</span>
-      <span lang="pt-BR">Se o EDR corporativo ou a política de software aprovado bloqueia o <code>ai-memory.exe</code> sem assinatura (<code>#2772</code>), imagens do Docker Hub ou túneis, rode a Fase 0 só no PC pessoal — ou aplique o <strong>Caminho 2</strong> nos dois PCs usando Markdown + Git puros com 0 binários, daemons ou containers novos (~60–70% do benefício, 0 risco de SecOps).</span>
-    </p>
+    <div class="done-banner">
+      <span lang="en-US"><strong>Live State Verified (2026-12-27):</strong> All 4 Path 2 steps are complete with 0 new binaries, daemons, or containers. Live catalog: <strong>21</strong> <code>ai-kit</code> skills (42 host links), <code>root/AGENTS.md</code> = <strong>7,223 B</strong> (168 lines), total always-loaded context = <strong>16,349 B</strong> via <code>improve_queue.mjs audit</code>, 18 legacy <code>ai-kit/sessions/</code> folders distilled into 4 <code>docs/decisions/</code> + 2 <code>docs/gotchas/</code> + <code>sessions/HANDOFF.md</code>, and 122 pending observations queued for your next <code>/improve</code> round.</span>
+      <span lang="pt-BR"><strong>Estado Atual Verificado (2026-12-27):</strong> todos os 4 passos do Caminho 2 foram concluídos com 0 binários, daemons ou containers novos. Catálogo ativo: <strong>21</strong> skills no <code>ai-kit</code> (42 links), <code>root/AGENTS.md</code> = <strong>7.223 B</strong> (168 linhas), contexto sempre carregado = <strong>16.349 B</strong> via <code>improve_queue.mjs audit</code>, 18 pastas antigas de <code>ai-kit/sessions/</code> destiladas em 4 <code>docs/decisions/</code> + 2 <code>docs/gotchas/</code> + <code>sessions/HANDOFF.md</code>, e 122 observações pendentes na fila da próxima rodada <code>/improve</code>.</span>
+    </div>
+
+    <div class="workflow-grid">
+      <div class="workflow-card">
+        <span class="pill pill-adopt"><span lang="en-US">1 · START / RESUME</span><span lang="pt-BR">1 · INICIAR / RETOMAR</span></span>
+        <h4><span lang="en-US">Auto-Read HANDOFF.md</span><span lang="pt-BR">Leitura Automática de HANDOFF.md</span></h4>
+        <p><span lang="en-US">Ask any CLI (Claude, Codex, Antigravity) to continue — <code>root/AGENTS.md</code> tells it to read <code>sessions/HANDOFF.md</code> first. Open <code>docs/gotchas/</code>, <code>docs/decisions/</code>, or <code>~/.agents/memory/profile.md</code> only on demand.</span><span lang="pt-BR">Peça a qualquer CLI (Claude, Codex, Antigravity) para continuar — <code>root/AGENTS.md</code> manda ler <code>sessions/HANDOFF.md</code> primeiro. Abra <code>docs/gotchas/</code>, <code>docs/decisions/</code> ou <code>~/.agents/memory/profile.md</code> só sob demanda.</span></p>
+      </div>
+      <div class="workflow-card">
+        <span class="pill pill-adopt"><span lang="en-US">2 · END SESSION</span><span lang="pt-BR">2 · ENCERRAR SESSÃO</span></span>
+        <h4><span lang="en-US">Slim /close Routing</span><span lang="pt-BR">Roteamento Enxuto do /close</span></h4>
+        <p><span lang="en-US">After your Phase 1 approval, <code>/close</code> overwrites 1 fixed <code>sessions/HANDOFF.md</code>, writes approved pitfalls/choices to <code>docs/</code>, and logs 5-field YAML notes to <code>~/.agents/observations/</code> for workflow friction only (0 notes is normal).</span><span lang="pt-BR">Após sua aprovação na Fase 1, <code>/close</code> sobrescreve 1 <code>sessions/HANDOFF.md</code> fixo, grava armadilhas/decisões aprovadas em <code>docs/</code> e salva notas YAML de 5 campos em <code>~/.agents/observations/</code> só para atritos de fluxo (0 notas é normal).</span></p>
+      </div>
+      <div class="workflow-card">
+        <span class="pill pill-keep"><span lang="en-US">3 · PERIODIC REVIEW</span><span lang="pt-BR">3 · REVISÃO PERIÓDICA</span></span>
+        <h4><span lang="en-US">Anti-Rot /improve</span><span lang="pt-BR">/improve Antideriva</span></h4>
+        <p><span lang="en-US"><code>improve_queue.mjs</code> runs <code>audit</code>, <code>pending</code>, and YAML-aware <code>cluster</code>. Proposals pass <strong>Code / Hook Before Prose</strong> + <strong>Replace, Don't Append</strong>, avoid declined ideas in <code>REJECTED.md</code>, and go through <code>render-view</code> approval.</span><span lang="pt-BR"><code>improve_queue.mjs</code> roda <code>audit</code>, <code>pending</code> e <code>cluster</code> por YAML. Propostas passam por <strong>Código / Hook Antes de Prosa</strong> + <strong>Substituir, Não Acumular</strong>, evitam itens de <code>REJECTED.md</code> e passam pela aprovação no <code>render-view</code>.</span></p>
+      </div>
+      <div class="workflow-card">
+        <span class="pill pill-keep"><span lang="en-US">4 · CROSS-PC SYNC</span><span lang="pt-BR">4 · SINCRONIA ENTRE PCS</span></span>
+        <h4><span lang="en-US">Personal ↔ Work Parity</span><span lang="pt-BR">Paridade Pessoal ↔ Trabalho</span></h4>
+        <p><span lang="en-US"><code>git pull</code> both <code>ai-kit</code> and <code>~/.agents</code>, run <code>sync-skills.py</code>, and follow the private handoff in <code>~/.agents/sessions/HANDOFF.md</code> to harvest legacy <code>sessions/</code> one repo at a time (smallest first, KB vaults last).</span><span lang="pt-BR">Faça <code>git pull</code> em <code>ai-kit</code> e <code>~/.agents</code>, rode <code>sync-skills.py</code> e siga o handoff privado em <code>~/.agents/sessions/HANDOFF.md</code> para colher <code>sessions/</code> antigos um repo por vez (menores primeiro, cofres KB por último).</span></p>
+      </div>
+    </div>
 
     <div class="path2-grid">
       <div class="phase-card">
-        <span class="phase-num"><span lang="en-US">PATH 2 · STEP 1</span><span lang="pt-BR">CAMINHO 2 · PASSO 1</span></span>
+        <span class="phase-num"><span lang="en-US">PATH 2 · STEP 1 · DONE</span><span lang="pt-BR">CAMINHO 2 · PASSO 1 · CONCLUÍDO</span></span>
         <h3><span lang="en-US">Slim /close + Fixed HANDOFF.md</span><span lang="pt-BR">Enxugar /close + HANDOFF.md Fixo</span></h3>
-        <p style="font-size:13.5px;margin:0;color:var(--muted)"><span lang="en-US">Overwrite 1 fixed <code>sessions/HANDOFF.md</code> per repo and add 1 pickup rule in <code>root/AGENTS.md</code>. Route durable facts to <code>docs/gotchas/</code> and <code>docs/decisions/</code>, and restrict <code>~/.agents/observations/</code> to skill/workflow friction only (5-field YAML + <code>YYYYMMDDHHMMSS_&lt;target&gt;_&lt;slug&gt;.md</code>).</span><span lang="pt-BR">Sobrescreva 1 arquivo fixo <code>sessions/HANDOFF.md</code> por repo e adicione 1 regra de retomada no <code>root/AGENTS.md</code>. Direcione fatos duráveis para <code>docs/gotchas/</code> e <code>docs/decisions/</code>, e restrinja <code>~/.agents/observations/</code> só a atritos de skill/fluxo (YAML de 5 campos + <code>YYYYMMDDHHMMSS_&lt;target&gt;_&lt;slug&gt;.md</code>).</span></p>
+        <p style="font-size:13.5px;margin:0;color:var(--muted)"><span lang="en-US"><strong>Applied 2026-12-27:</strong> Rewrote <code>skills/close/SKILL.md</code> to overwrite 1 fixed <code>sessions/HANDOFF.md</code>, route approved durable facts straight to <code>docs/gotchas/</code> and <code>docs/decisions/</code>, and enforce friction-only 5-field YAML observations (<code>YYYYMMDDHHMMSS_&lt;target&gt;_&lt;slug&gt;.md</code>). Added the pickup rule in <code>root/AGENTS.md</code> and refreshed <code>~/.gemini/config/AGENTS.md</code>. Skipped <code>HISTORY.md</code> and <code>skill-drafts/</code>.</span><span lang="pt-BR"><strong>Aplicado em 2026-12-27:</strong> <code>skills/close/SKILL.md</code> reescrito para sobrescrever 1 <code>sessions/HANDOFF.md</code> fixo, direcionar fatos duráveis aprovados para <code>docs/gotchas/</code> e <code>docs/decisions/</code> e exigir observações YAML de 5 campos só para atritos (<code>YYYYMMDDHHMMSS_&lt;target&gt;_&lt;slug&gt;.md</code>). Regra de retomada adicionada em <code>root/AGENTS.md</code> e sincronizada em <code>~/.gemini/config/AGENTS.md</code>. <code>HISTORY.md</code> e <code>skill-drafts/</code> descartados.</span></p>
         <span class="cmd-label"><span lang="en-US">5-field observation header (12 feedback.md tags)</span><span lang="pt-BR">Cabeçalho de 5 campos (12 tags do feedback.md)</span></span>
         <pre class="cmd-block"><button type="button" class="copy-btn" data-copy="c_p2_yaml"><span lang="en-US">Copy</span><span lang="pt-BR">Copiar</span></button><code id="c_p2_yaml">---
 date: 2026-12-27
@@ -1654,37 +1712,36 @@ confidence: 92
       </div>
 
       <div class="phase-card">
-        <span class="phase-num"><span lang="en-US">PATH 2 · STEP 2</span><span lang="pt-BR">CAMINHO 2 · PASSO 2</span></span>
+        <span class="phase-num"><span lang="en-US">PATH 2 · STEP 2 · DONE</span><span lang="pt-BR">CAMINHO 2 · PASSO 2 · CONCLUÍDO</span></span>
         <h3><span lang="en-US">Upgrade /improve + Anti-Rot Gates</span><span lang="pt-BR">Evoluir /improve + Travas Antideriva</span></h3>
-        <p style="font-size:13.5px;margin:0;color:var(--muted)"><span lang="en-US">Extend existing <code>skills/improve/scripts/improve_queue.mjs</code> (no second script; <code>node</code> is on Windows <code>PATH</code> while <code>python</code> hits the Store stub): parse YAML headers alongside slugs (<code>&gt;= 2</code> targets), add a pure-<code>fs</code> <code>audit</code> subcommand (&lt; 100 ms: always-loaded bytes, non-kit copies, <code>SKILL.md</code> &gt; 200 lines / 12 KB), add <code>~/.agents/improvements/REJECTED.md</code>, and clear the 116 pending notes.</span><span lang="pt-BR">Estenda o <code>skills/improve/scripts/improve_queue.mjs</code> já existente (sem segundo script; <code>node</code> está no <code>PATH</code> do Windows enquanto <code>python</code> cai no stub da Store): leia cabeçalhos YAML junto com slugs (alvos <code>&gt;= 2</code>), adicione o subcomando <code>audit</code> em <code>fs</code> puro (&lt; 100 ms: bytes sempre carregados, cópias fora do kit, <code>SKILL.md</code> &gt; 200 linhas / 12 KB), crie <code>~/.agents/improvements/REJECTED.md</code> e processe as 116 notas pendentes.</span></p>
-        <ul class="harvest-list">
-          <li><span lang="en-US"><strong>Code / Hook Before Prose:</strong> safety rule failed &gt;= 2x → propose a hook/linter (<code>scripts/safety-guard.mjs</code>); scratch script rewritten &gt;= 2x → promote to <code>scripts/</code> and cut replaced prose.</span><span lang="pt-BR"><strong>Código / Hook Antes de Prosa:</strong> regra de segurança falhou &gt;= 2x → proponha hook/linter (<code>scripts/safety-guard.mjs</code>); script reescrito &gt;= 2x → promova para <code>scripts/</code> e corte a prosa substituída.</span></li>
-          <li><span lang="en-US"><strong>Replace, Don't Append:</strong> any prose added to <code>root/AGENTS.md</code> or <code>SKILL.md</code> must state why code cannot enforce it and name stale prose to trim.</span><span lang="pt-BR"><strong>Substituir, Não Acumular:</strong> qualquer prosa nova em <code>root/AGENTS.md</code> ou <code>SKILL.md</code> precisa justificar por que código não resolve e indicar prosa antiga para cortar.</span></li>
-          <li><span lang="en-US"><strong>Anti-overengineering trim:</strong> keep <code>audit</code> pure <code>fs</code> — skip 60-day multi-host log scrapers and Python wrappers inside Node; keep <code>check_portability.py</code> and <code>sync-skills.py --check</code> direct.</span><span lang="pt-BR"><strong>Corte contra excesso:</strong> mantenha <code>audit</code> em <code>fs</code> puro — evite raspadores de logs multi-host de 60 dias e wrappers Python no Node; rode <code>check_portability.py</code> e <code>sync-skills.py --check</code> direto.</span></li>
-        </ul>
+        <p style="font-size:13.5px;margin:0;color:var(--muted)"><span lang="en-US"><strong>Applied 2026-12-27:</strong> Extended <code>skills/improve/scripts/improve_queue.mjs</code> with YAML-aware <code>cluster</code> and pure-<code>fs</code> <code>audit</code> (&lt; 100 ms; currently reports 16,349 B always-loaded and 5 skills over 200 lines / 12 KB), switched <code>skills/improve/SKILL.md</code> to repo-relative paths with both anti-rot gates, and created <code>~/.agents/improvements/REJECTED.md</code> (122 pending notes ready for the next dedicated round).</span><span lang="pt-BR"><strong>Aplicado em 2026-12-27:</strong> <code>skills/improve/scripts/improve_queue.mjs</code> estendido com <code>cluster</code> por YAML e <code>audit</code> em <code>fs</code> puro (&lt; 100 ms; reporta 16.349 B sempre carregados e 5 skills acima de 200 linhas / 12 KB), <code>skills/improve/SKILL.md</code> atualizado com caminhos relativos e ambas as travas antideriva, e <code>~/.agents/improvements/REJECTED.md</code> criado (122 notas pendentes prontas para a próxima rodada dedicada).</span></p>
+        <span class="cmd-label"><span lang="en-US">Live queue &amp; audit commands (ai-kit root)</span><span lang="pt-BR">Comandos ativos de fila e auditoria (raiz do ai-kit)</span></span>
+        <pre class="cmd-block"><button type="button" class="copy-btn" data-copy="c_p2_imp"><span lang="en-US">Copy</span><span lang="pt-BR">Copiar</span></button><code id="c_p2_imp">node skills/improve/scripts/improve_queue.mjs audit
+node skills/improve/scripts/improve_queue.mjs pending
+node skills/improve/scripts/improve_queue.mjs cluster --pending-only</code></pre>
       </div>
 
       <div class="phase-card">
-        <span class="phase-num"><span lang="en-US">PATH 2 · STEP 3</span><span lang="pt-BR">CAMINHO 2 · PASSO 3</span></span>
+        <span class="phase-num"><span lang="en-US">PATH 2 · STEP 3 · DONE</span><span lang="pt-BR">CAMINHO 2 · PASSO 3 · CONCLUÍDO</span></span>
         <h3><span lang="en-US">One-Off Full sessions/ Harvest &amp; Cleanup</span><span lang="pt-BR">Colheita Única Total de sessions/ e Limpeza</span></h3>
-        <p style="font-size:13.5px;margin:0;color:var(--muted)"><span lang="en-US">Run 1 reusable checklist per repo (not a permanent 24th skill) before archiving <code>consolidate-sessions</code> to <code>archive/v3/</code>, dry-running on <code>ai-kit</code>'s 17 folders first:</span><span lang="pt-BR">Rode 1 checklist reutilizável por repo (não uma 24ª skill fixa) antes de arquivar <code>consolidate-sessions</code> em <code>archive/v3/</code>, testando primeiro nas 17 pastas do <code>ai-kit</code>:</span></p>
+        <p style="font-size:13.5px;margin:0;color:var(--muted)"><span lang="en-US"><strong>Applied 2026-12-27 (<code>ai-kit</code> dry-run):</strong> Scanned 18 legacy folders (83 files), distilled 4 decision docs (<code>docs/decisions/</code>), 2 gotcha docs (<code>docs/gotchas/</code>), and <code>sessions/HANDOFF.md</code>, dropped 8 obsolete/niche skill drafts, deleted the 18 legacy folders (recoverable via <code>git log -- sessions/</code>), archived <code>consolidate-sessions</code> to <code>archive/v3/</code> (21 live skills), and pruned its 2 orphan junctions. Reusable 5-phase checklist for remaining personal &amp; work repos:</span><span lang="pt-BR"><strong>Aplicado em 2026-12-27 (piloto no <code>ai-kit</code>):</strong> 18 pastas antigas (83 arquivos) varridas, destiladas em 4 decisões (<code>docs/decisions/</code>), 2 armadilhas (<code>docs/gotchas/</code>) e <code>sessions/HANDOFF.md</code>, 8 rascunhos obsoletos descartados, 18 pastas antigas removidas (recuperáveis via <code>git log -- sessions/</code>), <code>consolidate-sessions</code> arquivada em <code>archive/v3/</code> (21 skills ativas) e 2 junctions órfãs limpas. Checklist reutilizável de 5 fases para os demais repos:</span></p>
         <ol class="harvest-list">
-          <li><span lang="en-US"><strong>Inventory + link scan:</strong> scan all raw and weekly <code>sessions/</code> folders and grep the repo/KB for external links into <code>sessions/...</code>.</span><span lang="pt-BR"><strong>Inventário + varredura de links:</strong> liste todas as pastas brutas e semanais em <code>sessions/</code> e busque links externos para <code>sessions/...</code> no repo/KB.</span></li>
-          <li><span lang="en-US"><strong>Distill into 4 buckets:</strong> active decisions → <code>docs/decisions/</code>; durable facts/pitfalls → <code>docs/gotchas/</code>; skill drafts → grouped candidates (keep versions until approved); newest open <code>LOGS.md</code> → <code>sessions/HANDOFF.md</code>.</span><span lang="pt-BR"><strong>Destile em 4 destinos:</strong> decisões ativas → <code>docs/decisions/</code>; fatos e armadilhas → <code>docs/gotchas/</code>; rascunhos de skill → grupos candidatos (mantendo versões até aprovação); <code>LOGS.md</code> mais novo → <code>sessions/HANDOFF.md</code>.</span></li>
-          <li><span lang="en-US"><strong>Owner harvest review:</strong> approve scanned counts, new/edited files, link rewrites, drops, and the exact delete list first.</span><span lang="pt-BR"><strong>Revisão do dono:</strong> aprove antes a contagem varrida, arquivos novos/editados, reescritas de link, descartes e a lista exata de exclusão.</span></li>
-          <li><span lang="en-US"><strong>Apply &amp; rewrite links:</strong> write distilled files, update external references, and verify 0 broken links.</span><span lang="pt-BR"><strong>Aplicar e corrigir links:</strong> grave os arquivos destilados, atualize referências externas e valide 0 links quebrados.</span></li>
-          <li><span lang="en-US"><strong>Confirm delete safely:</strong> remove legacy <code>sessions/</code> folders only after inspection (recoverable via <code>git log -- sessions/</code>; flag any non-Git folder).</span><span lang="pt-BR"><strong>Confirmar exclusão segura:</strong> apague pastas antigas de <code>sessions/</code> só após revisão (recuperável via <code>git log -- sessions/</code>; alerte qualquer pasta fora do Git).</span></li>
+          <li><span lang="en-US"><strong>Inventory + link scan:</strong> list raw/weekly folders and run <code>git grep -l 'sessions/'</code> (flag non-Git folders and KB vaults).</span><span lang="pt-BR"><strong>Inventário + varredura de links:</strong> liste pastas brutas/semanais e rode <code>git grep -l 'sessions/'</code> (alerte pastas fora do Git e cofres KB).</span></li>
+          <li><span lang="en-US"><strong>Distill into 4 buckets:</strong> active decisions → <code>docs/decisions/</code>; gotchas → <code>docs/gotchas/</code>; reusable drafts grouped; newest open state → <code>sessions/HANDOFF.md</code>.</span><span lang="pt-BR"><strong>Destile em 4 destinos:</strong> decisões ativas → <code>docs/decisions/</code>; armadilhas → <code>docs/gotchas/</code>; rascunhos reutilizáveis agrupados; estado aberto mais novo → <code>sessions/HANDOFF.md</code>.</span></li>
+          <li><span lang="en-US"><strong>Owner review gate:</strong> confirm counts, writes, link rewrites, drops, and the exact delete list before changing files.</span><span lang="pt-BR"><strong>Portão de revisão:</strong> confirme contagens, gravações, correções de link, descartes e lista de exclusão antes de alterar arquivos.</span></li>
+          <li><span lang="en-US"><strong>Apply &amp; verify 0 broken links:</strong> write distilled docs, update external references, and run repo checks / KB <code>LINT</code>.</span><span lang="pt-BR"><strong>Aplicar e validar 0 links quebrados:</strong> grave os docs destilados, corrija links externos e rode checagens / <code>LINT</code> do KB.</span></li>
+          <li><span lang="en-US"><strong>Safe delete &amp; leave unstaged:</strong> remove legacy folders only after approval and keep changes unstaged for manual commit.</span><span lang="pt-BR"><strong>Exclusão segura sem stage:</strong> remova pastas antigas só após aprovação e deixe o diff sem stage para commit manual.</span></li>
         </ol>
       </div>
 
       <div class="phase-card">
-        <span class="phase-num"><span lang="en-US">PATH 2 · STEP 4</span><span lang="pt-BR">CAMINHO 2 · PASSO 4</span></span>
-        <h3><span lang="en-US">Personal Profile &amp; Remaining Hygiene</span><span lang="pt-BR">Perfil Pessoal e Higiene Restante</span></h3>
-        <p style="font-size:13.5px;margin:0;color:var(--muted)"><span lang="en-US">Finish the remaining baseline cleanup across both PCs without adding external tools (2026-12-27 update):</span><span lang="pt-BR">Conclua o restante da higiene nos dois PCs sem adicionar ferramentas externas (atualização 2026-12-27):</span></p>
+        <span class="phase-num"><span lang="en-US">PATH 2 · STEP 4 · DONE</span><span lang="pt-BR">CAMINHO 2 · PASSO 4 · CONCLUÍDO</span></span>
+        <h3><span lang="en-US">Personal Profile &amp; Host Hygiene</span><span lang="pt-BR">Perfil Pessoal e Higiene Local</span></h3>
+        <p style="font-size:13.5px;margin:0;color:var(--muted)"><span lang="en-US"><strong>Applied 2026-12-27:</strong> Finished baseline cleanup across <code>ai-kit</code> and <code>~/.agents</code> with full Personal ↔ Work PC symmetry:</span><span lang="pt-BR"><strong>Aplicado em 2026-12-27:</strong> higiene de base concluída no <code>ai-kit</code> e em <code>~/.agents</code> com simetria total entre PC pessoal e corporativo:</span></p>
         <ul class="harvest-list">
-          <li><span lang="en-US"><strong>Already done (2026-12-27):</strong> retired <code>tasks-breakdown</code> (22 live skills), trimmed <code>root/AGENTS.md</code> to 7,120 B, removed 24 AWS copies, 4 third-party skills, <code>~/.agents/.cursor/</code>, <code>~/.claude/skills/.trash/</code>, and disabled global <code>hyperframes</code>.</span><span lang="pt-BR"><strong>Já concluído (2026-12-27):</strong> arquivou <code>tasks-breakdown</code> (22 skills ativas), enxugou <code>root/AGENTS.md</code> para 7.120 B, removeu 24 cópias AWS, 4 skills externas, <code>~/.agents/.cursor/</code>, <code>~/.claude/skills/.trash/</code> e desativou <code>hyperframes</code> global.</span></li>
-          <li><span lang="en-US"><strong>Cross-project defaults:</strong> populate <code>~/.agents/memory/profile.md</code> (&lt;= 40 lines, retrieval-only, Git-synced to both PCs) instead of empty <code>README.md</code>.</span><span lang="pt-BR"><strong>Padrões entre projetos:</strong> preencha <code>~/.agents/memory/profile.md</code> (&lt;= 40 linhas, só sob consulta, via Git nos dois PCs) no lugar do <code>README.md</code> vazio.</span></li>
-          <li><span lang="en-US"><strong>Remaining leftovers:</strong> clear 2 leftover <code>tasks-breakdown</code> junctions, prune empty <code>~/.agents/learning/</code>, align MCP entries across 3 <code>~/.gemini</code> files, and make <code>improve_queue.mjs</code> paths relative in <code>improve/SKILL.md</code>.</span><span lang="pt-BR"><strong>Sobras restantes:</strong> remova 2 junctions antigas de <code>tasks-breakdown</code>, limpe <code>~/.agents/learning/</code> vazio, alinhe MCPs nos 3 arquivos de <code>~/.gemini</code> e torne relativos os caminhos de <code>improve_queue.mjs</code> no <code>improve/SKILL.md</code>.</span></li>
+          <li><span lang="en-US"><strong>Cross-project profile live:</strong> created retrieval-only <code>~/.agents/memory/profile.md</code> (22 lines, Git-synced) + private cross-PC harvest plan &amp; handoff in <code>~/.agents/sessions/HANDOFF.md</code>.</span><span lang="pt-BR"><strong>Perfil entre projetos ativo:</strong> criado <code>~/.agents/memory/profile.md</code> sob consulta (22 linhas, via Git) + plano privado e handoff multi-PC em <code>~/.agents/sessions/HANDOFF.md</code>.</span></li>
+          <li><span lang="en-US"><strong>Cleaned up:</strong> retired <code>tasks-breakdown</code> &amp; <code>consolidate-sessions</code> (21 live skills, 42 junctions, 0 orphans), deleted 3 visual pilot drafts, removed 24 AWS copies, 4 third-party skills, <code>~/.agents/.cursor/</code>, <code>~/.claude/skills/.trash/</code>, and disabled global <code>hyperframes</code>.</span><span lang="pt-BR"><strong>Limpeza feita:</strong> <code>tasks-breakdown</code> e <code>consolidate-sessions</code> arquivadas (21 skills ativas, 42 junctions, 0 órfãs), 3 pilotos visuais apagados, 24 cópias AWS, 4 skills externas, <code>~/.agents/.cursor/</code>, <code>~/.claude/skills/.trash/</code> removidos e <code>hyperframes</code> global desativado.</span></li>
+          <li><span lang="en-US"><strong>Intentionally kept untouched:</strong> 3 <code>~/.gemini</code> MCP config files (distinct CLI/app surfaces), <code>~/.agents/learning/README.md</code>, and Claude's <code>~/.claude/skills/synced</code>.</span><span lang="pt-BR"><strong>Mantidos intocados de propósito:</strong> 3 arquivos MCP de <code>~/.gemini</code> (superfícies CLI/app distintas), <code>~/.agents/learning/README.md</code> e <code>~/.claude/skills/synced</code> do Claude.</span></li>
         </ul>
       </div>
     </div>

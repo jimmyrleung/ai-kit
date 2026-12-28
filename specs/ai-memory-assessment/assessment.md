@@ -1,8 +1,10 @@
 # Assessment: Evolving the Feedback Framework with `ai-memory`
 
-**Date:** 2026-12-26 *(updated 2026-12-27 with Multi-PC Sync, Path 2 & `/improve` Anti-Rot Guardrails)*  
-**Scope:** (1) `ai-kit` skills and feedback framework, (2) `akitaonrails/ai-memory` (v3.8.3), (3) local coding-agent setups (`~/.claude`, `~/.codex`, `~/.agents`, `~/.gemini`), and (4) architectural recommendation.  
+**Date:** 2026-12-26 *(updated 2026-12-27 — **Path 2 Adopted & Implemented** across `ai-kit` and `~/.agents`)*  
+**Scope:** (1) `ai-kit` skills and feedback framework, (2) `akitaonrails/ai-memory` (v3.8.3), (3) local coding-agent setups (`~/.claude`, `~/.codex`, `~/.agents`, `~/.gemini`), (4) architectural recommendation, and (5) **live implemented state & how the workflow works now**.  
 **Hygiene note:** Written for a public repository. All local paths use `~/` notation; private repository names, credentials, and personal identifiers are omitted.
+
+> **Decision & Status (2026-12-27): Adopted Option A — Path 2 (Zero-New-Software) across both Personal and Work PCs.** All 4 Path 2 steps were implemented and verified on `2026-12-27` (`21` live `ai-kit` skills, `root/AGENTS.md` `7,223 B`, `16,349 B` always-loaded, `18` legacy `ai-kit/sessions/` folders harvested into `docs/decisions/` + `docs/gotchas/` + `sessions/HANDOFF.md`, `consolidate-sessions` archived, `REJECTED.md` + `profile.md` created). See **[Section 6 — Implemented State & How It Works Now](#6-implemented-state--how-it-works-now-2026-12-27)** for the live daily/periodic/cross-PC workflow. The original `ai-memory` assessment and Phase 0–2 blueprint below remain preserved as an optional future Plane 1 upgrade path.
 
 ---
 
@@ -314,14 +316,14 @@ While deciding whether to seek formal approval, two zero-risk options avoid touc
 | Cross-project `profile/` | One hand-curated `~/.agents/memory/profile.md` (≤40 lines, retrieval-only, Git-synced to both PCs) | **Adopt** — replaces the empty `memory/README.md` |
 | Background daemon, SQLite FTS5/vectors, custom capture hooks, LLM scheduler, or multi-host 60-day log scrapers | **None** — rely on ripgrep/glob over clean Markdown, pure-`fs` `audit` checks, and deliberate human-invoked `/close` + `/improve` | **Skip** — avoids EDR/approval exposure, fragile host-log coupling, and rebuilding `ai-memory` |
 
-#### Concrete 4-Step Path 2 Rollout
+#### Concrete 4-Step Path 2 Rollout *(All 4 Steps Completed on 2026-12-27)*
 
-| Step | Scope | Outcome |
+| Step | Scope | Status & Outcome |
 | --- | --- | --- |
-| **Step 1** | Slim `/close` (`sessions/HANDOFF.md` + friction-only negative filters + 5-field YAML header) + 1-line `root/AGENTS.md` pickup rule | Stops new session-folder sprawl and cuts observation noise immediately on both PCs |
-| **Step 2** | Extend existing `skills/improve/scripts/improve_queue.mjs` (YAML grouping + pure-`fs` `audit` subcommand) + add **"Code / Hook Before Prose"** & **"Replace, Don't Append"** gates + `REJECTED.md` + clear the 116 pending observations | Fast, deterministic `/improve` rounds that catch context creep, broken guardrails, and reinvented scripts automatically |
-| **Step 3** | **One-off full `sessions/` harvest & cleanup** across repos (starting with `ai-kit`'s 17 unconsolidated folders as the dry-run), then archive `consolidate-sessions` | Every valuable decision, gotcha, and skill draft extracted; legacy `sessions/` clutter gone |
-| **Step 4** | Populate `~/.agents/memory/profile.md` (≤40 lines) + finish remaining host hygiene *(2026-12-27 update: 24 AWS copies, 4 third-party skills, `.cursor/`, `.trash/`, global `hyperframes`, and `tasks-breakdown` archival already done)* | Symmetric, low-context setup across Personal PC and Work PC |
+| **Step 1** | Slim `/close` (`sessions/HANDOFF.md` + friction-only negative filters + 5-field YAML header) + 1-line `root/AGENTS.md` pickup rule | **Done (2026-12-27)** — `skills/close/SKILL.md` rewritten, `root/AGENTS.md` updated (`7,223 B`) & synced to `~/.gemini/config/AGENTS.md`, `INVENTORY.md` + `README.md` updated |
+| **Step 2** | Extend existing `skills/improve/scripts/improve_queue.mjs` (YAML grouping + pure-`fs` `audit` subcommand) + add **"Code / Hook Before Prose"** & **"Replace, Don't Append"** gates + `REJECTED.md` | **Done (2026-12-27)** — `improve_queue.mjs` (`audit` + YAML `cluster`), portable `skills/improve/SKILL.md`, and `~/.agents/improvements/REJECTED.md` live (`122` pending notes queued for dedicated `/improve` round) |
+| **Step 3** | **One-off full `sessions/` harvest & cleanup** dry-run on `ai-kit` (`18` folders, `83` files), then archive `consolidate-sessions` | **Done (2026-12-27)** — Distilled into `4` `docs/decisions/` + `2` `docs/gotchas/` + `sessions/HANDOFF.md`, `18` legacy folders removed, `consolidate-sessions` archived to `archive/v3/` (`21` live skills), `2` orphan junctions pruned |
+| **Step 4** | Populate `~/.agents/memory/profile.md` (<=40 lines) + finish remaining host & pilot hygiene | **Done (2026-12-27)** — `~/.agents/memory/profile.md` (`22` lines) created, 3 visual pilots deleted, `~/.gemini` MCP configs & `~/.agents/learning/` intentionally kept untouched |
 
 **Step 1 details (`/close` + `root/AGENTS.md`):**
 - **Fixed `sessions/HANDOFF.md`:** `/close` overwrites one predictable file per repo containing only continuation state (`Updated`, `Harness`, `Summary`, `Next`, `Blockers`, `Didn't work`, `Key files/commits`). Prior handoffs stay recoverable in Git history (or an optional 1-line append to `sessions/HISTORY.md` only for major milestones).
@@ -378,4 +380,54 @@ Path 2 delivers **zero SecOps/EDR risk, zero daemons, and 100% Personal ↔ Work
 | "Did we hit this bug or decision 3 weeks ago?" | Grep flat `sessions/` or isolated host history | `memory_query` (FTS5 + entities + links, ~10 ms, cross-agent) | Grep clean topic-named `docs/gotchas/` + `docs/decisions/` *(distilled knowledge only)* |
 | "How do I stop repeating my usual tool/test habits in new repos?" | Empty `~/.agents/memory/` + manual re-explaining | `ai-memory` cross-project `profile/` digest at session start | Curated `~/.agents/memory/profile.md` (≤40 lines, Git-synced to both PCs) |
 | "Why did a repo-local skill make me rewrite the same linter 3 times?" | Buried among 1,305 mixed observations | Small workflow-friction queue + `ai-memory` `procedures/` query + **"Code / Hook Before Prose"** gate → `/improve` → `render-view` → bundled script + skill patch | Friction-only 5-field YAML queue + `improve_queue.mjs` (`audit` + YAML grouping) + **"Code / Hook Before Prose"** gate + `REJECTED.md` → `/improve` → `render-view` → bundled script + skill patch |
-| "Who can edit `root/AGENTS.md` and my `ai-kit` skills (22 live)?" | Only you, after explicit approval | **Still only you, after explicit approval** (symlinks protected; "Replace, Don't Append" budget) | **Still only you, after explicit approval** (zero new binaries/daemons; "Replace, Don't Append" budget) |
+| "Who can edit `root/AGENTS.md` and my `ai-kit` skills (21 live)?" | Only you, after explicit approval | **Still only you, after explicit approval** (symlinks protected; "Replace, Don't Append" budget) | **Still only you, after explicit approval** (zero new binaries/daemons; "Replace, Don't Append" budget) |
+
+---
+
+## 6. Implemented State & How It Works Now (2026-12-27)
+
+On `2026-12-27`, **Option A (Path 2 — Zero-New-Software)** was adopted and implemented across `ai-kit` and `~/.agents` so both Personal and Work PCs run the exact same plain Markdown + Git feedback loop with zero new binaries, daemons, or containers.
+
+### 6.1 What Was Implemented & Verified
+
+| Area | Implemented Change | Verified Result (`2026-12-27`) |
+| --- | --- | --- |
+| **Global Pickup Rule** | Added 1 line to `root/AGENTS.md` instructing agents to read `sessions/HANDOFF.md` first when asked to continue; refreshed `~/.gemini/config/AGENTS.md` copy via `sync-skills.py --force`. | `root/AGENTS.md` = `7,223 B` (`168` lines); `3` symlinks + `1` copy match cleanly. |
+| **Slim `/close`** | Rewrote `skills/close/SKILL.md` to overwrite one fixed `sessions/HANDOFF.md`, route approved durable facts directly to `docs/gotchas/<topic>.md` and `docs/decisions/<topic>.md` (or existing ADR folder), and enforce a hard friction-only gate + 5-field YAML header (`date`, `target`, `tag`, `follow_up_to`, `confidence`) + `YYYYMMDDHHMMSS_<target>_<slug>.md` naming on `~/.agents/observations/`. Skipped optional `HISTORY.md` and `skill-drafts/` folders. | `scripts/check_portability.py` PASS; `INVENTORY.md` & `README.md` updated. |
+| **Upgraded `/improve`** | Extended `skills/improve/scripts/improve_queue.mjs` with YAML-aware `cluster` (groups by `target` + tag counts, falls back to filename tokens for legacy notes) and a pure-`fs` `audit` subcommand (`< 100 ms`). Updated `skills/improve/SKILL.md` with repo-relative script paths, **"Code / Hook Before Prose"** + **"Replace, Don't Append"** anti-rot gates, and rejection logging. Created `~/.agents/improvements/REJECTED.md`. | `audit` live output: `21` live skills, `16,349 B` always-loaded (`7,223 B` `root/AGENTS.md` + `9,126 B` frontmatter), `5` skills flagged over soft size ceilings (`> 200` lines / `12 KB`), `122` pending notes queued (`1,311` total, `1,189` indexed). |
+| **`ai-kit` Harvest & Retirement** | Ran the 5-phase one-off harvest on `ai-kit/sessions/` (`18` legacy folders, `83` files): distilled into `4` decision docs (`docs/decisions/`) and `2` gotcha docs (`docs/gotchas/`), dropped `8` obsolete/niche skill drafts, wrote fresh `sessions/HANDOFF.md`, deleted the `18` legacy `sessions/2026*` folders (all in Git history), archived `skills/consolidate-sessions/` to `archive/v3/`, updated counts `22 → 21`, and pruned its `2` orphan junctions via `sync-skills.py --prune --force`. | `21` canonical skills (`42` host links), `0` broken links, `0` leftover `consolidate-sessions` or `tasks-breakdown` junctions. |
+| **Profile & Hygiene** | Created retrieval-only `~/.agents/memory/profile.md` (`22` lines, Git-synced), deleted the `3` throwaway visual pilot HTML files under `specs/ai-memory-assessment/visual/pilots/`, and prepared the private cross-PC `sessions/` harvest plan & handoff inside `~/.agents/memory/` and `~/.agents/sessions/HANDOFF.md`. Intentionally left `~/.gemini` MCP configs (3 distinct surfaces) and `~/.agents/learning/README.md` untouched. | Clean `sync-skills.py --check` + `scripts/check_portability.py` pass across all targets. |
+
+### 6.2 How the Feedback Loop Works Now
+
+```mermaid
+flowchart LR
+  START["1. Start / Resume\n(Any CLI: Claude, Codex, Antigravity)"] -->|"Auto-reads if continuing"| HO["sessions/HANDOFF.md\n(1 fixed file per repo)"]
+  START -->|"On-demand lookup"| DOCS["docs/gotchas/ & docs/decisions/\n+ ~/.agents/memory/profile.md"]
+  START -->|"End of session"| CLOSE["2. Slim /close\n(Phase 1 owner approval)"]
+  CLOSE -->|"Overwrite state"| HO
+  CLOSE -->|"Approved durable facts"| DOCS
+  CLOSE -->|"Workflow friction ONLY\n(5-field YAML)"| OBS["~/.agents/observations/"]
+  OBS -->|"Periodic batch"| IMP["3. /improve\nimprove_queue.mjs audit + pending + cluster\n+ Code/Hook Before Prose + Replace Don't Append"]
+  REJ["~/.agents/improvements/REJECTED.md"] -.->|"Blocks re-proposing"| IMP
+  IMP -->|"Interactive decision round"| RV["/render-view"]
+  RV -->|"Owner-approved patches"| KIT["ai-kit (21 skills, root/AGENTS.md)\n+ sync-skills.py across both PCs"]
+  RV -->|"Declined items"| REJ
+```
+
+### 6.3 Day-to-Day Operating Playbook
+
+1. **Starting or switching harnesses (Claude Code ↔ Codex ↔ Antigravity):**
+   - Ask the agent to *"continue"* or *"pick up where we left off"* — `root/AGENTS.md` tells it to open `sessions/HANDOFF.md` first automatically.
+   - Check `docs/gotchas/` or `docs/decisions/` (or `~/.agents/memory/profile.md` for standing cross-project defaults) only when relevant — zero standing token overhead.
+2. **Wrapping up a session (`/close`):**
+   - Reviews touched files and categorizes findings for your approval before writing.
+   - Overwrites `sessions/HANDOFF.md` (no new timestamped folders).
+   - Routes approved repo pitfalls/choices straight to `docs/gotchas/<topic>.md` and `docs/decisions/<topic>.md`.
+   - Writes to `~/.agents/observations/` **only** when a skill drifted, a rule was unclear/broken, a check missed a real bug, or a workaround repeated twice (`0` observations is normal).
+3. **Running periodic improvements (`/improve`):**
+   - Run `node skills/improve/scripts/improve_queue.mjs audit`, `pending`, and `cluster --pending-only` from the `ai-kit` root.
+   - Check `~/.agents/improvements/REJECTED.md` first; apply **"Code / Hook Before Prose"** and **"Replace, Don't Append"** to every candidate; review proposals via `render-view`; record `Applied` patches and `Rejected` reasons separately.
+4. **Keeping Personal PC and Work PC in sync (and harvesting legacy repos):**
+   - Pull `ai-kit` + `~/.agents` on the target PC and run `sync-skills.py --force` + `sync-skills.py --prune --force` (after `--dry-run` preview) + `sync-skills.py --check`.
+   - Run the private cross-PC harvest checklist in `~/.agents/sessions/HANDOFF.md` one repo at a time (smallest repos first, LLM-wiki/KB vaults last with external-link verification) until every legacy `sessions/` folder is cleanly distilled.

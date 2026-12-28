@@ -1,6 +1,6 @@
 # ai-kit Inventory (v3)
 
-The live catalog contains 22 skills, with one row per tracked `skills/<name>/SKILL.md`
+The live catalog contains 21 skills, with one row per tracked `skills/<name>/SKILL.md`
 file. The live directory tree is the source of truth. Historical material is preserved under
 [`archive/v1/`](archive/v1/), [`archive/v2/`](archive/v2/), and [`archive/v3/`](archive/v3/).
 
@@ -63,8 +63,7 @@ file. The live directory tree is the source of truth. Historical material is pre
 
 | Skill | Invocation | Current role |
 | --- | --- | --- |
-| `close` | Normal | Records continuation state, decisions, learnings and observations. Reuses skill candidates by project and purpose. |
-| `consolidate-sessions` | Normal | Moves `close` session logs older than the current Sunday-to-Saturday week into weekly folders after the user approves the plan, and keeps current-week sessions and links into `sessions/` intact. |
+| `close` | Normal | Overwrites `sessions/HANDOFF.md` with continuation state, routes approved gotchas/decisions to `docs/`, and records friction-only observations with YAML frontmatter. |
 | `improve` | Normal | Reviews observations in batches using dated CSV indexes and tracks owner decisions, application and verification in the improvement backlog. |
 | `write-skills` | Normal | Authors a focused global or repository-local skill, or refactors a skill that does not trigger reliably. |
 
