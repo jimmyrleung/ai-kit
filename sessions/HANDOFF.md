@@ -1,12 +1,12 @@
 # Session Handoff
 
-- **Updated:** 2026-12-28
-- **Harness:** Claude Code
-- **Summary:** The Path 2 rollout is complete on both PCs. The Work PC now has 21 skills in sync (42 host links), its legacy `sessions/` folders are harvested, and `specs/ai-memory-assessment/work-pc-handoff.md` is marked complete with fixes from the real run.
+- **Updated:** 2026-12-30
+- **Harness:** Antigravity
+- **Summary:** Fixed the false-positive rate in `scripts/safety-guard.mjs` (40/46 Claude triggers and 1 Codex block over Dec 27–30) by separating Bash/PowerShell heredocs, lexing quoted strings and `#` comments, anchoring shell delete commands to command boundaries, and limiting `.js`/`.py` checks to explicit filesystem/SQL delete APIs. Added `tests/test_safety_guard.mjs` (8/8 passing) and verified 40/40 false positives cleared with 6/6 real deletes still caught.
 - **Next:**
-  1. Review and commit the 3 corrected docs: `specs/ai-memory-assessment/work-pc-handoff.md`, `specs/ai-memory-assessment/assessment.md` and `docs/gotchas/windows-and-tooling.md`.
-  2. Finish or commit the 4 `skills/render-view/` changes. They were there before this session and add folded `<details>` text and a third column for `compare`. They were not reviewed or tested here.
+  1. Review and commit `scripts/safety-guard.mjs`, `tests/test_safety_guard.mjs`, and `sessions/HANDOFF.md`, then pull on the Work PC so both PCs run the updated guard.
+  2. Decide whether to wire `node --test tests/test_safety_guard.mjs` into `.github/workflows/portability.yml` (currently Python-only).
   3. Run `/improve` on the pending observations.
 - **Blockers:** none
-- **Didn't work:** `uv` is not installed on the Work PC, so use its installed Python 3.12 directly. The local safety hook blocks `rm` and `git restore` in Bash even after approval, so the owner runs those commands.
-- **Key files / commits:** `specs/ai-memory-assessment/work-pc-handoff.md` (reuse it for a new machine), `sync-skills.py`, `scripts/check_portability.py`.
+- **Didn't work:** Unanchored substring regex (`/\b(rm|del|delete|reset|remove|prune)\b/i`) across full shell strings caused 87% false positives on heredoc edits, `find -prune`, and search patterns; scanning unmasked shell strings for code delete APIs would also false-positive on `rg "rmSync"` and `Select-String "Remove-Item"`.
+- **Key files / commits:** `scripts/safety-guard.mjs`, `tests/test_safety_guard.mjs`, `.github/workflows/portability.yml`.
